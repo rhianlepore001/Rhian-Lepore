@@ -5,14 +5,14 @@
    ========================================================================== */
 
 .landing-presenca {
-  --pr-bg: #12171e;
-  --pr-surface: #1a212b;
-  --pr-surface-elevated: #202936;
-  --pr-ink: #ffffff;
-  --pr-muted: #c8d1dc;
-  --pr-subtle: #96a4b6;
-  --pr-line: rgba(255, 255, 255, 0.1);
-  --pr-line-strong: rgba(255, 255, 255, 0.18);
+  --pr-bg: #14110e;
+  --pr-surface: #1c1814;
+  --pr-surface-elevated: #26201a;
+  --pr-ink: #f4eee4;
+  --pr-muted: #cbbfae;
+  --pr-subtle: #9a8d7c;
+  --pr-line: rgba(212, 176, 122, 0.18);
+  --pr-line-strong: rgba(212, 176, 122, 0.32);
   --pr-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   position: relative;
@@ -20,7 +20,7 @@
   padding-block: clamp(68px, 8vw, 120px) clamp(24px, 3vw, 36px);
   background: var(--pr-bg);
   color: var(--pr-ink);
-  border-block: 1px solid rgba(255, 255, 255, 0.08);
+  border-block: 1px solid rgba(212, 176, 122, 0.16);
   overflow: clip;
 }
 
@@ -51,8 +51,8 @@
 .lp-pr-ambient-barber {
   background: radial-gradient(
     ellipse 64% 48% at 50% 42%,
-    rgba(200, 155, 121, 0.16),
-    rgba(200, 155, 121, 0.04) 44%,
+    rgba(212, 176, 122, 0.2),
+    rgba(212, 176, 122, 0.05) 44%,
     transparent 74%
   );
 }
@@ -60,8 +60,8 @@
 .lp-pr-ambient-beauty {
   background: radial-gradient(
     ellipse 66% 50% at 50% 42%,
-    rgba(235, 224, 206, 0.15),
-    rgba(63, 78, 65, 0.08) 46%,
+    rgba(244, 238, 228, 0.14),
+    rgba(212, 176, 122, 0.06) 46%,
     transparent 74%
   );
 }
@@ -81,11 +81,11 @@
 
 .landing .landing-presenca .lp-pr-eyebrow {
   margin: 0 0 14px;
-  color: #a9b8ca;
-  font-family: 'Agendix Inter', sans-serif;
+  color: #d4b07a;
+  font-family: 'Agendix Chivo', sans-serif;
   font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.14em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
@@ -97,11 +97,11 @@
 
 .landing .landing-presenca .lp-pr-head h2 span {
   display: block;
-  color: #a2b1c4;
+  color: #cbbfae;
 }
 
 .landing .landing-presenca .lp-pr-lead {
-  color: #d2dce7;
+  color: #cbbfae;
   max-width: 46ch;
   font-size: clamp(1rem, 1.35vw, 1.125rem);
   line-height: 1.62;
@@ -129,13 +129,13 @@
 }
 
 .lp-pr-toolbar .landing-business-selector button[aria-pressed='false']:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  background: rgba(244, 238, 228, 0.08);
+  color: #f4eee4;
 }
 
 .lp-pr-toolbar .landing-business-selector button[aria-pressed='true'] {
-  background: #ffffff;
-  color: #12171e;
+  background: #d4b07a;
+  color: #14110e;
 }
 
 .lp-pr-viewport-toggle {
@@ -166,13 +166,13 @@
 }
 
 .lp-pr-viewport-toggle button[aria-pressed='false']:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  background: rgba(244, 238, 228, 0.08);
+  color: #f4eee4;
 }
 
 .lp-pr-viewport-toggle button[aria-pressed='true'] {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  background: #d4b07a;
+  color: #14110e;
 }
 
 /* Palco físico do dispositivo */
@@ -1377,35 +1377,42 @@
 }
 
 .lp-pr-chapters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin-top: 20px;
+  border-bottom: 1px solid var(--pr-line);
 }
 
 .lp-pr-chapter-btn {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  min-height: 68px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--pr-line);
-  background: rgba(255, 255, 255, 0.03);
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 14px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
   color: var(--pr-muted);
   text-align: left;
-  transition: background-color 200ms var(--pr-ease), border-color 200ms var(--pr-ease), color 200ms var(--pr-ease);
+  transition: color 200ms var(--pr-ease), border-color 200ms var(--pr-ease);
 }
 
 .lp-pr-chapter-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--pr-line-strong);
-  color: #ffffff;
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: color-mix(in srgb, #d4b07a 45%, transparent);
+  color: #f4eee4;
 }
 
 .lp-pr-chapter-btn[aria-pressed='true'] {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: #12171e;
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: #d4b07a;
+  color: #f4eee4;
 }
 
 .lp-pr-chapter-index {
@@ -1433,7 +1440,7 @@
 
 .landing .landing-presenca .lp-pr-caption {
   font-size: 0.8125rem;
-  color: #a9b8ca;
+  color: #cbbfae;
 }
 
 .lp-pr-stage-actions {
@@ -1448,7 +1455,7 @@
 }
 
 .lp-pr-stage-actions .landing-text-link {
-  color: #ffffff;
+  color: #f4eee4;
 }
 
 /* ==========================================================================
@@ -1456,12 +1463,7 @@
    ========================================================================== */
 
 .lp-pr-pillars {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 28px;
-  margin: clamp(44px, 5vw, 68px) 0 0;
-  padding: 0;
-  list-style: none;
+  display: none;
 }
 
 .lp-pr-pillars li {
@@ -1476,21 +1478,21 @@
   font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: 0.1em;
-  color: #a9b8ca;
+  color: #d4b07a;
   font-variant-numeric: tabular-nums;
 }
 
 .lp-pr-pillars h3 {
   font-size: 1.125rem;
   line-height: 1.25;
-  color: #ffffff;
+  color: #f4eee4;
   letter-spacing: -0.02em;
 }
 
 .landing .landing-presenca .lp-pr-pillars p {
   font-size: 0.9375rem;
   line-height: 1.55;
-  color: #c8d1dc;
+  color: #cbbfae;
 }
 
 /* Faixa final de conversão da seção */
@@ -1506,12 +1508,12 @@
 }
 
 .landing .landing-presenca .lp-pr-conversion p {
-  color: #d2dce7;
+  color: #cbbfae;
   font-size: 0.9375rem;
 }
 
 .lp-pr-conversion .landing-text-link {
-  color: #ffffff;
+  color: #f4eee4;
 }
 
 /* ==========================================================================
@@ -1604,13 +1606,12 @@
   }
 
   .lp-pr-chapters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 0;
   }
 
   .lp-pr-chapter-btn {
-    min-height: 60px;
-    padding: 12px;
+    min-height: 48px;
+    padding: 8px 10px;
   }
 
   .lp-pr-chapter-label {

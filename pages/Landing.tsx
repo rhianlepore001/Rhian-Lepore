@@ -24,26 +24,26 @@ const questions = [
 ] as const;
 
 const demoViews = [
-  { id: 'booking', label: 'Agendamento online', icon: Smartphone, route: 'book/simulacao', section: 'feature_booking', task: 'Veja como seu cliente escolhe o serviço, o profissional e pede um horário pelo link.', benefit: 'Mande seu link no Instagram ou WhatsApp. O cliente escolhe o horário sozinho, sem travar sua conversa.' },
-  { id: 'agenda', label: 'Agenda', icon: CalendarDays, route: 'agenda', section: 'feature_agenda', task: 'Veja a agenda da equipe lado a lado, ache um horário livre e teste um encaixe.', benefit: 'Acompanhe cada profissional num só lugar e encaixe clientes sem perder o controle do dia.' },
+  { id: 'booking', label: 'Agendamento online', icon: Smartphone, route: 'book/simulacao', section: 'feature_booking', task: 'Veja como seu cliente escolhe o serviço, o profissional e pede um horário pelo link.', benefit: 'O cliente escolhe o horário sozinho, pelo seu link.' },
+  { id: 'agenda', label: 'Agenda', icon: CalendarDays, route: 'agenda', section: 'feature_agenda', task: 'Veja a agenda da equipe lado a lado, ache um horário livre e teste um encaixe.', benefit: 'A equipe inteira, num só lugar.' },
   { id: 'dashboard', label: 'Início', icon: LayoutDashboard, route: '', section: null, task: 'Bata o olho no próximo atendimento, no faturamento do dia e na fila em andamento.', benefit: null },
-  { id: 'finance', label: 'Financeiro', icon: Wallet, route: 'financeiro', section: 'feature_financeiro', task: 'Acompanhe receitas, despesas e o lucro real no movimento ilustrativo do período.', benefit: 'Veja o que entra, o que sai e o que realmente sobra — sem depender de caderno ou planilha.' },
-  { id: 'clientes', label: 'Clientes', icon: Users, route: 'clientes?filter=Inativo', section: 'feature_clientes', task: 'Descubra quem não volta há mais de 35 dias e abra o histórico para puxar conversa.', benefit: 'Encontre clientes que sumiram há mais de 35 dias e chame de volta antes que esqueçam do seu espaço.' },
+  { id: 'finance', label: 'Financeiro', icon: Wallet, route: 'financeiro', section: 'feature_financeiro', task: 'Acompanhe receitas, despesas e o lucro real no movimento ilustrativo do período.', benefit: 'O que entra, o que sai e o que sobra.' },
+  { id: 'clientes', label: 'Clientes', icon: Users, route: 'clientes?filter=Inativo', section: 'feature_clientes', task: 'Descubra quem não volta há mais de 35 dias e abra o histórico para puxar conversa.', benefit: 'Quem sumiu há mais de 35 dias, para chamar de volta.' },
   { id: 'fila', label: 'Fila', icon: Clock, route: 'fila', section: null, task: 'Organize quem chega sem hora marcada e acompanhe os atendimentos em andamento.', benefit: null },
 ] as const;
 
 const productViews = demoViews.filter(item => item.benefit);
 
 const teamViews = [
-  { label: 'Comissões', route: 'financeiro?tab=commissions', section: 'feature_comissoes', benefit: 'Calcule e acompanhe o que pagar para cada profissional, sem erro nem conta no papel.' },
-  { label: 'Fila de espera', route: 'fila', section: 'feature_fila', benefit: 'Organize quem chega sem marcar direto no celular, sem bagunçar a recepção.' },
-  { label: 'Resultados por hora', route: 'resultados-por-hora', section: 'feature_hora', benefit: 'Descubra quanto rende cada hora trabalhada e quanto sobra de verdade depois dos custos.' },
+  { label: 'Comissões', route: 'financeiro?tab=commissions', section: 'feature_comissoes', benefit: 'O que pagar a cada profissional.' },
+  { label: 'Fila de espera', route: 'fila', section: 'feature_fila', benefit: 'Quem chega sem marcar, no celular.' },
+  { label: 'Resultados por hora', route: 'resultados-por-hora', section: 'feature_hora', benefit: 'Quanto rende cada hora de cadeira.' },
 ] as const;
 
 const setupSteps = [
-  { title: 'Crie sua conta em minutos', text: 'Escolha barbearia ou salão e cadastre seu negócio direto do celular, sem cartão.' },
-  { title: 'Monte sua agenda e seus serviços', text: 'Coloque seus horários, preços e equipe. Seus atendimentos já alimentam o financeiro.' },
-  { title: 'Compartilhe o link e acompanhe o resultado', text: 'Envie seu link no WhatsApp e no Instagram. A cada atendimento, você enxerga o que entra e o que sobra.' },
+  { title: 'Crie sua conta em minutos' },
+  { title: 'Monte sua agenda e seus serviços' },
+  { title: 'Compartilhe o link e acompanhe o resultado' },
 ] as const;
 
 const supportHref = buildWhatsAppLink('+351 927 688 674', 'PT');
@@ -117,12 +117,12 @@ export const Landing = () => {
     const previousTitle = document.title;
     const themeColor = document.querySelector('meta[name="theme-color"]');
     const previousColor = themeColor?.getAttribute('content');
-    themeColor?.setAttribute('content', '#202833');
+    themeColor?.setAttribute('content', '#14110e');
     root.dataset.surface = 'marketing';
     const viewport = document.querySelector('meta[name="viewport"]');
     const previous = viewport?.getAttribute('content');
     viewport?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
-    document.title = 'AgendiX — Crescimento, agenda e financeiro para barbearias e salões';
+    document.title = 'AgendiX — Faça o seu salão crescer';
     return () => {
       if (previousSurface) root.dataset.surface = previousSurface;
       else delete root.dataset.surface;
@@ -200,7 +200,7 @@ export const Landing = () => {
           </nav>
           <div className="landing-nav-actions">
             <a href="/#/login">Entrar</a>
-            <a className="landing-button landing-button-light" href={signupHref} onClick={() => trackLandingCta('free_trial_header', trackingNiche, 'header')}>Criar conta <ArrowRight size={15} aria-hidden="true" /></a>
+            <a className="landing-button" href={signupHref} onClick={() => trackLandingCta('free_trial_header', trackingNiche, 'header')}>Criar conta <ArrowRight size={15} aria-hidden="true" /></a>
           </div>
           <button type="button" ref={menuTrigger} className="landing-menu" aria-label={menu ? 'Fechar menu' : 'Abrir menu'} aria-controls="landing-navigation" aria-expanded={menu} onClick={() => setMenu(!menu)}>
             {menu ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
@@ -209,11 +209,23 @@ export const Landing = () => {
       </header>
 
       <main id="landing-main" tabIndex={-1}>
-        <section className="landing-hero" data-meta-section="hero" aria-labelledby="landing-title">
+        <section className="landing-hero" data-meta-section="hero" data-niche={niche} aria-labelledby="landing-title">
+          <div className="landing-hero-atmosphere" aria-hidden="true">
+            <img
+              src={niche === 'beauty' ? '/landing/salon-1600.webp' : '/landing/barber-1600.webp'}
+              alt=""
+              width="1600"
+              height="1067"
+              decoding="async"
+              fetchPriority="high"
+            />
+          </div>
           <div className="landing-wrap wrap landing-hero-layout">
             <div className="landing-hero-copy">
-              <h1 id="landing-title">Mais que agenda. <span>Cresça com clareza.</span></h1>
-              <p>Receba agendamentos e acompanhe quanto entrou, quanto saiu e quanto sobrou. Veja quais clientes deixaram de voltar.</p>
+              <p className="landing-hero-kicker">Agenda para barbearias e salões</p>
+              <h1 id="landing-title">Faça o seu salão crescer.</h1>
+              <p>O cliente marca pelo link. Você vê o que entrou, o que saiu e quem parou de voltar.</p>
+              <BusinessSelector niche={niche} label="Seu tipo de negócio" onChange={chooseNiche} />
               <div className="landing-hero-actions">
                 <a href={signupHref} className="landing-button" aria-describedby="landing-trial-terms" onClick={() => trackLandingCta('free_trial_hero', trackingNiche, 'hero')}>Crie sua conta grátis <ArrowRight size={18} aria-hidden="true" /></a>
                 <button type="button" className="landing-text-link landing-demo-jump" onClick={() => scrollTo('demonstracao')}>Testar demonstração <ArrowDown size={16} aria-hidden="true" /></button>
@@ -221,14 +233,12 @@ export const Landing = () => {
               </div>
             </div>
             <div className="landing-hero-product" data-niche={niche}>
-              <BusinessSelector niche={niche} label="Seu tipo de negócio" onChange={chooseNiche} />
               <a href={demoLink(niche)} className="landing-product-stage" aria-description="Abre o painel inicial na demonstração do AgendiX." onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('dashboard', trackingNiche); }}>
                 <div className="landing-hero-device">
                   <PhoneFrame niche={niche}><PhoneImage niche={niche} view="dashboard" eager alt="" /></PhoneFrame>
                 </div>
                 <div className="landing-hero-screen-label">
                   <span>{businesses[niche]} · Dados fictícios</span>
-                  <span>Abrir painel <ArrowRight size={16} aria-hidden="true" /></span>
                 </div>
               </a>
             </div>
@@ -240,7 +250,7 @@ export const Landing = () => {
             <div className="landing-demo-stage">
               <div className="landing-demo-controls">
                 <h2 id="landing-demo-title">Teste sem criar conta.</h2>
-                <p>Escolha barbearia ou salão e navegue pelas telas reais com dados de exemplo. Sem cadastro e sem compromisso.</p>
+                <p>Telas reais, dados de exemplo.</p>
                 <BusinessSelector niche={niche} label="Negócio da demonstração" onChange={chooseNiche} />
                 <div className="landing-demo-view-tabs" role="group" aria-label="Tela da demonstração">
                   {demoViews.map(({ id, label, icon: Icon }) => (
@@ -251,10 +261,10 @@ export const Landing = () => {
                 </div>
                 <p className="landing-demo-task" aria-live="polite">{activeView.task}</p>
                 <div className="landing-demo-start">
-                  <button type="button" className="landing-button landing-button-light landing-demo-embed-action" aria-expanded={interactive} aria-controls="landing-demo-screen" onClick={() => (interactive ? setInteractive(false) : startEmbeddedDemo())}>
+                  <button type="button" className="landing-button landing-demo-embed-action" aria-expanded={interactive} aria-controls="landing-demo-screen" onClick={() => (interactive ? setInteractive(false) : startEmbeddedDemo())}>
                     {interactive ? 'Fechar a simulação' : 'Explorar a simulação'} {interactive ? <X size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
                   </button>
-                  <a className="landing-button landing-button-light landing-demo-mobile-action" href={demoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(view, trackingNiche); }}>Explorar a simulação <ArrowRight size={18} aria-hidden="true" /></a>
+                  <a className="landing-button landing-demo-mobile-action" href={demoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(view, trackingNiche); }}>Explorar a simulação <ArrowRight size={18} aria-hidden="true" /></a>
                   <a className="landing-text-link landing-demo-fullscreen" href={demoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(view, trackingNiche); }}>Abrir em tela cheia <ArrowRight size={16} aria-hidden="true" /></a>
                 </div>
               </div>
@@ -281,37 +291,31 @@ export const Landing = () => {
           <div className="landing-wrap wrap">
             <div className="landing-product-grid">
               <div>
-                <h2 id="landing-product-title">Mais do que marcar horários.</h2>
-                <p className="landing-product-intro">A agenda organiza o dia, mas o crescimento vem de enxergar o negócio inteiro. Clique em qualquer tela para testar na demo.</p>
+                <h2 id="landing-product-title">O dia, o dinheiro, os clientes.</h2>
                 <ul className="landing-product-list">
-                  {productViews.map(({ id, label, route, benefit, section }) => (
+                  {productViews.map(({ id, label, route, section }) => (
                     <li key={id} data-meta-section={section ?? undefined}>
                       <a href={demoLink(niche, route)} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(route.startsWith('/') ? route : '/' + route.split('?')[0], trackingNiche, route.includes('?') ? route.slice(route.indexOf('?')) : ''); }}>
-                        <div><h3>{label}</h3><p>{benefit}</p></div>
+                        <h3>{label}</h3>
+                        <ArrowRight size={20} aria-hidden="true" />
+                      </a>
+                    </li>
+                  ))}
+                  {teamViews.map(({ label, route, section }) => (
+                    <li key={route} data-meta-section={section}>
+                      <a href={demoLink(niche, route)} onClick={() => {
+                        const [path, query] = route.split('?');
+                        metaTracker.demoStart(trackingNiche);
+                        trackLandingDemoScreen('/' + path, trackingNiche, query ? '?' + query : '');
+                      }}>
+                        <h3>{label}</h3>
                         <ArrowRight size={20} aria-hidden="true" />
                       </a>
                     </li>
                   ))}
                 </ul>
               </div>
-              <img className="landing-team-photo" src="/landing/team-salon-800.webp" srcSet="/landing/team-salon-800.webp 800w, /landing/team-salon-1448.webp 1448w" sizes="(max-width: 760px) 100vw, 40vw" loading="lazy" width="1448" height="1086" alt="Duas profissionais de salão organizam o dia com um tablet." />
-            </div>
-            <div className="landing-team">
-              <h3>Equipe, fila e o valor da sua hora</h3>
-              <ul className="landing-product-list landing-team-list">
-                {teamViews.map(({ label, route, benefit, section }) => (
-                  <li key={route} data-meta-section={section}>
-                    <a href={demoLink(niche, route)} onClick={() => {
-                      const [path, query] = route.split('?');
-                      metaTracker.demoStart(trackingNiche);
-                      trackLandingDemoScreen('/' + path, trackingNiche, query ? '?' + query : '');
-                    }}>
-                      <div><h4>{label}</h4><p>{benefit}</p></div>
-                      <ArrowRight size={18} aria-hidden="true" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <img className="landing-team-photo" src="/landing/salon-800.webp" srcSet="/landing/salon-800.webp 800w, /landing/salon-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 40vw" loading="lazy" width="1600" height="1067" alt="Interior de um salão de beleza com cadeiras e espelhos." />
             </div>
           </div>
         </section>
@@ -326,8 +330,7 @@ export const Landing = () => {
         <section id="historia" className="landing-story" aria-labelledby="landing-story-title" tabIndex={-1}>
           <div className="landing-wrap wrap landing-story-grid">
             <figure className="landing-story-photo">
-              <img src="/landing/story-barbershop-800.webp" srcSet="/landing/story-barbershop-800.webp 800w, /landing/story-barbershop-1536.webp 1536w" sizes="(max-width: 760px) 100vw, 46vw" width="1536" height="1024" loading="lazy" alt="Um profissional confere o tablet no balcão de uma barbearia." />
-              <figcaption>Imagem ilustrativa</figcaption>
+              <img src="/landing/craft-800.webp" srcSet="/landing/craft-800.webp 800w, /landing/craft-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 46vw" width="1600" height="1067" loading="lazy" alt="Cabeleireira finaliza um corte com secador no salão." />
             </figure>
             <div className="landing-story-copy">
               <h2 id="landing-story-title">Por que o AgendiX nasceu</h2>
@@ -345,10 +348,9 @@ export const Landing = () => {
           <div className="landing-wrap wrap landing-onboarding-grid">
             <h2 id="landing-setup-title">Comece sem travar o seu dia</h2>
             <ol className="landing-steps">
-              {setupSteps.map(({ title, text }) => (
+              {setupSteps.map(({ title }) => (
                 <li key={title}>
                   <h3>{title}</h3>
-                  <p>{text}</p>
                 </li>
               ))}
             </ol>
@@ -376,9 +378,9 @@ export const Landing = () => {
 
         <section className="landing-close" data-meta-section="cta_final" aria-labelledby="landing-close-title">
           <div className="landing-wrap wrap">
-            <h2 id="landing-close-title">Faça o negócio trabalhar para você.</h2>
+            <h2 id="landing-close-title">Comece hoje, sem cartão.</h2>
             <div className="landing-close-action">
-              <a className="landing-button landing-button-light" href={signupHref} onClick={() => trackLandingCta('free_trial_final', trackingNiche, 'final')}>Crie sua conta grátis <ArrowRight size={18} aria-hidden="true" /></a>
+              <a className="landing-button" href={signupHref} onClick={() => trackLandingCta('free_trial_final', trackingNiche, 'final')}>Crie sua conta grátis <ArrowRight size={18} aria-hidden="true" /></a>
               <span className="landing-no-card"><Check size={15} aria-hidden="true" /> {trialTerms}</span>
             </div>
           </div>

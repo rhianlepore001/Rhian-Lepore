@@ -18,6 +18,42 @@ describe('site oficial', () => {
     expect(screen.getByText('Criar conta para salão')).toHaveAttribute('href', '/#/register?type=beauty');
     expect(screen.getByRole('link', { name: /suporte no WhatsApp/i })).toHaveAttribute('href', expect.stringContaining('wa.me/351927688674'));
   });
+  it('comunica crescimento do salão no primeiro olhar e preserva o tracking', () => {
+    const { container } = renderLanding();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Faça o seu salão crescer.');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const hero = container.querySelector('.landing-hero');
+    expect(hero).toHaveTextContent(/barbearias e salões/i);
+    expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register');
+    expect(hero?.querySelector('.landing-phone')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="hero"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="demo"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="presenca"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="offer"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="faq"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="cta_final"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_booking"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_agenda"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_financeiro"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_clientes"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_comissoes"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_fila"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_hora"]')).not.toBeNull();
+    expect(container.querySelector('#demonstracao')).not.toBeNull();
+    expect(container.querySelector('#produto')).not.toBeNull();
+    expect(container.querySelector('#presenca')).not.toBeNull();
+    expect(container.querySelector('#historia')).not.toBeNull();
+    expect(container.textContent).not.toMatch(/Conversions API|Meta Pixel|pixel da Meta/i);
+    const marketingCopy = ['.landing-hero', '.landing-demo-section', '.landing-product', '.landing-story', '.landing-onboarding', '.landing-faq', '.landing-close']
+      .map(selector => container.querySelector(selector)?.textContent ?? '')
+      .join(' ');
+    expect(marketingCopy).not.toMatch(/\d+\s*%|\d+\s*clientes reais/i);
+  });
+  it('respeita movimento reduzido na folha da landing', () => {
+    const css = readFileSync('styles/landing.css', 'utf8');
+    expect(css).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)/);
+    expect(css).toMatch(/animation:\s*none\s*!important/);
+  });
   it('preserva Login e Register byte a byte', () => {
     const expected: Record<string, string> = {"pages/Login.tsx": "99da5310c7153d3c36302b4370e3c639ffa75f3b8c38e0bb27bfd490a5e6f52c", "pages/Register.tsx": "542710fca33607ea8081f6a44d02de94507add57db9acc5b624cce18e7ae40a3"};
     for (const [path, sha] of Object.entries(expected)) {

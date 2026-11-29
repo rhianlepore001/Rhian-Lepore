@@ -22,7 +22,7 @@ import App from '../../App';
 beforeEach(() => { window.history.replaceState(null, '', '/#/'); auth.authenticated = false; });
 it('direciona a raiz para a landing quando o visitante não tem sessão', async () => {
   render(<App />);
-  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Mais que agenda.');
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Faça o seu salão crescer.');
   expect(screen.queryByTestId('original-layout')).toBeNull();
   expect(window.location.hash).toBe('#/landing');
 });
@@ -30,7 +30,7 @@ it.each([false, true])('mantém a landing separada em /landing, com sessão=%s',
   auth.authenticated = authenticated;
   window.history.replaceState(null, '', '/#/landing');
   render(<App />);
-  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Mais que agenda.');
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Faça o seu salão crescer.');
   expect(screen.queryByTestId('original-layout')).toBeNull();
   expect(window.location.hash).toBe('#/landing');
 });

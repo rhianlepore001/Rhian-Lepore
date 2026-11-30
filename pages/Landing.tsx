@@ -79,6 +79,7 @@ type ProductView = (typeof demoViews)[number]['id'];
 const businesses = { barber: 'Barbearia Corte Fino', beauty: 'Studio Aurora' } as const;
 
 const demoLink = (niche: Niche, route = '') => route ? `/#/demo/${niche}/${route}` : `/#/demo/${niche}`;
+const demoTabFor = (route: string) => demoViews.find(item => item.route === route)?.id;
 
 const BusinessSelector = ({ niche, label, onChange }: { niche: Niche; label: string; onChange: (niche: Niche) => void }) => (
   <div className="landing-business-selector" role="group" aria-label={label}>
@@ -130,6 +131,14 @@ export const Landing = () => {
   const view = activeView.id;
   const signupHref = nicheChosen ? `/#/register?type=${niche}` : '/#/register';
   const demoHref = demoLink(niche, activeView.route);
+  const productHref = (route: string) => {
+    const tab = demoTabFor(route);
+    if (!tab) return demoLink(niche, route);
+    const query = new URLSearchParams();
+    if (nicheChosen) query.set('tipo', niche);
+    query.set('tela', tab);
+    return `/#/landing?${query.toString()}`;
+  };
   const scene = nicheScenes[niche];
 
   useMetaLandingEngagement(trackingNiche);
@@ -181,7 +190,7 @@ export const Landing = () => {
   const scrollTo = (id: string) => {
     setMenu(false);
     const target = document.getElementById(id);
-    target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    target?.scrollIntoView?.({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     target?.focus({ preventScroll: true });
   };
   useEffect(() => {
@@ -199,6 +208,17 @@ export const Landing = () => {
   const chooseNiche = (next: Niche) => {
     if (next !== niche || !nicheChosen) metaTracker.nichoSwitch(next);
     updateChoice('tipo', next);
+  };
+  const openProduct = (route: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+    metaTracker.demoStart(trackingNiche);
+    const path = route.split('?')[0];
+    const query = route.includes('?') ? route.slice(route.indexOf('?')) : '';
+    trackLandingDemoScreen(route.startsWith('/') ? route : `/${path}`, trackingNiche, query);
+    const tab = demoTabFor(route);
+    if (!tab) return;
+    event.preventDefault();
+    updateChoice('tela', tab);
+    scrollTo('demonstracao');
   };
   // Só abre o iframe: DemoStart/ScreenView vêm da 1ª interação real dentro da demo.
   const startEmbeddedDemo = () => { setInteractive(true); };
@@ -311,7 +331,7 @@ export const Landing = () => {
                 <ul className="landing-product-list">
                   {productViews.map(({ id, label, route, section, benefit }) => (
                     <li key={id} data-meta-section={section ?? undefined}>
-                      <a href={demoLink(niche, route)} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(route.startsWith('/') ? route : '/' + route.split('?')[0], trackingNiche, route.includes('?') ? route.slice(route.indexOf('?')) : ''); }}>
+                      <a href={productHref(route)} onClick={openProduct(route)}>
                         <span>
                           <h3>{label}</h3>
                           <p>{benefit}</p>
@@ -322,11 +342,7 @@ export const Landing = () => {
                   ))}
                   {teamViews.map(({ label, route, section, benefit }) => (
                     <li key={route} data-meta-section={section}>
-                      <a href={demoLink(niche, route)} onClick={() => {
-                        const [path, query] = route.split('?');
-                        metaTracker.demoStart(trackingNiche);
-                        trackLandingDemoScreen('/' + path, trackingNiche, query ? '?' + query : '');
-                      }}>
+                      <a href={productHref(route)} onClick={openProduct(route)}>
                         <span>
                           <h3>{label}</h3>
                           <p>{benefit}</p>

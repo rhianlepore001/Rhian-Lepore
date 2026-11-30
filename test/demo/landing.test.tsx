@@ -61,6 +61,16 @@ describe('site oficial', () => {
       .join(' ');
     expect(marketingCopy).not.toMatch(/\d+\s*%|\d+\s*clientes reais/i);
   });
+  it('abre a aba da demonstração quando a linha do produto tem uma tela correspondente', async () => {
+    renderLanding();
+    const agenda = screen.getByRole('link', { name: /A equipe inteira/ });
+    expect(agenda).toHaveAttribute('href', expect.stringContaining('tela=agenda'));
+    await userEvent.click(agenda);
+    expect(screen.getByRole('button', { name: /^Agenda$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: /^Resultados por hora/ })).toHaveAttribute('href', '/#/demo/barber/resultados-por-hora');
+    expect(document.querySelector('[data-meta-section="feature_agenda"]')).not.toBeNull();
+    expect(document.querySelector('[data-meta-section="feature_hora"]')).not.toBeNull();
+  });
   it('respeita movimento reduzido na folha da landing', () => {
     const css = readFileSync('styles/landing.css', 'utf8');
     expect(css).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)/);

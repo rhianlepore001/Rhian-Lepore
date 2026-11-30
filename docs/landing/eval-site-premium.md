@@ -18,7 +18,7 @@ Confirmação pedida pelo Rhian, só com Grok 4.7 high, sem Composer e sem Sonne
 - Validador (`bc-43ffee4c`): typecheck e lint exit 0; Playwright site-v2 da landing, 8/8; nenhum `#d4b07a`, `#14110e` ou `#e2c28d` no CSS da landing.
 - Crítico de UI (`bc-6d1dc3b2`): leitura 9/10, lado identidade, halo 1280 sim, halo 390 sim. A faixa branca entre o hero e a demonstração continua na ressalva.
 
-Nenhuma dessas leituras é aceite. Aguarda revisão do Bob e OK do Rhian.
+Nenhuma dessas leituras é aceite. O Bob reviu o head `8df1fef0` e manteve a paleta, o título por nicho, o aviso e a lista; pediu só a coluna do hero, o texto da demonstração no topo e a seta da lista como link de verdade. Isso foi corrigido e continua sem aceite. Aguarda revisão do Bob e OK do Rhian.
 
 ## Visão de identidade (antes de implementar)
 

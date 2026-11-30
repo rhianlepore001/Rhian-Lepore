@@ -37,6 +37,34 @@ async function isolate(page: Page, requireNoExternal = true) {
   return () => { if (requireNoExternal) expect(forbidden, 'A demo não pode chamar integrações externas').toEqual([]); expect(errors, 'Erros de runtime').toEqual([]); };
 }
 
+for (const width of [1280, 1440]) {
+  test(`o hero usa a mesma coluna da seção seguinte em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/#/landing');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
+    const box = await page.evaluate(() => {
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const h1 = rect('h1');
+      const h2 = rect('#landing-demo-title');
+      const hero = rect('.landing-hero-layout');
+      const photo = rect('.landing-hero-atmosphere');
+      const controls = rect('.landing-demo-controls');
+      const preview = rect('.landing-demo-preview');
+      return {
+        h1: h1.left, h2: h2.left, heroLeft: hero.left, heroRight: hero.right,
+        photoRight: photo.right, controlsTop: controls.top, previewTop: preview.top,
+        width: window.innerWidth,
+      };
+    });
+    expect(Math.abs(box.h1 - box.h2)).toBeLessThanOrEqual(2);
+    expect(box.h1).toBeGreaterThan(8);
+    expect(box.heroLeft).toBeGreaterThan(8);
+    expect(box.heroRight).toBeLessThan(box.width - 8);
+    expect(box.photoRight).toBeLessThan(box.width - 8);
+    if (width === 1280) expect(Math.abs(box.controlsTop - box.previewTop)).toBeLessThanOrEqual(8);
+  });
+}
+
 for (const width of [1440, 390]) {
   test(`entrada pública abre a landing e permite acessar o login ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

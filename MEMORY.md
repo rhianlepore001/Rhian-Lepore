@@ -9,6 +9,10 @@
 
 ---
 
+## Landing pública — paleta neutra (30 Nov 2026)
+
+Branch `cursor/landing-site-premium-785f` (PR #266), ainda em `origin/main` `5e764bb7`. Bob recusou a rodada noite/latão. O Rhian manteve a estrutura e trocou a cor: a página fica branca, texto `#202833`, cinza `#475569`, destaque `#536174` / `#3c4b5d`, superfície `#f3f5f7`, linha `#dbe1e7`. Barbearia e Salão mudam título, foto e a tela do app, não a cor da página. O aviso de cookies existente não cobre o botão de criar conta nem o celular no desktop 1280 nem no 390. Login, cadastro, onboarding, Stripe, banco e `api/` intocados. Eval em `docs/landing/eval-site-premium.md`. O hero usa a mesma coluna das outras seções, o texto da demonstração encosta no topo do celular e a seta da lista abre a aba correspondente. Confirmação só com Grok 4.7 high, sem Composer e sem Sonnet. Aguarda revisão do Bob e OK do Rhian.
+
 ## Presença — visita pública em torno da foto da casa (27 Nov 2026)
 
 Branch `cursor/presenca-experiencia-casa-634c`. Só o site público (`SiteView` + `styles/establishment.css`). A foto fica limpa no topo; nome, bairro, um Agendar e a oferta ficam na faixa sólida embaixo. Serviço com foto e preço, equipe em retrato cheio no celular, avaliação com a frase em destaque. O aviso de demonstração foi para o rodapé. Uma animação na foto do topo, parada com `prefers-reduced-motion`. Login, cadastro, Stripe, banco e o fluxo de agendamento ficaram intocados. Verificações: typecheck, lint, build, Vitest (371 arquivos / 2.872 testes) e Playwright do estabelecimento (28/28).

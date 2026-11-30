@@ -37,12 +37,40 @@ async function isolate(page: Page, requireNoExternal = true) {
   return () => { if (requireNoExternal) expect(forbidden, 'A demo não pode chamar integrações externas').toEqual([]); expect(errors, 'Erros de runtime').toEqual([]); };
 }
 
+for (const width of [1280, 1440]) {
+  test(`o hero usa a mesma coluna da seção seguinte em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/#/landing');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
+    const box = await page.evaluate(() => {
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const h1 = rect('h1');
+      const h2 = rect('#landing-demo-title');
+      const hero = rect('.landing-hero-layout');
+      const photo = rect('.landing-hero-atmosphere');
+      const controls = rect('.landing-demo-controls');
+      const preview = rect('.landing-demo-preview');
+      return {
+        h1: h1.left, h2: h2.left, heroLeft: hero.left, heroRight: hero.right,
+        photoRight: photo.right, controlsTop: controls.top, previewTop: preview.top,
+        width: window.innerWidth,
+      };
+    });
+    expect(Math.abs(box.h1 - box.h2)).toBeLessThanOrEqual(2);
+    expect(box.h1).toBeGreaterThan(8);
+    expect(box.heroLeft).toBeGreaterThan(8);
+    expect(box.heroRight).toBeLessThan(box.width - 8);
+    expect(box.photoRight).toBeLessThan(box.width - 8);
+    if (width === 1280) expect(Math.abs(box.controlsTop - box.previewTop)).toBeLessThanOrEqual(8);
+  });
+}
+
 for (const width of [1440, 390]) {
   test(`entrada pública abre a landing e permite acessar o login ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect(page).toHaveURL(/#\/landing$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Mais que agenda.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
     await page.getByRole('link', { name: 'Entrar', exact: true }).click();
     await expect(page).toHaveURL(/#\/login$/);
     await expect(page.getByTestId('category-barber')).toBeVisible();
@@ -51,7 +79,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByLabel('E-mail', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Senha', { exact: true })).toBeVisible();
     await page.goto('/#/landing');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Mais que agenda.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
     await expect(page.getByRole('link', { name: 'AgendiX, início' })).toHaveAttribute('href', '/#/landing');
   });
   test(`demo isolada ${width}px`, async ({ page }) => {
@@ -123,7 +151,7 @@ for (const width of [1440, 390]) {
   test(`landing e capturas ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto('/#/landing');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Mais que agenda.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
     await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toHaveAttribute('href', '/#/login');
     await expect(page.getByRole('link', { name: 'Crie sua conta grátis', exact: true }).first()).toHaveAttribute('href', '/#/register');
     if (width === 390) {
@@ -131,7 +159,7 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole('link', { name: 'Criar conta para salão' })).toHaveAttribute('href', '/#/register?type=beauty');
       await page.getByRole('button', { name: 'Fechar menu' }).click();
     } else {
-      const business = page.getByRole('group', { name: 'Negócio da demonstração' });
+      const business = page.getByRole('group', { name: 'Seu tipo de negócio' });
       await business.getByRole('button', { name: 'Salão de beleza', exact: true }).click();
       await expect(page.locator('.landing-hero .landing-button')).toHaveAttribute('href', '/#/register?type=beauty');
       await business.getByRole('button', { name: 'Barbearia', exact: true }).click();
@@ -199,7 +227,7 @@ for (const width of [320, 390, 768, 1440]) {
     await page.keyboard.press('Enter');
     await expect(page.locator('.landing-faq details').first()).not.toHaveAttribute('open');
     if (width <= 959) {
-      const business = page.getByRole('group', { name: 'Negócio da demonstração' });
+      const business = page.getByRole('group', { name: 'Seu tipo de negócio' });
       const views = page.getByRole('group', { name: 'Tela da demonstração' });
       await business.getByRole('button', { name: 'Salão de beleza', exact: true }).click();
       await views.getByRole('button', { name: 'Financeiro', exact: true }).click();
@@ -225,7 +253,7 @@ for (const width of [320, 390, 768, 1440]) {
 test('explora a demonstração embutida mantendo segmento e tarefa sem integrações externas', async ({ page }) => {
   const verify = await isolate(page);
   await page.goto('/#/landing');
-  const business = page.getByRole('group', { name: 'Negócio da demonstração' });
+  const business = page.getByRole('group', { name: 'Seu tipo de negócio' });
   const views = page.getByRole('group', { name: 'Tela da demonstração' });
   await business.getByRole('button', { name: 'Salão de beleza', exact: true }).click();
   await views.getByRole('button', { name: 'Financeiro', exact: true }).click();
@@ -302,7 +330,7 @@ test('usa o tema claro padrão no agendamento da demo sem alterar o modo salvo',
   expect(await page.evaluate(() => localStorage.getItem('agendix_color_mode'))).toBe('dark');
   verify();
   await page.getByRole('link', { name: /AgendiX/i }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Mais que agenda.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   expect(await page.evaluate(() => localStorage.getItem('agendix_color_mode'))).toBe('dark');
 });

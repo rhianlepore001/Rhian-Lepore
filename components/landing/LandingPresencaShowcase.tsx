@@ -147,14 +147,13 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
       <div className="landing-wrap wrap">
         <div className="lp-pr-head">
           <div>
-            <p className="lp-pr-eyebrow">Site Presença</p>
             <h2 id="landing-presenca-title">
               Seu site próprio.
               <span>Pronto com o que você já cadastrou.</span>
             </h2>
           </div>
           <p className="lp-pr-lead">
-            Serviços, preços, equipe, fotos e avaliações viram uma página com a cara da sua marca — pronta para receber clientes do Google e do Instagram e agendar sem sair do site.
+            O que você já cadastrou vira o site da casa, pronto para agendar.
           </p>
         </div>
 
@@ -176,6 +175,21 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
               <Smartphone size={15} aria-hidden="true" /> Celular
             </button>
           </div>
+        </div>
+
+        <div className="lp-pr-chapters" role="group" aria-label="O que o cliente vê no Site Presença">
+          {CHAPTERS.map(item => (
+            <button
+              type="button"
+              key={item.id}
+              className="lp-pr-chapter-btn"
+              aria-pressed={chapter === item.id}
+              onClick={() => setChapter(item.id)}
+            >
+              <span className="lp-pr-chapter-index">{item.index}</span>
+              <span className="lp-pr-chapter-label">{item.label}</span>
+            </button>
+          ))}
         </div>
 
         <div className="lp-pr-stage-outer">
@@ -510,21 +524,6 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
         </div>
 
         <div className="lp-pr-dock-wrap">
-          <div className="lp-pr-chapters" role="group" aria-label="O que o cliente vê no Site Presença">
-            {CHAPTERS.map(item => (
-              <button
-                type="button"
-                key={item.id}
-                className="lp-pr-chapter-btn"
-                aria-pressed={chapter === item.id}
-                onClick={() => setChapter(item.id)}
-              >
-                <span className="lp-pr-chapter-index">{item.index}</span>
-                <span className="lp-pr-chapter-label">{item.label}</span>
-              </button>
-            ))}
-          </div>
-
           <div className="lp-pr-stage-bar">
             <p className="lp-pr-caption">Site de exemplo · {data.name} · Dados fictícios</p>
             <div className="lp-pr-stage-actions">

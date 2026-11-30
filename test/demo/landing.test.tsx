@@ -18,6 +18,77 @@ describe('site oficial', () => {
     expect(screen.getByText('Criar conta para salão')).toHaveAttribute('href', '/#/register?type=beauty');
     expect(screen.getByRole('link', { name: /suporte no WhatsApp/i })).toHaveAttribute('href', expect.stringContaining('wa.me/351927688674'));
   });
+  it('comunica crescimento do negócio escolhido no primeiro olhar e preserva o tracking', async () => {
+    const { container } = renderLanding();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Faça a sua barbearia crescer.');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const hero = container.querySelector<HTMLElement>('.landing-hero');
+    if (!hero) throw new Error('hero ausente');
+    expect(hero).toHaveTextContent(/Agenda online/i);
+    expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register');
+    expect(hero?.querySelector('.landing-hero-atmosphere img')).toHaveAttribute('src', '/landing/barber-1600.webp');
+    expect(container.querySelector('#demonstracao .landing-business-selector')).toBeNull();
+    const produto = container.querySelector('#produto');
+    expect(produto).toHaveTextContent('O cliente escolhe o horário sozinho, pelo seu link.');
+    expect(produto?.querySelector('.landing-team-photo')).toHaveAttribute('src', '/landing/story-barbershop-1536.webp');
+    await userEvent.click(within(hero).getByRole('button', { name: 'Salão de beleza' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Faça o seu salão crescer.');
+    expect(hero?.querySelector('.landing-hero-atmosphere img')).toHaveAttribute('src', '/landing/team-salon-1448.webp');
+    expect(hero?.querySelector('.landing-hero-atmosphere img')).not.toHaveAttribute('src', expect.stringContaining('salon-1600'));
+    expect(produto?.querySelector('.landing-team-photo')).toHaveAttribute('src', '/landing/craft-1600.webp');
+    expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register?type=beauty');
+    expect(hero?.querySelector('.landing-phone')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="hero"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="demo"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="presenca"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="offer"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="faq"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="cta_final"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_booking"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_agenda"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_financeiro"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_clientes"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_comissoes"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_fila"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_hora"]')).not.toBeNull();
+    expect(container.querySelector('#demonstracao')).not.toBeNull();
+    expect(container.querySelector('#produto')).not.toBeNull();
+    expect(container.querySelector('#presenca')).not.toBeNull();
+    expect(container.querySelector('#historia')).not.toBeNull();
+    expect(container.textContent).not.toMatch(/Conversions API|Meta Pixel|pixel da Meta/i);
+    const marketingCopy = ['.landing-hero', '.landing-demo-section', '.landing-product', '.landing-story', '.landing-onboarding', '.landing-faq', '.landing-close']
+      .map(selector => container.querySelector(selector)?.textContent ?? '')
+      .join(' ');
+    expect(marketingCopy).not.toMatch(/\d+\s*%|\d+\s*clientes reais/i);
+  });
+  it('abre a aba da demonstração quando a linha do produto tem uma tela correspondente', async () => {
+    renderLanding();
+    const agenda = screen.getByRole('link', { name: /A equipe inteira/ });
+    expect(agenda).toHaveAttribute('href', expect.stringContaining('tela=agenda'));
+    await userEvent.click(agenda);
+    expect(screen.getByRole('button', { name: /^Agenda$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: /^Resultados por hora/ })).toHaveAttribute('href', '/#/demo/barber/resultados-por-hora');
+    expect(document.querySelector('[data-meta-section="feature_agenda"]')).not.toBeNull();
+    expect(document.querySelector('[data-meta-section="feature_hora"]')).not.toBeNull();
+  });
+  it('respeita movimento reduzido na folha da landing', () => {
+    const css = readFileSync('styles/landing.css', 'utf8');
+    expect(css).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)/);
+    expect(css).toMatch(/animation:\s*none\s*!important/);
+  });
+  it('fica na paleta neutra e reserva o aviso de cookies sem esconder o convite', () => {
+    const css = `${readFileSync('styles/landing.css', 'utf8')}\n${readFileSync('styles/landing-presenca.css', 'utf8')}`;
+    expect(css).not.toMatch(/#(?:d4b07a|14110e|e2c28d)|rgba\(212,\s*176,\s*122/i);
+    expect(css).toMatch(/#202833/);
+    expect(css).toMatch(/#475569/);
+    expect(css).toMatch(/#536174/);
+    expect(css).toMatch(/#3c4b5d/);
+    expect(css).toMatch(/#f3f5f7/);
+    expect(css).toMatch(/#dbe1e7/);
+    expect(css).toMatch(/--cookie-space/);
+    expect(css).toMatch(/\.landing-demo-view-tabs\s*\{[^}]*flex-wrap:\s*nowrap/);
+    expect(css).toMatch(/\.landing-product-list a > svg\s*\{[^}]*color:\s*var\(--lp-ink\)/);
+  });
   it('preserva Login e Register byte a byte', () => {
     const expected: Record<string, string> = {"pages/Login.tsx": "99da5310c7153d3c36302b4370e3c639ffa75f3b8c38e0bb27bfd490a5e6f52c", "pages/Register.tsx": "542710fca33607ea8081f6a44d02de94507add57db9acc5b624cce18e7ae40a3"};
     for (const [path, sha] of Object.entries(expected)) {
@@ -41,7 +112,7 @@ describe('site oficial', () => {
   });
   it('mantém o salão escolhido nos convites de cadastro e demonstração', async () => {
     const { container } = renderLanding();
-    const choices = screen.getByRole('group', { name: 'Negócio da demonstração' });
+    const choices = screen.getByRole('group', { name: 'Seu tipo de negócio' });
     await userEvent.click(within(choices).getByRole('button', { name: 'Salão de beleza' }));
     expect(within(choices).getByRole('button', { name: 'Salão de beleza' })).toHaveAttribute('aria-pressed', 'true');
     const demoLinks = container.querySelectorAll<HTMLAnchorElement>('a[href^="/#/demo/"]');
@@ -70,7 +141,7 @@ describe('site oficial', () => {
   });
   it('carrega a simulação apenas sob demanda e respeita a tela escolhida', async () => {
     const { container } = renderLanding();
-    const business = screen.getByRole('group', { name: 'Negócio da demonstração' });
+    const business = screen.getByRole('group', { name: 'Seu tipo de negócio' });
     const views = screen.getByRole('group', { name: 'Tela da demonstração' });
     await userEvent.click(within(business).getByRole('button', { name: 'Salão de beleza' }));
     await userEvent.click(within(views).getByRole('button', { name: 'Financeiro' }));

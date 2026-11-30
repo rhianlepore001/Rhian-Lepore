@@ -10,7 +10,15 @@ Bob recusou a rodada noite/latão (nota dele ~6,5) com prints reais. O Rhian man
 
 **Isto não é aceite.** Aguarda revisão do Bob e OK do Rhian.
 
-Claude Sonnet 5.5 high foi pedido como crítico e não iniciou: cota esgotada, nas duas tentativas desta rodada (high e, na rodada anterior, medium). Quem leu os prints foi um agente separado, Grok 4.7 high, não o autor da página. Primeira leitura: 7/10, lado identidade, halo 1280 sim, halo 390 não, recusa — o aviso cobria o celular no 390. Depois de o aparelho ficar inteiro acima do aviso: leitura 9/10, lado identidade, halo 1280 sim, halo 390 sim. Essa leitura não substitui a revisão do Bob.
+Na implementação, Claude Sonnet 5.5 high não iniciou (cota esgotada). Um Grok 4.7 high separado leu os prints: primeiro 7/10, recusa, halo 390 não; depois do celular inteiro acima do aviso, 9/10, lado identidade, halo 1280 e 390 sim.
+
+Confirmação pedida pelo Rhian, só com Grok 4.7 high, sem Composer e sem Sonnet:
+
+- Testes (`bc-b4d54f80`): Vitest da landing, da rota raiz e do MarketingConsent, 3 arquivos, 20 testes, exit 0.
+- Validador (`bc-43ffee4c`): typecheck e lint exit 0; Playwright site-v2 da landing, 8/8; nenhum `#d4b07a`, `#14110e` ou `#e2c28d` no CSS da landing.
+- Crítico de UI (`bc-6d1dc3b2`): leitura 9/10, lado identidade, halo 1280 sim, halo 390 sim. A faixa branca entre o hero e a demonstração continua na ressalva.
+
+Nenhuma dessas leituras é aceite. Aguarda revisão do Bob e OK do Rhian.
 
 ## Visão de identidade (antes de implementar)
 
@@ -92,6 +100,7 @@ Não é cópia de Henrietta Said, Apple, Nike, Deadly Ponies, Second Ride ou Lan
 - O que mudou: fundo branco e destaque cinza-azulado no lugar de noite/latão; título segue o nicho (“Faça a sua barbearia crescer.” / “Faça o seu salão crescer.”); fotos de ofício por nicho, sem o salão vazio em P&B; cada item do produto diz o que faz; abas da demo numa linha no desktop e em grade 3×2 no celular, sem segundo seletor de nicho; o aviso de cookies (o que já existia) fica abaixo do botão e do celular no 1280 e no 390.
 - Crítico: Sonnet 5.5 high sem cota. Grok 4.7 high, agente separado. Primeira leitura 7/10, recusa. Segunda leitura, depois do celular inteiro acima do aviso: 9/10, lado identidade, halo 1280 sim, halo 390 sim.
 - Estado: aguarda revisão do Bob e OK do Rhian. A leitura do crítico não é aceite.
+- Confirmação seguinte, só Grok 4.7 high: testes 20/20, validador com typecheck, lint e site-v2 8/8, crítico de novo em 9/10, lado identidade, halo 1280 e 390 sim. Continua sem aceite.
 
 Ressalvas da leitura (não são aceite): no desktop, ao rolar, há uma faixa branca entre o hero e a demonstração, do tamanho do aviso, para o cartão não cortar o título seguinte. No 320 o aviso ainda cobre a base do celular; o cumprimento e o botão Agendar ficam visíveis.
 

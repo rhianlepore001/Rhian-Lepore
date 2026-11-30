@@ -147,7 +147,6 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
       <div className="landing-wrap wrap">
         <div className="lp-pr-head">
           <div>
-            <p className="lp-pr-eyebrow">Site Presença</p>
             <h2 id="landing-presenca-title">
               Seu site próprio.
               <span>Pronto com o que você já cadastrou.</span>

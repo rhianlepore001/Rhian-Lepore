@@ -9,9 +9,9 @@
 
 ---
 
-## Landing pública — identidade de ofício (29 Nov 2026)
+## Landing pública — paleta neutra (30 Nov 2026)
 
-Branch `cursor/landing-site-premium-785f` a partir de `origin/main` `5e764bb7` (PR #265 já mesclado). Só a landing pública: paleta noite/creme/latão, título “Faça o seu salão crescer.”, foto de ofício, celular como ponto focal, seções enxutas. Showcase do Site Presença reenquadrado (abas acima do mock, sem pilares-card). Login, cadastro, onboarding, Stripe, banco e `api/` intocados. Consentimento de marketing intacto. Eval em `docs/landing/eval-site-premium.md`: APROVADO, lado identidade, halo 1280 e 390 SIM, nota 9/10.
+Branch `cursor/landing-site-premium-785f` (PR #266), ainda em `origin/main` `5e764bb7`. Bob recusou a rodada noite/latão. O Rhian manteve a estrutura e trocou a cor: a página fica branca, texto `#202833`, cinza `#475569`, destaque `#536174` / `#3c4b5d`, superfície `#f3f5f7`, linha `#dbe1e7`. Barbearia e Salão mudam título, foto e a tela do app, não a cor da página. O aviso de cookies existente não cobre o botão de criar conta nem o celular no desktop 1280 nem no 390. Login, cadastro, onboarding, Stripe, banco e `api/` intocados. Eval em `docs/landing/eval-site-premium.md`. Esta rodada aguarda revisão do Bob e OK do Rhian.
 
 ## Presença — visita pública em torno da foto da casa (27 Nov 2026)
 

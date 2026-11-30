@@ -48,6 +48,30 @@ const setupSteps = [
 
 const supportHref = buildWhatsAppLink('+351 927 688 674', 'PT');
 const trialTerms = 'Teste sem cartão. Depois, você decide se quer assinar.';
+const heroLede = 'Agenda online, financeiro e clientes. O cliente marca pelo link.';
+
+const nicheScenes = {
+  barber: {
+    title: 'Faça a sua barbearia crescer.',
+    photo: '/landing/barber-1600.webp',
+    productSrc: '/landing/story-barbershop-1536.webp',
+    productSet: '/landing/story-barbershop-800.webp 800w, /landing/story-barbershop-1536.webp 1536w',
+    productAlt: 'Barbeiro confere os horários no tablet, com um cliente na cadeira ao fundo.',
+    storySrc: '/landing/craft-1600.webp',
+    storySet: '/landing/craft-800.webp 800w, /landing/craft-1600.webp 1600w',
+    storyAlt: 'Cabeleireira finaliza um corte com secador no salão.',
+  },
+  beauty: {
+    title: 'Faça o seu salão crescer.',
+    photo: '/landing/team-salon-1448.webp',
+    productSrc: '/landing/craft-1600.webp',
+    productSet: '/landing/craft-800.webp 800w, /landing/craft-1600.webp 1600w',
+    productAlt: 'Cabeleireira finaliza um corte com secador no salão.',
+    storySrc: '/landing/story-barbershop-1536.webp',
+    storySet: '/landing/story-barbershop-800.webp 800w, /landing/story-barbershop-1536.webp 1536w',
+    storyAlt: 'Barbeiro confere os horários no tablet, com um cliente na cadeira ao fundo.',
+  },
+} as const;
 
 type Niche = 'barber' | 'beauty';
 type ProductView = (typeof demoViews)[number]['id'];
@@ -106,6 +130,7 @@ export const Landing = () => {
   const view = activeView.id;
   const signupHref = nicheChosen ? `/#/register?type=${niche}` : '/#/register';
   const demoHref = demoLink(niche, activeView.route);
+  const scene = nicheScenes[niche];
 
   useMetaLandingEngagement(trackingNiche);
   useMetaSectionViews(trackingNiche);
@@ -117,12 +142,12 @@ export const Landing = () => {
     const previousTitle = document.title;
     const themeColor = document.querySelector('meta[name="theme-color"]');
     const previousColor = themeColor?.getAttribute('content');
-    themeColor?.setAttribute('content', '#14110e');
+    themeColor?.setAttribute('content', '#202833');
     root.dataset.surface = 'marketing';
     const viewport = document.querySelector('meta[name="viewport"]');
     const previous = viewport?.getAttribute('content');
     viewport?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
-    document.title = 'AgendiX — Faça o seu salão crescer';
+    document.title = `AgendiX — ${nicheScenes[niche].title.replace(/\.$/, '')}`;
     return () => {
       if (previousSurface) root.dataset.surface = previousSurface;
       else delete root.dataset.surface;
@@ -131,7 +156,7 @@ export const Landing = () => {
       if (previousColor != null) themeColor?.setAttribute('content', previousColor);
       document.title = previousTitle;
     };
-  }, []);
+  }, [niche]);
 
   useEffect(() => {
     if (!menu) return;
@@ -210,21 +235,10 @@ export const Landing = () => {
 
       <main id="landing-main" tabIndex={-1}>
         <section className="landing-hero" data-meta-section="hero" data-niche={niche} aria-labelledby="landing-title">
-          <div className="landing-hero-atmosphere" aria-hidden="true">
-            <img
-              src={niche === 'beauty' ? '/landing/salon-1600.webp' : '/landing/barber-1600.webp'}
-              alt=""
-              width="1600"
-              height="1067"
-              decoding="async"
-              fetchPriority="high"
-            />
-          </div>
           <div className="landing-wrap wrap landing-hero-layout">
             <div className="landing-hero-copy">
-              <p className="landing-hero-kicker">Agenda para barbearias e salões</p>
-              <h1 id="landing-title">Faça o seu salão crescer.</h1>
-              <p>O cliente marca pelo link. Você vê o que entrou, o que saiu e quem parou de voltar.</p>
+              <h1 id="landing-title">{scene.title}</h1>
+              <p>{heroLede}</p>
               <BusinessSelector niche={niche} label="Seu tipo de negócio" onChange={chooseNiche} />
               <div className="landing-hero-actions">
                 <a href={signupHref} className="landing-button" aria-describedby="landing-trial-terms" onClick={() => trackLandingCta('free_trial_hero', trackingNiche, 'hero')}>Crie sua conta grátis <ArrowRight size={18} aria-hidden="true" /></a>
@@ -234,31 +248,33 @@ export const Landing = () => {
             </div>
             <div className="landing-hero-product" data-niche={niche}>
               <a href={demoLink(niche)} className="landing-product-stage" aria-description="Abre o painel inicial na demonstração do AgendiX." onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('dashboard', trackingNiche); }}>
+                <div className="landing-hero-atmosphere" aria-hidden="true">
+                  <img src={scene.photo} alt="" width="1600" height="1067" decoding="async" fetchPriority="high" />
+                </div>
                 <div className="landing-hero-device">
                   <PhoneFrame niche={niche}><PhoneImage niche={niche} view="dashboard" eager alt="" /></PhoneFrame>
                 </div>
-                <div className="landing-hero-screen-label">
-                  <span>{businesses[niche]} · Dados fictícios</span>
-                </div>
               </a>
+              <p className="landing-hero-screen-label">{businesses[niche]} · Dados fictícios</p>
             </div>
           </div>
         </section>
 
         <section id="demonstracao" className="landing-demo-section" data-meta-section="demo" aria-labelledby="landing-demo-title" tabIndex={-1}>
           <div className="landing-wrap wrap">
+            <div className="landing-demo-intro">
+              <h2 id="landing-demo-title">Teste sem criar conta.</h2>
+              <p>Telas reais, com dados de exemplo.</p>
+            </div>
+            <div className="landing-demo-view-tabs" role="group" aria-label="Tela da demonstração">
+              {demoViews.map(({ id, label, icon: Icon }) => (
+                <button type="button" key={id} aria-pressed={view === id} onClick={() => onDemoTab(id)}>
+                  <Icon size={17} aria-hidden="true" /> {label}
+                </button>
+              ))}
+            </div>
             <div className="landing-demo-stage">
               <div className="landing-demo-controls">
-                <h2 id="landing-demo-title">Teste sem criar conta.</h2>
-                <p>Telas reais, dados de exemplo.</p>
-                <BusinessSelector niche={niche} label="Negócio da demonstração" onChange={chooseNiche} />
-                <div className="landing-demo-view-tabs" role="group" aria-label="Tela da demonstração">
-                  {demoViews.map(({ id, label, icon: Icon }) => (
-                    <button type="button" key={id} aria-pressed={view === id} onClick={() => onDemoTab(id)}>
-                      <Icon size={17} aria-hidden="true" /> {label}
-                    </button>
-                  ))}
-                </div>
                 <p className="landing-demo-task" aria-live="polite">{activeView.task}</p>
                 <div className="landing-demo-start">
                   <button type="button" className="landing-button landing-demo-embed-action" aria-expanded={interactive} aria-controls="landing-demo-screen" onClick={() => (interactive ? setInteractive(false) : startEmbeddedDemo())}>
@@ -293,29 +309,35 @@ export const Landing = () => {
               <div>
                 <h2 id="landing-product-title">O dia, o dinheiro, os clientes.</h2>
                 <ul className="landing-product-list">
-                  {productViews.map(({ id, label, route, section }) => (
+                  {productViews.map(({ id, label, route, section, benefit }) => (
                     <li key={id} data-meta-section={section ?? undefined}>
                       <a href={demoLink(niche, route)} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(route.startsWith('/') ? route : '/' + route.split('?')[0], trackingNiche, route.includes('?') ? route.slice(route.indexOf('?')) : ''); }}>
-                        <h3>{label}</h3>
+                        <span>
+                          <h3>{label}</h3>
+                          <p>{benefit}</p>
+                        </span>
                         <ArrowRight size={20} aria-hidden="true" />
                       </a>
                     </li>
                   ))}
-                  {teamViews.map(({ label, route, section }) => (
+                  {teamViews.map(({ label, route, section, benefit }) => (
                     <li key={route} data-meta-section={section}>
                       <a href={demoLink(niche, route)} onClick={() => {
                         const [path, query] = route.split('?');
                         metaTracker.demoStart(trackingNiche);
                         trackLandingDemoScreen('/' + path, trackingNiche, query ? '?' + query : '');
                       }}>
-                        <h3>{label}</h3>
+                        <span>
+                          <h3>{label}</h3>
+                          <p>{benefit}</p>
+                        </span>
                         <ArrowRight size={20} aria-hidden="true" />
                       </a>
                     </li>
                   ))}
                 </ul>
               </div>
-              <img className="landing-team-photo" src="/landing/salon-800.webp" srcSet="/landing/salon-800.webp 800w, /landing/salon-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 40vw" loading="lazy" width="1600" height="1067" alt="Interior de um salão de beleza com cadeiras e espelhos." />
+              <img className="landing-team-photo" src={scene.productSrc} srcSet={scene.productSet} sizes="(max-width: 760px) 100vw, 40vw" loading="lazy" width="1536" height="1024" alt={scene.productAlt} />
             </div>
           </div>
         </section>
@@ -330,7 +352,7 @@ export const Landing = () => {
         <section id="historia" className="landing-story" aria-labelledby="landing-story-title" tabIndex={-1}>
           <div className="landing-wrap wrap landing-story-grid">
             <figure className="landing-story-photo">
-              <img src="/landing/craft-800.webp" srcSet="/landing/craft-800.webp 800w, /landing/craft-1600.webp 1600w" sizes="(max-width: 760px) 100vw, 46vw" width="1600" height="1067" loading="lazy" alt="Cabeleireira finaliza um corte com secador no salão." />
+              <img src={scene.storySrc} srcSet={scene.storySet} sizes="(max-width: 760px) 100vw, 46vw" width="1600" height="1067" loading="lazy" alt={scene.storyAlt} />
             </figure>
             <div className="landing-story-copy">
               <h2 id="landing-story-title">Por que o AgendiX nasceu</h2>

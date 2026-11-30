@@ -4,6 +4,14 @@ Critério de recusa do vídeo (Gustavo Campelo, “A Psicologia de um Site Premi
 
 Posicionamento: *o serviço que faz o seu salão crescer.* Cliente: dono de barbearia, cabeleireiro, manicure, dono de salão.
 
+## Estado em 30 Nov 2026
+
+Bob recusou a rodada noite/latão (nota dele ~6,5) com prints reais. O Rhian manteve este PR como base e trocou a cor. A página agora usa a paleta neutra que estava na `main`: branco, texto `#202833`, cinza `#475569`, destaque `#536174` / `#3c4b5d`, superfície `#f3f5f7`, linha `#dbe1e7`. Latão e fundo noturno saíram. Dourado e roxo só aparecem dentro das telas do app e do site de exemplo.
+
+**Isto não é aceite.** Aguarda revisão do Bob e OK do Rhian.
+
+Claude Sonnet 5.5 high foi pedido como crítico e não iniciou: cota esgotada, nas duas tentativas desta rodada (high e, na rodada anterior, medium). Quem leu os prints foi um agente separado, Grok 4.7 high, não o autor da página. Primeira leitura: 7/10, lado identidade, halo 1280 sim, halo 390 não, recusa — o aviso cobria o celular no 390. Depois de o aparelho ficar inteiro acima do aviso: leitura 9/10, lado identidade, halo 1280 sim, halo 390 sim. Essa leitura não substitui a revisão do Bob.
+
 ## Visão de identidade (antes de implementar)
 
 **Nome da visão:** ofício em crescimento.
@@ -64,11 +72,12 @@ O pedido pedia **claude-sonnet-5.5 com raciocínio high**. A cota desse modelo (
 - Motivo: CTA “Testar demonstração” quebrava no 390; seletor de nicho no vão sob o celular; abas do Presença abaixo do mock; hero e história com a mesma foto.
 - O que mudou depois: seletor no bloco do título; abas do Presença acima do site; foto da história = ofício de salão (secador); CTA mobile em coluna única.
 
-### Rodada 4 — veredito final
+### Rodada 4 — noite/latão, depois recusada pelo Bob
+
+A leitura do crítico nesta rodada foi identidade, 9/10. Bob recusou em seguida (~6,5) com prints reais. O bloco abaixo é o registro daquela leitura, não o estado atual.
 
 - Avaliado: `r4-hero-1280.png`, `r4-hero-390.png`, `r4-full-1280.png`, `r4-presenca-1280.png`.
-- **Veredito: APROVADO**
-- **Nota: 9/10**
+- Leitura daquele crítico, depois recusada pelo Bob: lado identidade, 9/10. Não vale como aceite.
 
 Declaração obrigatória (Campelo, “como aplicar”, ~14:40–14:54):
 
@@ -78,13 +87,19 @@ Declaração obrigatória (Campelo, “como aplicar”, ~14:40–14:54):
 
 Não é cópia de Henrietta Said, Apple, Nike, Deadly Ponies, Second Ride ou Lando Norris: o ofício (noite, creme, latão, foto de barbearia/salão) é o da AgendiX. Sem cartoon, pastel, cursor custom ou marquee.
 
-Ressalvas restantes (não bloqueantes; parte é constraint): CMP existente; nav interna do mock é o site real; 7 nomes da seção creme e 6 abas da demo exigidos por tracking/e2e. Depois desta rodada o CTA “Explorar a simulação” passou a latão, o fecho virou “Comece hoje, sem cartão.” e o rótulo “Abrir painel” saiu do hero.
+### Rodada 5 — paleta neutra (30 Nov 2026)
+
+- O que mudou: fundo branco e destaque cinza-azulado no lugar de noite/latão; título segue o nicho (“Faça a sua barbearia crescer.” / “Faça o seu salão crescer.”); fotos de ofício por nicho, sem o salão vazio em P&B; cada item do produto diz o que faz; abas da demo numa linha no desktop e em grade 3×2 no celular, sem segundo seletor de nicho; o aviso de cookies (o que já existia) fica abaixo do botão e do celular no 1280 e no 390.
+- Crítico: Sonnet 5.5 high sem cota. Grok 4.7 high, agente separado. Primeira leitura 7/10, recusa. Segunda leitura, depois do celular inteiro acima do aviso: 9/10, lado identidade, halo 1280 sim, halo 390 sim.
+- Estado: aguarda revisão do Bob e OK do Rhian. A leitura do crítico não é aceite.
+
+Ressalvas da leitura (não são aceite): no desktop, ao rolar, há uma faixa branca entre o hero e a demonstração, do tamanho do aviso, para o cartão não cortar o título seguinte. No 320 o aviso ainda cobre a base do celular; o cumprimento e o botão Agendar ficam visíveis.
 
 ## Checklist de aceite
 
 | # | Critério | Resultado |
 |---|---|---|
-| 1 | Halo 50 ms 1280 e 390 | Atendido (crítico, rodada 4) |
+| 1 | Halo 50 ms 1280 e 390 | Leitura do crítico desta rodada: sim nos dois. Aguarda Bob e Rhian |
 | 2 | Clareza / corte de catálogo | Atendido com ressalva da demo (6 abas obrigatórias) |
 | 3 | Identidade, não Vértice | Atendido |
 | 4 | CTA criar conta óbvio | Atendido |

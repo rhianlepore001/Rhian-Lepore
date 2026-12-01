@@ -42,13 +42,13 @@ const teamViews = [
 
 const setupSteps = [
   { title: 'Crie sua conta em minutos' },
-  { title: 'Monte sua agenda e seus serviços' },
-  { title: 'Compartilhe o link e acompanhe o resultado' },
+  { title: 'Monte o site, a agenda e a fila' },
+  { title: 'Acompanhe os clientes e o dia' },
 ] as const;
 
 const supportHref = buildWhatsAppLink('+351 927 688 674', 'PT');
 const trialTerms = 'Teste sem cartão. Depois, você decide se quer assinar.';
-const heroLede = 'Agenda online, financeiro e clientes. O cliente marca pelo link.';
+const heroLede = 'Agenda online no seu site. O cliente marca pelo link.';
 
 const nicheScenes = {
   barber: {
@@ -237,10 +237,12 @@ export const Landing = () => {
             <img src="/landing/agendix-logo-header.webp" width="640" height="215" alt="AgendiX" decoding="async" />
           </a>
           <nav id="landing-navigation" ref={navigation} className={menu ? 'landing-links is-open' : 'landing-links'} aria-label="Navegação principal">
-            <button type="button" onClick={() => scrollTo('demonstracao')}>Demonstração</button>
-            <button type="button" onClick={() => scrollTo('produto')}>Recursos</button>
-            <button type="button" onClick={() => scrollTo('presenca')}>Site próprio</button>
-            <button type="button" onClick={() => scrollTo('historia')}>Nossa história</button>
+            <button type="button" onClick={() => scrollTo('produto')}>Site</button>
+            <button type="button" onClick={() => scrollTo('fila')}>Fila</button>
+            <button type="button" onClick={() => scrollTo('clientes')}>Clientes</button>
+            <button type="button" onClick={() => scrollTo('gestao')}>Gestão</button>
+            <button type="button" className="landing-links-more" onClick={() => scrollTo('demonstracao')}>Demonstração</button>
+            <button type="button" className="landing-links-more" onClick={() => scrollTo('historia')}>Nossa história</button>
             <a className="landing-salon-link" href="/#/register?type=beauty" onClick={() => trackLandingCta('free_trial_salon', 'beauty', 'header')}>Criar conta para salão</a>
           </nav>
           <div className="landing-nav-actions">
@@ -258,6 +260,7 @@ export const Landing = () => {
           <div className="landing-wrap wrap landing-hero-layout">
             <div className="landing-hero-copy">
               <h1 id="landing-title">{scene.title}</h1>
+              <p className="landing-offer-line">Site com agenda. Fila. Clientes. A gestão do dia.</p>
               <p>{heroLede}</p>
               <BusinessSelector niche={niche} label="Seu tipo de negócio" onChange={chooseNiche} />
               <div className="landing-hero-actions">
@@ -267,12 +270,12 @@ export const Landing = () => {
               </div>
             </div>
             <div className="landing-hero-product" data-niche={niche}>
-              <a href={demoLink(niche)} className="landing-product-stage" aria-description="Abre o painel inicial na demonstração do AgendiX." onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('dashboard', trackingNiche); }}>
+              <a href={demoLink(niche, 'book/simulacao')} className="landing-product-stage" aria-label="Abre o agendamento online na demonstração do AgendiX." onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('booking', trackingNiche); }}>
                 <div className="landing-hero-atmosphere" aria-hidden="true">
                   <img src={scene.photo} alt="" width="1600" height="1067" decoding="async" fetchPriority="high" />
                 </div>
                 <div className="landing-hero-device">
-                  <PhoneFrame niche={niche}><PhoneImage niche={niche} view="dashboard" eager alt="" /></PhoneFrame>
+                  <PhoneFrame niche={niche}><PhoneImage niche={niche} view="booking" eager alt="" /></PhoneFrame>
                 </div>
               </a>
               <p className="landing-hero-screen-label">{businesses[niche]} · Dados fictícios</p>
@@ -280,11 +283,91 @@ export const Landing = () => {
           </div>
         </section>
 
+        <section id="produto" className="landing-product" aria-labelledby="landing-product-title" tabIndex={-1}>
+          <article className="landing-room landing-room-site" data-meta-section="feature_booking">
+            <div className="landing-wrap wrap landing-room-copy">
+              <h2 id="landing-product-title">Seu site, com o agendamento incluído.</h2>
+              <p>Serviços, preços, horários, equipe e endereço viram o site da casa. O cliente escolhe o horário sozinho, pelo seu link.</p>
+            </div>
+          </article>
+
+          <article id="fila" className="landing-room landing-room-fila" data-meta-section="feature_fila" tabIndex={-1}>
+            <div className="landing-wrap wrap landing-room-stack">
+              <div className="landing-room-copy">
+                <h2>Quem é o próximo.</h2>
+                <p>Quem chega sem marcar entra pelo celular. Você vê a ordem, quem está na cadeira e quem vem em seguida.</p>
+              </div>
+              <a className="landing-room-device" href={productHref('fila')} onClick={openProduct('fila')}>
+                <PhoneFrame niche={niche}>
+                  <PhoneImage niche={niche} view="fila" alt={`Fila de espera do AgendiX com dados fictícios de ${businesses[niche]}`} />
+                </PhoneFrame>
+              </a>
+            </div>
+          </article>
+
+          <article id="clientes" className="landing-room landing-room-clientes" data-meta-section="feature_clientes" tabIndex={-1}>
+            <div className="landing-wrap wrap landing-room-grid landing-room-grid-flip">
+              <div className="landing-room-copy">
+                <h2>Quem sumiu, você chama de volta.</h2>
+                <p>Cada visita fica no cadastro. Quem sumiu há mais de 35 dias, para chamar de volta.</p>
+              </div>
+              <a className="landing-room-device" href={productHref('clientes?filter=Inativo')} onClick={openProduct('clientes?filter=Inativo')}>
+                <PhoneFrame niche={niche}>
+                  <PhoneImage niche={niche} view="clientes" alt={`Clientes do AgendiX com dados fictícios de ${businesses[niche]}`} />
+                </PhoneFrame>
+              </a>
+            </div>
+          </article>
+
+          <article id="gestao" className="landing-room landing-room-gestao" tabIndex={-1}>
+            <div className="landing-wrap wrap">
+              <div className="landing-room-grid">
+                <div className="landing-room-copy">
+                  <h2>A cadeira, o caixa e a equipe.</h2>
+                  <p>Entre um cliente e outro, você vê a equipe, o que entrou no caixa e quanto a hora rendeu.</p>
+                </div>
+                <img className="landing-team-photo" src={scene.productSrc} srcSet={scene.productSet} sizes="(max-width: 760px) 100vw, 42vw" loading="lazy" width="1536" height="1024" alt={scene.productAlt} />
+              </div>
+              <ul className="landing-product-list landing-gestao-links">
+                {productViews.filter(item => item.id !== 'booking' && item.id !== 'clientes').map(({ id, label, route, section, benefit }) => (
+                  <li key={id} data-meta-section={section ?? undefined}>
+                    <a href={productHref(route)} onClick={openProduct(route)}>
+                      <span>
+                        <h3>{label}</h3>
+                        <p>{benefit}</p>
+                      </span>
+                      <ArrowRight size={20} aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+                {teamViews.filter(item => item.route !== 'fila').map(({ label, route, section, benefit }) => (
+                  <li key={route} data-meta-section={section}>
+                    <a href={productHref(route)} onClick={openProduct(route)}>
+                      <span>
+                        <h3>{label}</h3>
+                        <p>{benefit}</p>
+                      </span>
+                      <ArrowRight size={20} aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </article>
+        </section>
+
+        <LandingPresencaShowcase
+          niche={niche}
+          onNicheChange={chooseNiche}
+          signupHref={signupHref}
+          trackingNiche={trackingNiche}
+        />
+
         <section id="demonstracao" className="landing-demo-section" data-meta-section="demo" aria-labelledby="landing-demo-title" tabIndex={-1}>
           <div className="landing-wrap wrap">
             <div className="landing-demo-intro">
               <h2 id="landing-demo-title">Teste sem criar conta.</h2>
-              <p>Telas reais, com dados de exemplo.</p>
+              <p>As mesmas telas, com dados de exemplo.</p>
             </div>
             <div className="landing-demo-view-tabs" role="group" aria-label="Tela da demonstração">
               {demoViews.map(({ id, label, icon: Icon }) => (
@@ -322,48 +405,6 @@ export const Landing = () => {
             </div>
           </div>
         </section>
-
-        <section id="produto" className="landing-product" aria-labelledby="landing-product-title" tabIndex={-1}>
-          <div className="landing-wrap wrap">
-            <div className="landing-product-grid">
-              <div>
-                <h2 id="landing-product-title">O dia, o dinheiro, os clientes.</h2>
-                <ul className="landing-product-list">
-                  {productViews.map(({ id, label, route, section, benefit }) => (
-                    <li key={id} data-meta-section={section ?? undefined}>
-                      <a href={productHref(route)} onClick={openProduct(route)}>
-                        <span>
-                          <h3>{label}</h3>
-                          <p>{benefit}</p>
-                        </span>
-                        <ArrowRight size={20} aria-hidden="true" />
-                      </a>
-                    </li>
-                  ))}
-                  {teamViews.map(({ label, route, section, benefit }) => (
-                    <li key={route} data-meta-section={section}>
-                      <a href={productHref(route)} onClick={openProduct(route)}>
-                        <span>
-                          <h3>{label}</h3>
-                          <p>{benefit}</p>
-                        </span>
-                        <ArrowRight size={20} aria-hidden="true" />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <img className="landing-team-photo" src={scene.productSrc} srcSet={scene.productSet} sizes="(max-width: 760px) 100vw, 40vw" loading="lazy" width="1536" height="1024" alt={scene.productAlt} />
-            </div>
-          </div>
-        </section>
-
-        <LandingPresencaShowcase
-          niche={niche}
-          onNicheChange={chooseNiche}
-          signupHref={signupHref}
-          trackingNiche={trackingNiche}
-        />
 
         <section id="historia" className="landing-story" aria-labelledby="landing-story-title" tabIndex={-1}>
           <div className="landing-wrap wrap landing-story-grid">
@@ -428,7 +469,11 @@ export const Landing = () => {
       <footer className="landing-footer">
         <div className="landing-wrap wrap landing-footer-row">
           <a className="landing-brand" href="/#/landing" aria-label="AgendiX, voltar ao início" onClick={() => window.scrollTo(0, 0)}><img src="/landing/agendix-logo-header.webp" width="640" height="215" alt="" loading="lazy" decoding="async" /></a>
-          <nav aria-label="Links legais"><a href="/#/termos">Termos de uso</a><a href="/#/privacidade">Privacidade</a></nav>
+          <nav aria-label="Links legais">
+            <button type="button" onClick={() => scrollTo('historia')}>Nossa história</button>
+            <a href="/#/termos">Termos de uso</a>
+            <a href="/#/privacidade">Privacidade</a>
+          </nav>
           <a href={supportHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}>Suporte no WhatsApp <ArrowRight size={16} aria-hidden="true" /></a>
           <small>© {new Date().getFullYear()} AgendiX</small>
           <small>Fotos da demonstração · Pexels</small>

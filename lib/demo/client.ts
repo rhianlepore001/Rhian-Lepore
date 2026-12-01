@@ -255,7 +255,11 @@ export function createDemoClient() {
           const worked = records.reduce((sum, r) => sum + Number(t.services.find(service => service.name === r.service_name)?.duration_minutes ?? 30), 0);
           const revenue = records.reduce((sum, r) => sum + r.revenue, 0);
           const available = worked ? Math.round(worked / 0.62) : days * 12 * 60 * (professionalId ? 1 : t.team_members.length);
-          const expenses = t.finance_records.filter(r => r.type === 'expense' && r.created_at.slice(0, 7) === month).reduce((sum, r) => sum + r.expense, 0) / (professionalId ? t.team_members.length : 1);
+          const expenses = t.finance_records.filter(r => {
+            if (r.type !== 'expense') return false;
+            const day = getDateStringInTimeZone(r.created_at, 'America/Sao_Paulo');
+            return day.startsWith(month) && day <= end;
+          }).reduce((sum, r) => sum + r.expense, 0) / (professionalId ? t.team_members.length : 1);
           const commission = records.reduce((sum, r) => sum + r.commission_value, 0);
           const costPerHour = worked ? (expenses + commission) / (available / 60) : null;
           return { available_minutes: available, worked_minutes: worked, estimated_count: records.length, revenue_per_worked_hour: worked ? revenue / (worked / 60) : null, revenue_per_available_hour: revenue / (available / 60), occupancy: worked / available, cost_per_hour: costPerHour, margin_per_hour: costPerHour === null ? null : revenue / (available / 60) - costPerHour, idle_cost: worked ? (available - worked) / available * expenses : null };

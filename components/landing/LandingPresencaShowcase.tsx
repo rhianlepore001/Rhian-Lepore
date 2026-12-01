@@ -562,6 +562,7 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
           <a
             className="landing-text-link"
             href={signupHref}
+            data-cta="free_trial_presenca"
             onClick={() => trackLandingCta('free_trial_presenca', trackingNiche, 'meio')}
           >
             Crie sua conta grátis <ArrowRight size={18} aria-hidden="true" />

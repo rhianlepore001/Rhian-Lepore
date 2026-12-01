@@ -47,20 +47,27 @@ for (const width of [1280, 1440]) {
       const h1 = rect('h1');
       const h2 = rect('#landing-demo-title');
       const hero = rect('.landing-hero-layout');
-      const photo = rect('.landing-hero-atmosphere');
+      const phone = rect('.landing-hero .landing-phone');
       const controls = rect('.landing-demo-controls');
       const preview = rect('.landing-demo-preview');
+      const heroSection = rect('.landing-hero');
+      const phoneBg = getComputedStyle(document.querySelector('.landing-hero')!).backgroundColor;
+      const behind = document.elementFromPoint(phone.left + phone.width / 2, Math.min(phone.bottom - 8, heroSection.bottom - 8));
       return {
         h1: h1.left, h2: h2.left, heroLeft: hero.left, heroRight: hero.right,
-        photoRight: photo.right, controlsTop: controls.top, previewTop: preview.top,
-        width: window.innerWidth,
+        phoneRight: phone.right, phoneWidth: phone.width, phoneHeight: phone.height,
+        controlsTop: controls.top, previewTop: preview.top,
+        width: window.innerWidth, height: window.innerHeight,
+        phoneBg, behindPhone: behind?.closest('.landing-hero-atmosphere, .landing-phone, .landing-hero')?.className ?? '',
       };
     });
     expect(Math.abs(box.h1 - box.h2)).toBeLessThanOrEqual(2);
     expect(box.h1).toBeGreaterThan(8);
     expect(box.heroLeft).toBeGreaterThan(8);
     expect(box.heroRight).toBeLessThan(box.width - 8);
-    expect(box.photoRight).toBeLessThan(box.width - 8);
+    expect(box.phoneRight).toBeLessThan(box.width - 8);
+    expect(box.behindPhone).not.toContain('landing-hero-atmosphere');
+    if (width === 1440) expect(box.phoneHeight).toBeGreaterThanOrEqual(648);
     if (width === 1280) expect(Math.abs(box.controlsTop - box.previewTop)).toBeLessThanOrEqual(8);
   });
 }
@@ -335,6 +342,66 @@ test('usa o tema claro padrão no agendamento da demo sem alterar o modo salvo',
   expect(await page.evaluate(() => localStorage.getItem('agendix_color_mode'))).toBe('dark');
 });
 
+
+test('a landing bare cabe na tela, mostra o celular com cookies e não rola para o lado', async ({ page }) => {
+  const widths = [320, 360, 390, 768, 1024, 1280, 1440, 1920];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/#/landing');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `rolagem lateral em ${width}px`).toBeLessThanOrEqual(1);
+  }
+
+  const folds = [
+    { width: 320, height: 640, min: 0.3 },
+    { width: 360, height: 740, min: 0.3 },
+    { width: 390, height: 844, min: 0.4 },
+  ];
+  for (const fold of folds) {
+    await page.setViewportSize({ width: fold.width, height: fold.height });
+    await page.goto('/#/landing');
+    await expect(page.getByRole('region', { name: 'Cookies e privacidade' })).toBeVisible();
+    const ratio = await page.evaluate(() => {
+      const phone = document.querySelector('.landing-hero .landing-phone')!.getBoundingClientRect();
+      const banner = document.querySelector('[aria-label="Preferências de cookies"]')!.getBoundingClientRect();
+      const visibleTop = Math.max(phone.top, 0);
+      const visibleBottom = Math.min(phone.bottom, banner.top, window.innerHeight);
+      return (visibleBottom - visibleTop) / phone.height;
+    });
+    expect(ratio, `celular visível em ${fold.width}x${fold.height}`).toBeGreaterThanOrEqual(fold.min);
+    await expect(page.locator('.landing-hero .landing-button').first()).toBeInViewport();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/landing');
+  const mobileText = await page.evaluate(() => {
+    const img = document.querySelector('.landing-hero .landing-phone img') as HTMLImageElement;
+    const capture = Number(img.dataset.captureWidth || 330);
+    const shown = img.getBoundingClientRect().width;
+    return { shown, capture, renderedScale: shown / capture };
+  });
+  expect(mobileText.shown).toBeGreaterThanOrEqual(292);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#/landing');
+  const desktopPhone = await page.evaluate(() => {
+    const phone = document.querySelector('.landing-hero .landing-phone')!.getBoundingClientRect();
+    const visibleTop = Math.max(phone.top, 0);
+    const visibleBottom = Math.min(phone.bottom, window.innerHeight);
+    return { visible: visibleBottom - visibleTop, height: phone.height };
+  });
+  expect(desktopPhone.visible).toBeGreaterThanOrEqual(648);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/landing');
+  const motion = await page.evaluate(() => {
+    const node = document.querySelector('.agx-reveal, .agx-ios-push-in, .landing-phone');
+    if (!node) return 'missing';
+    return getComputedStyle(node).animationName;
+  });
+  expect(motion === 'none' || motion === 'missing' || motion === '').toBe(true);
+});
 
 test('a demo abre o histórico da fila e a ficha do cliente dentro da simulação', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

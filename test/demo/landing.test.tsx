@@ -2,14 +2,73 @@ import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Landing } from '../../pages/Landing';
+import { trackLandingCta } from '../../hooks/useMetaEngagement';
+
+vi.mock('../../hooks/useMetaEngagement', () => ({
+  trackLandingCta: vi.fn(),
+  trackLandingDemoScreen: vi.fn(),
+  useMetaDemoBridge: vi.fn(),
+  useMetaLandingEngagement: vi.fn(),
+  useMetaSectionViews: vi.fn(),
+}));
+vi.mock('../../lib/metaTracking', () => ({
+  metaTracker: {
+    nichoSwitch: vi.fn(),
+    demoStart: vi.fn(),
+    whatsAppClick: vi.fn(),
+    faqOpen: vi.fn(),
+  },
+}));
 
 const renderLanding = () => render(<MemoryRouter><Landing /></MemoryRouter>);
 
 describe('site oficial', () => {
+  beforeEach(() => vi.mocked(trackLandingCta).mockClear());
+
+  it('dispara os seis pontos de cadastro e aponta a demonstração real', async () => {
+    const { container } = renderLanding();
+    const named = (name: string) => screen.getByRole('link', { name: (_, el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim() === name });
+    await userEvent.click(named('Criar conta'));
+    await userEvent.click(container.querySelector('.landing-hero .landing-button') as HTMLElement);
+    await userEvent.click(screen.getByText('Criar conta para salão'));
+    const demoSignup = container.querySelector('.landing-demo-conversion a');
+    const finalSignup = container.querySelector('[data-meta-section="cta_final"] a');
+    const presencaSignup = container.querySelector('#presenca a[href^="/#/register"]');
+    if (!demoSignup || !finalSignup || !presencaSignup) throw new Error('convite de cadastro ausente');
+    await userEvent.click(demoSignup);
+    await userEvent.click(finalSignup);
+    await userEvent.click(presencaSignup);
+    expect(trackLandingCta).toHaveBeenCalledWith('free_trial_header', 'barber', 'header');
+    expect(trackLandingCta).toHaveBeenCalledWith('free_trial_hero', 'barber', 'hero');
+    expect(trackLandingCta).toHaveBeenCalledWith('free_trial_salon', 'beauty', 'header');
+    expect(trackLandingCta).toHaveBeenCalledWith('free_trial_demo', 'barber', 'demo');
+    expect(trackLandingCta).toHaveBeenCalledWith('free_trial_final', 'barber', 'final');
+    expect(trackLandingCta).toHaveBeenCalledWith('free_trial_presenca', 'barber', 'meio');
+    expect(container.querySelector('[data-cta="free_trial_header"]')).toHaveAttribute('href', '/#/register');
+    expect(container.querySelector('[data-cta="free_trial_hero"]')).toHaveAttribute('href', '/#/register');
+    expect(container.querySelector('[data-cta="free_trial_salon"]')).toHaveAttribute('href', '/#/register?type=beauty');
+    expect(container.querySelector('[data-cta="free_trial_demo"]')).toHaveAttribute('href', '/#/register');
+    expect(container.querySelector('[data-cta="free_trial_final"]')).toHaveAttribute('href', '/#/register');
+    expect(container.querySelector('[data-cta="free_trial_presenca"]')).toHaveAttribute('href', '/#/register');
+    expect(screen.getByRole('link', { name: 'Testar demonstração' })).toHaveAttribute('href', '/#/demo/barber/book/simulacao');
+    expect(container.textContent).not.toMatch(/5511999999999|HashRoute|login de exemplo/i);
+    const video = container.querySelector('#produto video');
+    expect(video).not.toBeNull();
+    expect(video).toHaveAttribute('muted');
+    expect(video).toHaveAttribute('playsinline');
+    expect(video).toHaveAttribute('loop');
+    expect(video?.getAttribute('poster')).toMatch(/phone-barber-booking\.webp$/);
+    expect(video).toHaveAttribute('preload', 'none');
+    await userEvent.click(screen.getByRole('button', { name: 'Ver tela de Comissões' }));
+    expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('commissions'));
+    await userEvent.click(screen.getByRole('button', { name: 'Ver tela de Resultados por hora' }));
+    expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('performance'));
+  });
+
   it('aponta para os fluxos reais de entrada e cadastro', () => {
     renderLanding();
     expect(screen.getByRole('img', { name: 'AgendiX' })).toHaveAttribute('src', '/landing/agendix-logo-header.webp');
@@ -26,15 +85,18 @@ describe('site oficial', () => {
     if (!hero) throw new Error('hero ausente');
     expect(hero).toHaveTextContent(/Agenda online/i);
     expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register');
-    expect(hero?.querySelector('.landing-hero-atmosphere img')).toHaveAttribute('src', '/landing/barber-1600.webp');
-    expect(container.querySelector('#demonstracao .landing-business-selector')).toBeNull();
+    expect(hero?.querySelector('.landing-hero-atmosphere')).toBeNull();
+    expect(hero?.querySelector('.landing-phone')).toHaveAttribute('data-mode', 'bare');
+    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-barber-agenda.webp');
+    expect(hero?.querySelector('.landing-phone-island, .landing-phone-homebar, .landing-phone-btn-power')).toBeNull();
+    expect(container.querySelector('#demonstracao .landing-business-selector')).toHaveAttribute('aria-label', 'Negócio da demonstração');
     const produto = container.querySelector('#produto');
     expect(produto).toHaveTextContent('O cliente escolhe o horário sozinho, pelo seu link.');
     expect(produto?.querySelector('.landing-team-photo')).toHaveAttribute('src', '/landing/story-barbershop-1536.webp');
     await userEvent.click(within(hero).getByRole('button', { name: 'Salão de beleza' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Faça o seu salão crescer.');
-    expect(hero?.querySelector('.landing-hero-atmosphere img')).toHaveAttribute('src', '/landing/team-salon-1448.webp');
-    expect(hero?.querySelector('.landing-hero-atmosphere img')).not.toHaveAttribute('src', expect.stringContaining('salon-1600'));
+    expect(hero?.querySelector('.landing-hero-atmosphere')).toBeNull();
+    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-beauty-agenda.webp');
     expect(produto?.querySelector('.landing-team-photo')).toHaveAttribute('src', '/landing/craft-1600.webp');
     expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register?type=beauty');
     expect(hero?.querySelector('.landing-phone')).not.toBeNull();
@@ -81,10 +143,12 @@ describe('site oficial', () => {
     expect(css).not.toMatch(/#(?:d4b07a|14110e|e2c28d)|rgba\(212,\s*176,\s*122/i);
     expect(css).toMatch(/#202833/);
     expect(css).toMatch(/#475569/);
-    expect(css).toMatch(/#536174/);
     expect(css).toMatch(/#3c4b5d/);
     expect(css).toMatch(/#f3f5f7/);
     expect(css).toMatch(/#dbe1e7/);
+    expect(css).toMatch(/#d2dae4/);
+    expect(css).not.toMatch(/font-family:[^;]*Inter/);
+    expect(css).toMatch(/agx-ios-push-in/);
     expect(css).toMatch(/--cookie-space/);
     expect(css).toMatch(/\.landing-demo-view-tabs\s*\{[^}]*flex-wrap:\s*nowrap/);
     expect(css).toMatch(/\.landing-product-list a > svg\s*\{[^}]*color:\s*var\(--lp-ink\)/);

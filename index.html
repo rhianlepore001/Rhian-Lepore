@@ -5,8 +5,8 @@
     <meta name="facebook-domain-verification" content="0tcv51top7rky555s2vha8jvjl04ks" />
   <meta charset="UTF-8" />
   <meta name="google" content="notranslate" />
-  <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="preload" as="image" href="/landing/phone-barber-agenda-lcp.webp" fetchpriority="high">
   <title>AgendiX — Agenda e gestão para barbearias e salões</title>
   <meta name="description" content="Agenda, agendamento online, financeiro e equipe para barbearias e salões. Conheça o AgendiX em uma simulação interativa e crie sua conta grátis.">
   <meta name="theme-color" content="#121212">
@@ -38,9 +38,27 @@
   <link rel="stylesheet" href="/design-system/tokens.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap"
-    rel="stylesheet">
+  <link id="agendix-app-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap"></noscript>
+  <script>
+    (function () {
+      var hash = location.hash;
+      var landing = !hash || hash === '#' || hash.indexOf('#/landing') === 0 || location.pathname === '/landing';
+      if (!landing) {
+        document.documentElement.setAttribute('data-app', '');
+        return;
+      }
+      [['/landing/fonts/chivo-latin-variable.woff2', 'font'], ['/landing/fonts/plus-jakarta-latin-variable.woff2', 'font']].forEach(function (item) {
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.href = item[0];
+        link.as = item[1];
+        if (item[1] === 'font') { link.type = 'font/woff2'; link.crossOrigin = 'anonymous'; }
+        else link.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(link);
+      });
+    })();
+  </script>
   <style>
     /* Global iOS Optimizations */
     * {
@@ -49,6 +67,29 @@
       -webkit-tap-highlight-color: transparent;
       /* Remove gray highlight */
     }
+
+    #landing-boot {
+      display: block;
+      position: fixed;
+      z-index: 0;
+      top: 48px;
+      left: 0;
+      right: 0;
+      width: min(88vw, 440px);
+      margin-inline: auto;
+      pointer-events: none;
+    }
+    html[data-app] #landing-boot { display: none; }
+    #landing-boot img {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 390 / 794;
+      object-fit: cover;
+      object-position: top;
+      border-radius: 28px;
+    }
+    #root { position: relative; z-index: 1; }
 
     html {
       background-color: var(--color-bg, #050505);
@@ -850,6 +891,9 @@
 </head>
 
 <body>
+  <div id="landing-boot" aria-hidden="true">
+    <img src="/landing/phone-barber-agenda-lcp.webp" alt="" width="400" height="814" fetchpriority="high" decoding="sync">
+  </div>
   <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
 </body>

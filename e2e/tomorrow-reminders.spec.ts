@@ -60,6 +60,9 @@ for (const theme of ['barber', 'beauty'] as const) {
     const toggle = card.getByRole('button', { name: 'Ver lista' });
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await toggle.click();
+    const titleBox = await card.getByText('Lembretes de amanhã', { exact: true }).boundingBox();
+    const progressBox = await progress.boundingBox();
+    expect(titleBox && progressBox && progressBox.y >= titleBox.y + titleBox.height - 1).toBe(true);
     await expect(page.getByTestId('tomorrow-reminders-progress')).toHaveText('0 de 2 lembrados');
     await expect(card.getByText('sem WhatsApp')).toBeVisible();
     await expect(card.getByRole('button', { name: /Bruno/ })).toHaveCount(0);
@@ -141,6 +144,25 @@ test('erro ao carregar os lembretes oferece tentar de novo', async ({ page }) =>
   await card.getByRole('button', { name: 'Tentar novamente' }).click();
   await card.getByRole('button', { name: 'Ver lista' }).click();
   await expect(card.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' })).toBeVisible();
+});
+
+test('profissional não vê o cartão quando o lembrete está desativado', async ({ page }) => {
+  await installMocks(page, 'beauty', 'staff', false, { reminderDisabled: true, reminders: [reminder()] });
+  const templates = page.waitForResponse((response) => response.url().includes('/whatsapp_message_templates') && response.ok());
+  await page.goto('/#/agenda');
+  await templates;
+  await expect(page.getByRole('heading', { name: 'Agenda' })).toBeVisible();
+  await expect(page.getByTestId('tomorrow-reminders')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Mensagens do WhatsApp' })).toHaveCount(0);
+});
+
+test('dono vê o atalho curto quando o lembrete está desativado', async ({ page }) => {
+  await installMocks(page, 'beauty', 'owner', false, { reminderDisabled: true, reminders: [reminder()] });
+  await page.goto('/#/agenda');
+  const card = page.getByTestId('tomorrow-reminders');
+  await expect(card.getByText('Desativado em Ajustes')).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Mensagens do WhatsApp' })).toHaveAttribute('href', '#/configuracoes/whatsapp');
+  await expect(card.getByRole('button', { name: /Lembrar|Reenviar/ })).toHaveCount(0);
 });
 
 test('mostra o carregamento até a lista chegar', async ({ page }) => {

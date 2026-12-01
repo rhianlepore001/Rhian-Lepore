@@ -163,7 +163,7 @@ INSERT INTO results SELECT 'sem perfil não marca', g = '42501', g
 FROM (SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000ff', $q$SELECT * FROM public.mark_appointment_whatsapp_reminder('00000000-0000-0000-0000-0000000000e1')$q$) g) s;
 
 INSERT INTO results SELECT 'authenticated não grava direto', g = '42501', g
-FROM (SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$INSERT INTO public.appointment_whatsapp_reminders (appointment_id, business_id, reminded_by, last_sent_by) VALUES ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000a0', '00000000-0000-0000-0000-0000000000a0', '00000000-0000-0000-0000-0000000000a0')$q$) g) s;
+FROM (SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$INSERT INTO public.appointment_whatsapp_reminders (appointment_id, business_id, reminded_by, last_sent_by, appointment_time_at_mark) VALUES ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000a0', '00000000-0000-0000-0000-0000000000a0', '00000000-0000-0000-0000-0000000000a0', now())$q$) g) s;
 
 INSERT INTO results SELECT 'dono lê as marcas do negócio', g = 'ok:2', g
 FROM (SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a0', 'SELECT * FROM public.appointment_whatsapp_reminders') g) s;
@@ -243,12 +243,21 @@ SET appointment_time = appointment_time - interval '1 day' + interval '1 hour'
 WHERE id = '00000000-0000-0000-0000-0000000000e1';
 INSERT INTO results SELECT 'remarcar o horário tira a marca da lista',
   g = 'sem', g
-FROM (SELECT pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT CASE WHEN reminded_at IS NULL AND reminded_by IS NULL THEN 'sem' ELSE 'com' END FROM public.list_tomorrow_appointment_reminders() WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g) s;
+FROM (SELECT pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT CASE WHEN reminded_at IS NULL AND reminded_by IS NULL AND last_sent_at IS NULL THEN 'sem' ELSE 'com' END FROM public.list_tomorrow_appointment_reminders() WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g) s;
 
 INSERT INTO results SELECT 'nova marca depois da remarcação volta a contar', g = 'com', g
 FROM (
   SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT * FROM public.mark_appointment_whatsapp_reminder('00000000-0000-0000-0000-0000000000e1')$q$) marcado,
-         pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT CASE WHEN reminded_at IS NULL THEN 'sem' ELSE 'com' END FROM public.list_tomorrow_appointment_reminders() WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g
+         pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT CASE WHEN reminded_at IS NULL OR last_sent_at IS NULL THEN 'sem' ELSE 'com' END FROM public.list_tomorrow_appointment_reminders() WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g
+) s;
+
+INSERT INTO results SELECT 'horário da marca não nasce com agora', g = '', g
+FROM (
+  SELECT coalesce(column_default, '') AS g
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name = 'appointment_whatsapp_reminders'
+    AND column_name = 'appointment_time_at_mark'
 ) s;
 
 UPDATE public.team_members SET active = false WHERE id = '00000000-0000-0000-0000-0000000000d2';

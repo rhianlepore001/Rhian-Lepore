@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS public.appointment_whatsapp_reminders (
   last_sent_at timestamptz NOT NULL DEFAULT now(),
   -- Horário do atendimento no momento da marca. Se o horário muda, a lista
   -- deixa de tratar a linha como lembrada.
-  appointment_time_at_mark timestamptz NOT NULL DEFAULT now()
+  appointment_time_at_mark timestamptz NOT NULL
 );
 
 ALTER TABLE public.appointment_whatsapp_reminders
@@ -57,6 +57,8 @@ WHERE r.appointment_id = a.id
 
 ALTER TABLE public.appointment_whatsapp_reminders
   ALTER COLUMN appointment_time_at_mark SET NOT NULL;
+ALTER TABLE public.appointment_whatsapp_reminders
+  ALTER COLUMN appointment_time_at_mark DROP DEFAULT;
 
 CREATE INDEX IF NOT EXISTS appointment_whatsapp_reminders_business_idx
   ON public.appointment_whatsapp_reminders (business_id, professional_id);
@@ -235,7 +237,7 @@ BEGIN
     COALESCE(NULLIF(btrim(tm.name), ''), ''),
     CASE WHEN r.appointment_time_at_mark = a.appointment_time THEN r.reminded_at END,
     CASE WHEN r.appointment_time_at_mark = a.appointment_time THEN r.reminded_by END,
-    r.last_sent_at,
+    CASE WHEN r.appointment_time_at_mark = a.appointment_time THEN r.last_sent_at END,
     CASE WHEN r.appointment_time_at_mark = a.appointment_time THEN COALESCE(
       (
         SELECT NULLIF(btrim(marker.name), '')

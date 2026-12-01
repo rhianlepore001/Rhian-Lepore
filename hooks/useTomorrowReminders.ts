@@ -69,5 +69,9 @@ export function useTomorrowReminders() {
     },
   });
 
-  return { ...query, mark, rememberLocally };
+  const confirmSaved = () => {
+    void queryClient.invalidateQueries({ queryKey });
+  };
+
+  return { ...query, mark, rememberLocally, confirmSaved };
 }

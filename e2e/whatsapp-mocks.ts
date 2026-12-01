@@ -34,6 +34,8 @@ export interface MockOptions {
   remindersFailOnce?: boolean;
   /** Segura a listagem até releaseReminders. */
   delayReminders?: boolean;
+  /** O modelo de lembrete de amanhã está desligado em Ajustes. */
+  reminderDisabled?: boolean;
 }
 
 export const OWNER = '00000000-0000-4000-8000-00000000000a';
@@ -94,7 +96,9 @@ export async function installMocks(
       created_at: '2026-01-01T00:00:00Z',
     },
   };
-  const templates: WhatsAppTemplateOverride[] = [];
+  const templates: WhatsAppTemplateOverride[] = options.reminderDisabled
+    ? [{ message_key: 'appointment_reminder', enabled: false, body: null }]
+    : [];
   const writes: WhatsAppTemplateOverride[] = [];
   const opens: string[] = [];
   let accepted = false;

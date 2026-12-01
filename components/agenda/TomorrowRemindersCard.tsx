@@ -56,11 +56,11 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
   enableSelfRescheduling = true,
   cancelCutoffHours,
 }) => {
-  const { companyId, businessName, region, userType } = useAuth();
+  const { companyId, businessName, region, userType, role } = useAuth();
   const { colors, accent, classes, status } = useBrutalTheme();
   const { templates } = useWhatsAppTemplates();
   const { showToast } = useToast();
-  const { data, isError, refetch, mark, rememberLocally } = useTomorrowReminders();
+  const { data, isError, refetch, mark, rememberLocally, confirmSaved } = useTomorrowReminders();
   const [open, setOpen] = useState(false);
   const theme: WhatsAppTheme = userType === 'beauty' ? 'beauty' : 'barber';
   const whatsAppRegion: WhatsAppRegion = region === 'PT' ? 'PT' : 'BR';
@@ -97,6 +97,7 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
   const waiting = data === undefined && !isError;
 
   if (!companyId || data === null || !selectedIsToday) return null;
+  if (disabled && role !== 'owner') return null;
 
   const messageFor = (row: TomorrowReminderRow) => buildTomorrowReminderMessage({
     theme,
@@ -132,7 +133,10 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
         leaving = true;
         const rollback = rememberLocally(row.appointment_id);
         void markAppointmentWhatsAppReminderKeepalive(row.appointment_id).then((saved) => {
-          if (saved) return;
+          if (saved) {
+            confirmSaved();
+            return;
+          }
           rollback();
           showToast(UNSAVED, 'warning');
         });
@@ -156,52 +160,50 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${accent.bgDim} ${accent.text}`}>
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
         </span>
-        <p className={`min-w-0 flex-1 text-sm leading-snug ${colors.text}`}>
-          <span className="font-semibold">Lembretes de amanhã</span>
-          {disabled && <span className={colors.textSecondary}> · Lembretes desativados em Ajustes</span>}
+        <div className="min-w-0 flex-1">
+          <p className={`text-sm font-semibold leading-snug ${colors.text}`}>Lembretes de amanhã</p>
+          {disabled && (
+            <p className={`text-xs leading-snug ${colors.textSecondary}`}>Desativado em Ajustes</p>
+          )}
           {!disabled && waiting && (
-            <>
-              {' · '}
-              <span data-testid="tomorrow-reminders-loading" className={colors.textSecondary} role="status">
-                Carregando os lembretes de amanhã…
-              </span>
-            </>
+            <p data-testid="tomorrow-reminders-loading" className={`text-xs leading-snug ${colors.textSecondary}`} role="status">
+              Carregando os lembretes de amanhã…
+            </p>
           )}
           {!disabled && !waiting && !showError && rows.length === 0 && (
-            <>
-              {' · '}
-              <span data-testid="tomorrow-reminders-empty" className={colors.textSecondary}>Nenhum atendimento amanhã</span>
-            </>
+            <p data-testid="tomorrow-reminders-empty" className={`text-xs leading-snug ${colors.textSecondary}`}>
+              Nenhum atendimento amanhã
+            </p>
           )}
-          {!disabled && progress.label && (
-            <>
-              {' · '}
-              <span data-testid="tomorrow-reminders-progress" className={`font-semibold ${progress.allReminded ? status.success : ''}`}>
-                {progress.label}
-              </span>
-            </>
+          {!disabled && (progress.label || progress.allReminded) && (
+            <p className={`text-xs leading-snug ${progress.allReminded ? status.success : colors.textSecondary}`}>
+              {progress.label && (
+                <span data-testid="tomorrow-reminders-progress" className="text-xs font-semibold">
+                  {progress.label}
+                </span>
+              )}
+              {progress.allReminded && (
+                <span data-testid="tomorrow-reminders-all-done" className="text-xs font-semibold">
+                  {progress.label ? ' · Todos lembrados' : 'Todos lembrados'}
+                </span>
+              )}
+            </p>
           )}
-          {!disabled && progress.allReminded && (
-            <>
-              {' · '}
-              <span data-testid="tomorrow-reminders-all-done" className={`font-semibold ${status.success}`}>Todos lembrados</span>
-            </>
-          )}
-        </p>
+        </div>
         {canToggle && (
           <button
             type="button"
             aria-expanded={open}
             aria-controls="tomorrow-reminders-list"
             onClick={() => setOpen((value) => !value)}
-            className={`inline-flex min-h-12 shrink-0 items-center px-3 text-sm font-semibold ${classes.buttonGhost}`}
+            className={`inline-flex min-h-12 shrink-0 items-center rounded-lg px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 ${classes.buttonGhost}`}
           >
             {open ? 'Ocultar lista' : 'Ver lista'}
           </button>
         )}
       </div>
 
-      {disabled && (
+      {disabled && role === 'owner' && (
         <p className={`mt-1 pl-10 text-sm leading-snug ${colors.textSecondary}`}>
           <a href="#/configuracoes/whatsapp" className={`font-semibold underline-offset-2 hover:underline ${accent.text}`}>
             Mensagens do WhatsApp

@@ -8,6 +8,7 @@ import type { TomorrowReminderRow } from '../../services/tomorrowReminders';
 const showToast = vi.hoisted(() => vi.fn());
 const openWhatsApp = vi.hoisted(() => vi.fn((_url: string) => true));
 const templates = vi.hoisted(() => ({ current: {} as { appointment_reminder?: { enabled?: boolean } } }));
+const auth = vi.hoisted(() => ({ role: 'owner' as 'owner' | 'staff' }));
 const api = vi.hoisted(() => ({
   listTomorrowAppointmentReminders: vi.fn(),
   markAppointmentWhatsAppReminder: vi.fn(),
@@ -21,7 +22,7 @@ vi.mock('../../contexts/AuthContext', () => ({
     fullName: 'Ana Dona',
     region: 'BR',
     userType: 'beauty',
-    role: 'owner',
+    get role() { return auth.role; },
   }),
 }));
 vi.mock('../../components/ui/Toast', () => ({ useToast: () => ({ showToast }) }));
@@ -74,6 +75,7 @@ describe('TomorrowRemindersCard', () => {
     showToast.mockReset();
     openWhatsApp.mockReset();
     openWhatsApp.mockReturnValue(true);
+    auth.role = 'owner';
     templates.current = {};
     api.listTomorrowAppointmentReminders.mockReset();
     api.markAppointmentWhatsAppReminder.mockReset();
@@ -109,6 +111,9 @@ describe('TomorrowRemindersCard', () => {
     renderCard();
     const toggle = await screen.findByRole('button', { name: 'Ver lista' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle.className).toContain('rounded-lg');
+    expect(screen.getByText('Lembretes de amanhã')).toHaveTextContent(/^Lembretes de amanhã$/);
+    expect(screen.getByTestId('tomorrow-reminders-progress').className).toMatch(/text-xs/);
     expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('0 de 1 lembrados');
     expect(screen.queryByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' })).not.toBeInTheDocument();
     fireEvent.click(toggle);
@@ -222,7 +227,7 @@ describe('TomorrowRemindersCard', () => {
     templates.current = { appointment_reminder: { enabled: false } };
     api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
     renderCard();
-    expect(await screen.findByText(/Lembretes desativados em Ajustes/)).toBeInTheDocument();
+    expect(await screen.findByText('Desativado em Ajustes')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Mensagens do WhatsApp' });
     expect(link).toHaveAttribute('href', '#/configuracoes/whatsapp');
     await openList();
@@ -230,6 +235,42 @@ describe('TomorrowRemindersCard', () => {
     expect(screen.getByText('Marina Silva')).toBeInTheDocument();
     expect(api.markAppointmentWhatsAppReminder).not.toHaveBeenCalled();
     expect(openWhatsApp).not.toHaveBeenCalled();
+  });
+
+  it('profissional não vê o cartão quando o lembrete está desativado', async () => {
+    auth.role = 'staff';
+    templates.current = { appointment_reminder: { enabled: false } };
+    api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
+    renderCard();
+    await waitFor(() => expect(api.listTomorrowAppointmentReminders).toHaveBeenCalled());
+    expect(screen.queryByTestId('tomorrow-reminders')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Mensagens do WhatsApp' })).not.toBeInTheDocument();
+  });
+
+  it('busca a lista de novo quando o keepalive confirma a gravação', async () => {
+    api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
+    let finishKeepalive: (saved: boolean) => void = () => {};
+    api.markAppointmentWhatsAppReminderKeepalive.mockImplementation(
+      () => new Promise((resolve) => { finishKeepalive = resolve; }),
+    );
+    openWhatsApp.mockImplementation((_url: string, _navigate?: (href: string) => void, options?: { beforeLeave?: () => void }) => {
+      options?.beforeLeave?.();
+      return true;
+    });
+    renderCard();
+    await openList();
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' }));
+    await waitFor(() => expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('1 de 1 lembrados'));
+    api.listTomorrowAppointmentReminders.mockResolvedValueOnce([marina]);
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('0 de 1 lembrados'));
+    api.listTomorrowAppointmentReminders.mockResolvedValue([{
+      ...marina,
+      reminded_at: '2026-12-01T21:42:00.000Z',
+      reminded_by_name: 'Ana Dona',
+    }]);
+    await act(async () => { finishKeepalive(true); });
+    await waitFor(() => expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('1 de 1 lembrados'));
   });
 
   it('mostra o erro sem o texto do banco e tenta de novo', async () => {

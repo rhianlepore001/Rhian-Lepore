@@ -136,7 +136,7 @@ test('sends landing and registration-start events once, with the same event_id i
   await page.getByRole('button', { name: 'Agenda', exact: true }).click();
   await expect.poll(() => serverEvents.map(event => event.event_name)).toContain('DemoStart');
   await expect.poll(() => serverEvents.map(event => event.event_name)).toContain('DemoScreenView');
-  await page.getByRole('button', { name: 'Fila', exact: true }).click();
+  await page.getByRole('group', { name: 'Tela da demonstração' }).getByRole('button', { name: 'Fila', exact: true }).click();
   await page.getByRole('button', { name: 'Início', exact: true }).click();
   await page.getByRole('button', { name: 'Financeiro', exact: true }).click();
   await expect.poll(() => serverEvents.map(event => event.event_name)).toContain('DemoComplete');

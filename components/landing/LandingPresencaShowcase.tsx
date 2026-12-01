@@ -39,13 +39,13 @@ const CHAPTERS: ReadonlyArray<{ id: ChapterId; index: string; label: string; has
 const PILLARS = [
   {
     index: '01',
-    title: 'Zero manutenção dupla',
+    title: 'Mexeu no cadastro, o site muda.',
     text: 'Mudou um serviço, preço ou horário no AgendiX, o seu site atualiza junto automaticamente.',
   },
   {
     index: '02',
-    title: 'Aparece melhor no Google',
-    text: 'Endereço limpo, bairro, horários e serviços estruturados para quem procura barbearia ou salão na sua região.',
+    title: 'A ficha da casa, pronta para o Google.',
+    text: 'Nome, bairro, horários e serviços ficam organizados para a busca de barbearia ou salão na região.',
   },
   {
     index: '03',
@@ -148,12 +148,12 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
         <div className="lp-pr-head">
           <div>
             <h2 id="landing-presenca-title">
-              Seu site próprio.
-              <span>Pronto com o que você já cadastrou.</span>
+              O site, aberto.
+              <span>Capa, serviços, antes e depois, Google.</span>
             </h2>
           </div>
           <p className="lp-pr-lead">
-            O que você já cadastrou vira o site da casa, pronto para agendar.
+            É o mesmo cadastro. Clique e veja o que o seu cliente vê — e onde ele marca o horário.
           </p>
         </div>
 

@@ -9,6 +9,10 @@
 
 ---
 
+## Landing — quatro ofertas (1 Dez 2026)
+
+Branch `cursor/landing-quatro-propostas-264c`. A landing conta site com agendamento, fila, clientes e gestão, na paleta já publicada (branco, `#202833`, `#475569`, `#536174` / `#3c4b5d`, `#f3f5f7`, `#dbe1e7`). O primeiro viewport mostra o agendamento do cliente sobre a foto de ofício e a linha “Site com agenda. Fila. Clientes. A gestão do dia.” O menu desktop aponta para essas quatro cenas. A fila fica na faixa de tinta; clientes no papel; gestão na foto da equipe com os atalhos de agenda, financeiro, comissões e resultados por hora. A demonstração e o fechamento ficaram claros. Login, cadastro, onboarding, Stripe, banco e `api/` intocados. Em 320×568 o banner de cookies ainda cobre a base do celular; o título da tela de agendamento continua visível. Avaliação de acabamento: 9,5, veredito aceitar. Typecheck, lint, build, 2.914 testes e 17 Playwright de `e2e/site-v2` passaram. `graphify update .` não foi rodado neste ambiente.
+
 ## Lembretes de amanhã no WhatsApp (1 Dez 2026, draft)
 
 Branch `cursor/lembretes-amanha-whatsapp-8a87`, PR #267. Cartão na Agenda, só no dia de hoje e recolhido, para avisar um a um quem vem no dia seguinte. Abre o WhatsApp com o texto pronto (modelo "Lembrete de amanhã"). Remarcar o horário tira a marca de lembrado e o último envio da lista; trocar só o profissional mantém. Modelo desligado: o dono vê "Desativado em Ajustes" e o atalho; o profissional não vê o cartão. Não envia sozinho e não usa a API da Meta. A migration `supabase/migrations/20261201164734_appointment_whatsapp_reminders.sql` foi aplicada em produção como versão `20261201164734`. O rollback em `docs/rollbacks/` não foi executado. O rollback apaga textos personalizados desse modelo novo. A função já está no banco; o cartão aparece no site depois do deploy. Login, cadastro, onboarding, Stripe e `api/` intocados. Publicação aprovada pelo Rhian.

@@ -1,49 +1,15 @@
 import { clientCancelCta, readCancelCutoffHours } from './clientCancelCutoff';
-import {
-  addDaysToDateString,
-  formatTimeInTimeZone,
-  getDateStringInTimeZone,
-  getTodayInTimeZone,
-  getZonedParts,
-} from './businessTimezone';
+import { formatTimeInTimeZone, getZonedParts } from './businessTimezone';
 import {
   buildWhatsAppLink,
   renderWhatsAppTemplate,
+  whatsAppNumberPath,
   type WhatsAppRegion,
   type WhatsAppTemplateOverride,
   type WhatsAppTheme,
 } from './whatsappTemplates';
 
-export interface TomorrowReminderCandidate {
-  id: string;
-  status: string;
-  appointmentTime: string;
-  origin?: string | null;
-  /** Pedido online ainda sem aceite. Não é atendimento. */
-  onlineRequest?: boolean;
-  clientName: string;
-  clientPhone?: string | null;
-  dependentId?: string | null;
-  attendeeName?: string | null;
-  service?: string | null;
-  professionalId?: string | null;
-  professionalName?: string | null;
-  remindedAt?: string | null;
-}
-
-export interface TomorrowReminderViewer {
-  role: string | null | undefined;
-  /** `staff_appointment_edit_scope`. Só `all` abre os atendimentos dos colegas. */
-  scope: string | null | undefined;
-  teamMemberId?: string | null;
-}
-
 const pad = (value: number) => String(value).padStart(2, '0');
-
-export function isRemindableStatus(status: string | null | undefined): boolean {
-  const normalized = (status ?? '').trim().toLowerCase();
-  return normalized === 'confirmed' || normalized === 'pending';
-}
 
 export function whatsAppPathDigits(
   phone: string | null | undefined,
@@ -51,22 +17,17 @@ export function whatsAppPathDigits(
 ): string | null {
   const raw = String(phone ?? '').trim();
   if (!raw) return null;
-  let digits = raw.replace(/\D/g, '');
+  const digits = raw.replace(/\D/g, '');
   if (!digits) return null;
   const ddi = region === 'PT' ? '351' : '55';
   const maximumNationalLength = region === 'PT' ? 9 : 11;
   const minimumNationalLength = region === 'PT' ? 9 : 10;
   const international = (raw.startsWith('+') && digits.length > 6)
     || (raw.startsWith('00') && digits.length > maximumNationalLength + 2);
-  let path: string;
-  if (international) {
-    path = raw.startsWith('+') ? digits : digits.slice(2);
-  } else {
-    while (digits.startsWith(ddi) && digits.length > maximumNationalLength) {
-      digits = digits.slice(ddi.length);
-    }
-    if (digits.length < minimumNationalLength || digits.length > maximumNationalLength) return null;
-    path = `${ddi}${digits}`;
+  const path = whatsAppNumberPath(raw, region);
+  if (!international) {
+    const national = path.startsWith(ddi) ? path.slice(ddi.length) : path;
+    if (national.length < minimumNationalLength || national.length > maximumNationalLength) return null;
   }
   if (path.length < 8 || path.length > 15) return null;
   return path;
@@ -74,44 +35,6 @@ export function whatsAppPathDigits(
 
 export function hasWhatsAppNumber(phone: string | null | undefined, region: WhatsAppRegion): boolean {
   return whatsAppPathDigits(phone, region) !== null;
-}
-
-function onLocalDate(iso: string, timeZone: string, day: string): boolean {
-  const instant = new Date(iso).getTime();
-  if (!Number.isFinite(instant)) return false;
-  try {
-    return getDateStringInTimeZone(iso, timeZone) === day;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Quem entra no cartão. Pedido online sem aceite fica de fora: ainda pode ser
- * recusado, e a Agenda já lista esses pedidos à parte.
- * Profissional vê os próprios atendimentos. A permissão atual que abre todos
- * é `staff_appointment_edit_scope = all`. O dono vê todos.
- */
-export function selectTomorrowReminders(
-  rows: readonly TomorrowReminderCandidate[],
-  input: { timeZone: string; now: Date; viewer: TomorrowReminderViewer },
-): TomorrowReminderCandidate[] {
-  const tomorrow = addDaysToDateString(getTodayInTimeZone(input.timeZone, input.now), 1);
-  const { role, scope, teamMemberId } = input.viewer;
-  const seeAll = role === 'owner' || (role === 'staff' && scope === 'all');
-  if (role !== 'owner' && role !== 'staff') return [];
-  return rows
-    .filter((row) => !row.onlineRequest)
-    .filter((row) => isRemindableStatus(row.status))
-    .filter((row) => (row.origin ?? '') !== 'queue')
-    .filter((row) => onLocalDate(row.appointmentTime, input.timeZone, tomorrow))
-    .filter((row) => {
-      if (seeAll) return true;
-      return !!teamMemberId && !!row.professionalId && row.professionalId === teamMemberId;
-    })
-    .slice()
-    .sort((a, b) => a.appointmentTime.localeCompare(b.appointmentTime)
-      || a.clientName.localeCompare(b.clientName, 'pt'));
 }
 
 export function reminderAudience(input: {
@@ -196,7 +119,8 @@ export function buildTomorrowReminderMessage(input: {
   timeZone: string;
   template?: WhatsAppTemplateOverride | null;
   manageLine?: string;
-}): { hasWhatsApp: false } | { hasWhatsApp: true; phoneDigits: string; url: string; message: string } {
+}): { hasWhatsApp: false; disabled?: boolean } | { hasWhatsApp: true; phoneDigits: string; url: string; message: string } {
+  if (input.template?.enabled === false) return { hasWhatsApp: false, disabled: true };
   const phoneDigits = whatsAppPathDigits(input.clientPhone, input.region);
   if (!phoneDigits || !Number.isFinite(new Date(input.appointmentTime).getTime())) {
     return { hasWhatsApp: false };

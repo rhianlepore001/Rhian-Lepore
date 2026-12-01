@@ -1,86 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { validateWhatsAppTemplate } from '@/utils/whatsappTemplateEditor';
+import { buildWhatsAppLink, whatsAppNumberPath } from '@/utils/whatsappTemplates';
 import {
   buildReminderManageLine,
   buildTomorrowReminderMessage,
   hasWhatsAppNumber,
   reminderProgress,
-  selectTomorrowReminders,
   whatsAppPathDigits,
-  type TomorrowReminderCandidate,
 } from '@/utils/tomorrowReminders';
 
 const NOW = new Date('2026-12-01T22:30:00.000Z');
 const SP = 'America/Sao_Paulo';
 const LISBON = 'Europe/Lisbon';
 
-function row(partial: Partial<TomorrowReminderCandidate> & Pick<TomorrowReminderCandidate, 'id' | 'appointmentTime'>): TomorrowReminderCandidate {
-  return {
-    status: 'Confirmed',
-    clientName: 'Ana Cliente',
-    clientPhone: '11988880001',
-    service: 'Corte e barba',
-    professionalId: 'pro-1',
-    professionalName: 'Dani',
-    ...partial,
-  };
-}
-
-describe('selectTomorrowReminders', () => {
-  const tomorrowSp = '2026-12-02T18:00:00.000Z';
-  const lateTonightSp = '2026-12-02T02:30:00.000Z';
-  const todaySp = '2026-12-01T15:00:00.000Z';
-  const afterTomorrow = '2026-12-03T15:00:00.000Z';
-
-  const rows: TomorrowReminderCandidate[] = [
-    row({ id: 'amanha', appointmentTime: tomorrowSp }),
-    row({ id: 'hoje', appointmentTime: todaySp }),
-    row({ id: 'depois', appointmentTime: afterTomorrow }),
-    row({ id: 'borda-sp', appointmentTime: lateTonightSp }),
-    row({ id: 'pendente', appointmentTime: tomorrowSp, status: 'Pending', clientName: 'Caio' }),
-    row({ id: 'cancelado', appointmentTime: tomorrowSp, status: 'Cancelled', clientName: 'Cancelado' }),
-    row({ id: 'feito', appointmentTime: tomorrowSp, status: 'Completed' }),
-    row({ id: 'falta', appointmentTime: tomorrowSp, status: 'NoShow' }),
-    row({ id: 'falta-snake', appointmentTime: tomorrowSp, status: 'no_show' }),
-    row({ id: 'fila', appointmentTime: tomorrowSp, origin: 'queue', clientName: 'Fila' }),
-    row({ id: 'pedido', appointmentTime: tomorrowSp, onlineRequest: true, status: 'pending', clientName: 'Pedido Pendente' }),
-    row({ id: 'colega', appointmentTime: tomorrowSp, professionalId: 'pro-2', clientName: 'Bia', professionalName: 'Lia' }),
-    row({ id: 'invalido', appointmentTime: 'não-é-data' }),
-  ];
-
-  it('fica no dia seguinte do fuso do estabelecimento e só com quem vai atender', () => {
-    const ids = selectTomorrowReminders(rows, {
-      timeZone: SP,
-      now: NOW,
-      viewer: { role: 'owner', scope: 'none' },
-    }).map((item) => item.id);
-    expect(ids).toEqual(['amanha', 'colega', 'pendente']);
-    expect(ids).not.toContain('borda-sp');
-    expect(ids).not.toContain('pedido');
-    expect(ids).not.toContain('fila');
-  });
-
-  it('trata a mesma hora como amanhã em Lisboa e como hoje em São Paulo', () => {
-    const border = [row({ id: 'borda', appointmentTime: lateTonightSp })];
-    expect(selectTomorrowReminders(border, { timeZone: SP, now: NOW, viewer: { role: 'owner', scope: 'all' } })).toHaveLength(0);
-    expect(selectTomorrowReminders(border, { timeZone: LISBON, now: NOW, viewer: { role: 'owner', scope: 'all' } }).map((item) => item.id)).toEqual(['borda']);
-  });
-
-  it('profissional vê só os próprios, e a permissão de todos libera a agenda inteira', () => {
-    const view = (role: 'owner' | 'staff', scope: 'none' | 'own' | 'all', teamMemberId?: string) =>
-      selectTomorrowReminders(rows, { timeZone: SP, now: NOW, viewer: { role, scope, teamMemberId } }).map((item) => item.id);
-
-    expect(view('staff', 'none', 'pro-1')).toEqual(['amanha', 'pendente']);
-    expect(view('staff', 'own', 'pro-1')).toEqual(['amanha', 'pendente']);
-    expect(view('staff', 'all', 'pro-1')).toEqual(['amanha', 'colega', 'pendente']);
-    expect(view('owner', 'none')).toEqual(['amanha', 'colega', 'pendente']);
-    expect(view('staff', 'own')).toEqual([]);
-    expect(view('staff', 'none', 'pro-9')).toEqual([]);
-  });
-});
-
 describe('telefone de WhatsApp', () => {
   it('normaliza celular brasileiro e português sem duplicar o DDI', () => {
+    expect(whatsAppNumberPath('(11) 98888-0001', 'BR')).toBe('5511988880001');
+    expect(buildWhatsAppLink('(11) 98888-0001', 'BR')).toBe(`https://wa.me/${whatsAppNumberPath('(11) 98888-0001', 'BR')}`);
     expect(whatsAppPathDigits('(11) 98888-0001', 'BR')).toBe('5511988880001');
     expect(whatsAppPathDigits('5511988880001', 'BR')).toBe('5511988880001');
     expect(whatsAppPathDigits('+55 11 98888-0001', 'BR')).toBe('5511988880001');
@@ -152,7 +88,7 @@ describe('buildTomorrowReminderMessage', () => {
     expect(buildTomorrowReminderMessage({ ...base, clientPhone: '123', attendeeName: 'Lucas', dependentId: 'dep-1' }).hasWhatsApp).toBe(false);
   });
 
-  it('usa o texto salvo e, desligado, abre o WhatsApp sem mensagem pronta', () => {
+  it('usa o texto salvo e, desligado, não gera link', () => {
     const custom = buildTomorrowReminderMessage({
       ...base,
       template: { message_key: 'appointment_reminder', enabled: true, body: 'Oi {cliente}, te espero às {hora}.' },
@@ -162,10 +98,7 @@ describe('buildTomorrowReminderMessage', () => {
       ...base,
       template: { message_key: 'appointment_reminder', enabled: false, body: 'Oi {cliente}' },
     });
-    expect(off.hasWhatsApp).toBe(true);
-    if (!off.hasWhatsApp) return;
-    expect(off.message).toBe('');
-    expect(off.url).toBe('https://wa.me/5511988880001');
+    expect(off).toEqual({ hasWhatsApp: false, disabled: true });
   });
 
   it('normaliza o número de Portugal na mensagem', () => {

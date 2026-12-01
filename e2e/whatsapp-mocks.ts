@@ -14,6 +14,7 @@ export interface MockReminder {
   professional_id?: string | null;
   professional_name?: string | null;
   reminded_at?: string | null;
+  reminded_by_name?: string | null;
   reminded_by?: string | null;
   last_sent_at?: string | null;
 }
@@ -235,6 +236,7 @@ export async function installMocks(
       if (!row.reminded_at) {
         row.reminded_at = now;
         row.reminded_by = id;
+        row.reminded_by_name = 'Dani';
       }
       row.last_sent_at = now;
       marks.push(row.appointment_id);

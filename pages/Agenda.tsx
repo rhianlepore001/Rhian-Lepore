@@ -1480,12 +1480,14 @@ export const Agenda: React.FC = () => {
 
             <TomorrowRemindersCard
                 timeZone={shopTimeZone}
+                selectedDate={selectedDate}
                 businessSlug={businessSlug}
                 enableSelfRescheduling={businessSettings?.enable_self_rescheduling ?? true}
                 cancelCutoffHours={readCancelCutoffHours(businessSettings?.client_cancel_cutoff_hours)}
             />
 
             {/* Grid Time View */}
+            <div data-testid="agenda-day-grid" className="min-w-0 w-full">
             {teamMembers.length === 0 ? (
                 <div>
                     <Card variant="outlined">
@@ -1557,6 +1559,7 @@ export const Agenda: React.FC = () => {
                     />
                 </div>
             )}
+            </div>
 
             {/* Appointment Details Modal */}
             {detailsApt && createPortal(

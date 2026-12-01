@@ -4,6 +4,7 @@
 -- Rollback: docs/rollbacks/20261201143000_appointment_whatsapp_reminders.rollback.sql
 
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 
 DO $$
 DECLARE
@@ -39,8 +40,23 @@ CREATE TABLE IF NOT EXISTS public.appointment_whatsapp_reminders (
   reminded_by uuid NOT NULL,
   reminded_at timestamptz NOT NULL DEFAULT now(),
   last_sent_by uuid NOT NULL,
-  last_sent_at timestamptz NOT NULL DEFAULT now()
+  last_sent_at timestamptz NOT NULL DEFAULT now(),
+  -- Horário do atendimento no momento da marca. Se o horário muda, a lista
+  -- deixa de tratar a linha como lembrada.
+  appointment_time_at_mark timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.appointment_whatsapp_reminders
+  ADD COLUMN IF NOT EXISTS appointment_time_at_mark timestamptz;
+
+UPDATE public.appointment_whatsapp_reminders r
+SET appointment_time_at_mark = a.appointment_time
+FROM public.appointments a
+WHERE r.appointment_id = a.id
+  AND r.appointment_time_at_mark IS NULL;
+
+ALTER TABLE public.appointment_whatsapp_reminders
+  ALTER COLUMN appointment_time_at_mark SET NOT NULL;
 
 CREATE INDEX IF NOT EXISTS appointment_whatsapp_reminders_business_idx
   ON public.appointment_whatsapp_reminders (business_id, professional_id);
@@ -94,7 +110,8 @@ $$;
 
 REVOKE ALL ON FUNCTION public.business_local_tomorrow_bounds(text) FROM PUBLIC, anon, authenticated;
 
--- Dono vê todos. Profissional vê os próprios, salvo staff_appointment_edit_scope = all.
+-- Dono vê todos. Profissional ativo vê os próprios, salvo staff_appointment_edit_scope = all.
+-- O ramo "todos" também exige vínculo ativo do próprio chamador.
 CREATE OR REPLACE FUNCTION public.caller_can_see_reminder(p_business_id text, p_professional_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -109,20 +126,32 @@ AS $$
     AND public.get_auth_role() IN ('owner', 'staff')
     AND (
       public.get_auth_role() = 'owner'
-      OR COALESCE((
-        SELECT bs.staff_appointment_edit_scope
-        FROM public.business_settings bs
-        WHERE bs.user_id::text = p_business_id
-        LIMIT 1
-      ), 'none') = 'all'
-      OR EXISTS (
-        SELECT 1
-        FROM public.team_members tm
-        WHERE tm.id = p_professional_id
-          AND tm.user_id::text = p_business_id
-          AND tm.staff_user_id = auth.uid()
-          AND tm.deleted_at IS NULL
-          AND COALESCE(tm.active, true)
+      OR (
+        EXISTS (
+          SELECT 1
+          FROM public.team_members me
+          WHERE me.user_id::text = p_business_id
+            AND me.staff_user_id = auth.uid()
+            AND me.deleted_at IS NULL
+            AND COALESCE(me.active, true)
+        )
+        AND (
+          COALESCE((
+            SELECT bs.staff_appointment_edit_scope
+            FROM public.business_settings bs
+            WHERE bs.user_id::text = p_business_id
+            LIMIT 1
+          ), 'none') = 'all'
+          OR EXISTS (
+            SELECT 1
+            FROM public.team_members tm
+            WHERE tm.id = p_professional_id
+              AND tm.user_id::text = p_business_id
+              AND tm.staff_user_id = auth.uid()
+              AND tm.deleted_at IS NULL
+              AND COALESCE(tm.active, true)
+          )
+        )
       )
     );
 $$;
@@ -130,15 +159,34 @@ $$;
 REVOKE ALL ON FUNCTION public.caller_can_see_reminder(text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.caller_can_see_reminder(text, uuid) TO authenticated;
 
+-- A policy não confia no professional_id gravado na marca: depois de trocar
+-- o profissional do atendimento, vale o profissional atual.
+CREATE OR REPLACE FUNCTION public.reminder_appointment_professional(p_appointment_id uuid)
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT a.professional_id
+  FROM public.appointments a
+  WHERE a.id = p_appointment_id
+    AND a.user_id::text = public.get_auth_company_id()
+$$;
+
+REVOKE ALL ON FUNCTION public.reminder_appointment_professional(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.reminder_appointment_professional(uuid) TO authenticated;
+
 DROP POLICY IF EXISTS "Reminders: scoped read" ON public.appointment_whatsapp_reminders;
 CREATE POLICY "Reminders: scoped read"
   ON public.appointment_whatsapp_reminders
   FOR SELECT
   TO authenticated
-  USING (public.caller_can_see_reminder(business_id, professional_id));
+  USING (public.caller_can_see_reminder(business_id, public.reminder_appointment_professional(appointment_id)));
 
 -- Pedidos online ainda não aceitos ficam em public_bookings e não entram aqui.
-CREATE OR REPLACE FUNCTION public.list_tomorrow_appointment_reminders()
+DROP FUNCTION IF EXISTS public.list_tomorrow_appointment_reminders();
+CREATE FUNCTION public.list_tomorrow_appointment_reminders()
 RETURNS TABLE (
   appointment_id uuid,
   appointment_time timestamptz,
@@ -152,7 +200,8 @@ RETURNS TABLE (
   professional_name text,
   reminded_at timestamptz,
   reminded_by uuid,
-  last_sent_at timestamptz
+  last_sent_at timestamptz,
+  reminded_by_name text
 )
 LANGUAGE plpgsql
 STABLE
@@ -184,9 +233,25 @@ BEGIN
     a.service,
     a.professional_id,
     COALESCE(NULLIF(btrim(tm.name), ''), ''),
-    r.reminded_at,
-    r.reminded_by,
-    r.last_sent_at
+    CASE WHEN r.appointment_time_at_mark = a.appointment_time THEN r.reminded_at END,
+    CASE WHEN r.appointment_time_at_mark = a.appointment_time THEN r.reminded_by END,
+    r.last_sent_at,
+    CASE WHEN r.appointment_time_at_mark = a.appointment_time THEN COALESCE(
+      (
+        SELECT NULLIF(btrim(marker.name), '')
+        FROM public.team_members marker
+        WHERE marker.staff_user_id = r.reminded_by
+          AND marker.user_id::text = v_company
+          AND marker.deleted_at IS NULL
+        ORDER BY marker.id
+        LIMIT 1
+      ),
+      (
+        SELECT NULLIF(btrim(pr.full_name), '')
+        FROM public.profiles pr
+        WHERE pr.id::text = r.reminded_by::text
+      )
+    ) END
   FROM public.appointments a
   LEFT JOIN public.clients c
     ON c.id = a.client_id AND c.user_id::text = v_company
@@ -258,17 +323,28 @@ BEGIN
   -- SQL dinâmico: os nomes das colunas não brigam com as colunas de saída da função.
   RETURN QUERY EXECUTE $mark$
     INSERT INTO public.appointment_whatsapp_reminders (
-      appointment_id, business_id, professional_id, reminded_by, reminded_at, last_sent_by, last_sent_at
+      appointment_id, business_id, professional_id, reminded_by, reminded_at, last_sent_by, last_sent_at, appointment_time_at_mark
     ) VALUES (
-      $1, $2, $3, $4, now(), $4, now()
+      $1, $2, $3, $4, now(), $4, now(), $5
     )
     ON CONFLICT (appointment_id) DO UPDATE
     SET last_sent_by = EXCLUDED.last_sent_by,
         last_sent_at = EXCLUDED.last_sent_at,
-        professional_id = EXCLUDED.professional_id
+        professional_id = EXCLUDED.professional_id,
+        reminded_at = CASE
+          WHEN appointment_whatsapp_reminders.appointment_time_at_mark IS DISTINCT FROM EXCLUDED.appointment_time_at_mark
+            THEN EXCLUDED.reminded_at
+          ELSE appointment_whatsapp_reminders.reminded_at
+        END,
+        reminded_by = CASE
+          WHEN appointment_whatsapp_reminders.appointment_time_at_mark IS DISTINCT FROM EXCLUDED.appointment_time_at_mark
+            THEN EXCLUDED.reminded_by
+          ELSE appointment_whatsapp_reminders.reminded_by
+        END,
+        appointment_time_at_mark = EXCLUDED.appointment_time_at_mark
     WHERE appointment_whatsapp_reminders.business_id = EXCLUDED.business_id
     RETURNING appointment_id, reminded_at, reminded_by, last_sent_at, last_sent_by
-  $mark$ USING p_appointment_id, v_company, v_professional_id, v_uid;
+  $mark$ USING p_appointment_id, v_company, v_professional_id, v_uid, v_time;
 END;
 $$;
 

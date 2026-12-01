@@ -7,6 +7,7 @@ import type { TomorrowReminderRow } from '../../services/tomorrowReminders';
 
 const showToast = vi.hoisted(() => vi.fn());
 const openWhatsApp = vi.hoisted(() => vi.fn((_url: string) => true));
+const templates = vi.hoisted(() => ({ current: {} as { appointment_reminder?: { enabled?: boolean } } }));
 const api = vi.hoisted(() => ({
   listTomorrowAppointmentReminders: vi.fn(),
   markAppointmentWhatsAppReminder: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({
     companyId: 'company-1',
     businessName: 'Studio Aurora',
+    fullName: 'Ana Dona',
     region: 'BR',
     userType: 'beauty',
     role: 'owner',
@@ -24,7 +26,7 @@ vi.mock('../../contexts/AuthContext', () => ({
 }));
 vi.mock('../../components/ui/Toast', () => ({ useToast: () => ({ showToast }) }));
 vi.mock('../../hooks/useWhatsAppTemplates', () => ({
-  useWhatsAppTemplates: () => ({ templates: {} }),
+  useWhatsAppTemplates: () => ({ templates: templates.current }),
 }));
 vi.mock('../../utils/openWhatsApp', () => ({ openWhatsApp }));
 vi.mock('../../services/tomorrowReminders', () => api);
@@ -42,10 +44,11 @@ const marina: TomorrowReminderRow = {
   professional_name: 'Dani',
   reminded_at: null,
   reminded_by: null,
+  reminded_by_name: null,
   last_sent_at: null,
 };
 
-function renderCard() {
+function renderCard(selectedDate = new Date()) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -53,6 +56,7 @@ function renderCard() {
     <QueryClientProvider client={client}>
       <TomorrowRemindersCard
         timeZone="America/Sao_Paulo"
+        selectedDate={selectedDate}
         businessSlug="studio-aurora"
         enableSelfRescheduling
         cancelCutoffHours={2}
@@ -61,13 +65,20 @@ function renderCard() {
   );
 }
 
+async function openList() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver lista' }));
+}
+
 describe('TomorrowRemindersCard', () => {
   beforeEach(() => {
     showToast.mockReset();
     openWhatsApp.mockReset();
     openWhatsApp.mockReturnValue(true);
+    templates.current = {};
     api.listTomorrowAppointmentReminders.mockReset();
     api.markAppointmentWhatsAppReminder.mockReset();
+    api.markAppointmentWhatsAppReminderKeepalive.mockReset();
+    api.markAppointmentWhatsAppReminderKeepalive.mockResolvedValue(true);
   });
 
   it('esconde o cartão enquanto a lista ainda não existe no banco', async () => {
@@ -77,10 +88,36 @@ describe('TomorrowRemindersCard', () => {
     expect(screen.queryByText('Nenhum atendimento amanhã')).not.toBeInTheDocument();
   });
 
-  it('mostra o dia vazio', async () => {
+  it('some quando o dia selecionado não é hoje', async () => {
+    api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    renderCard(yesterday);
+    await waitFor(() => expect(api.listTomorrowAppointmentReminders).toHaveBeenCalled());
+    expect(screen.queryByTestId('tomorrow-reminders')).not.toBeInTheDocument();
+  });
+
+  it('mostra o dia vazio numa linha', async () => {
     api.listTomorrowAppointmentReminders.mockResolvedValue([]);
     renderCard();
     expect(await screen.findByTestId('tomorrow-reminders-empty')).toHaveTextContent('Nenhum atendimento amanhã');
+    expect(screen.queryByRole('button', { name: 'Ver lista' })).not.toBeInTheDocument();
+  });
+
+  it('começa recolhido e a lista abre pelo atalho', async () => {
+    api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
+    renderCard();
+    const toggle = await screen.findByRole('button', { name: 'Ver lista' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('0 de 1 lembrados');
+    expect(screen.queryByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' })).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const button = screen.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' });
+    expect(button).toHaveTextContent('Lembrar');
+    expect(button.className).toContain('bg-theme-accent');
+    expect(screen.getByText('15:00')).toBeInTheDocument();
+    expect(screen.queryByText(/02\/12/)).not.toBeInTheDocument();
   });
 
   it('deixa quem não tem WhatsApp fora do botão e da conta', async () => {
@@ -88,7 +125,8 @@ describe('TomorrowRemindersCard', () => {
       { ...marina, client_phone: null, client_name: 'Bruno Semzap' },
     ]);
     renderCard();
-    expect(await screen.findByText('sem WhatsApp')).toBeInTheDocument();
+    await openList();
+    expect(screen.getByText('sem WhatsApp')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /WhatsApp/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId('tomorrow-reminders-progress')).not.toBeInTheDocument();
     expect(screen.getByText('Nenhum destes clientes tem WhatsApp.')).toBeInTheDocument();
@@ -98,13 +136,14 @@ describe('TomorrowRemindersCard', () => {
     api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
     api.markAppointmentWhatsAppReminder.mockResolvedValue({
       appointment_id: marina.appointment_id,
-      reminded_at: '2026-12-01T23:00:00.000Z',
+      reminded_at: '2026-12-01T21:42:00.000Z',
       reminded_by: 'owner-1',
-      last_sent_at: '2026-12-01T23:00:00.000Z',
+      last_sent_at: '2026-12-01T21:42:00.000Z',
       last_sent_by: 'owner-1',
     });
     renderCard();
-    const button = await screen.findByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' });
+    await openList();
+    const button = screen.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' });
     expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('0 de 1 lembrados');
     fireEvent.click(button);
     expect(openWhatsApp).toHaveBeenCalledTimes(1);
@@ -114,7 +153,12 @@ describe('TomorrowRemindersCard', () => {
     expect(url.searchParams.get('text')).toContain('15:00');
     expect(url.searchParams.get('text')).not.toContain('{');
     await waitFor(() => expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('1 de 1 lembrados'));
-    fireEvent.click(screen.getByRole('button', { name: 'Reenviar lembrete para Marina Silva' }));
+    expect(screen.getByText(/Lembrado às \d{2}:\d{2} · Ana Dona/)).toBeInTheDocument();
+    expect(screen.getByTestId('tomorrow-reminders-all-done')).toHaveTextContent('Todos lembrados');
+    const resend = screen.getByRole('button', { name: 'Reenviar lembrete para Marina Silva' });
+    expect(resend).toHaveTextContent('Reenviar');
+    expect(resend.className).toContain('bg-transparent');
+    fireEvent.click(resend);
     expect(openWhatsApp).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(api.markAppointmentWhatsAppReminder).toHaveBeenCalledTimes(2));
     expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('1 de 1 lembrados');
@@ -124,7 +168,8 @@ describe('TomorrowRemindersCard', () => {
     api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
     openWhatsApp.mockReturnValue(false);
     renderCard();
-    fireEvent.click(await screen.findByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' }));
+    await openList();
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' }));
     expect(api.markAppointmentWhatsAppReminder).not.toHaveBeenCalled();
     expect(showToast).toHaveBeenCalled();
     expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('0 de 1 lembrados');
@@ -134,10 +179,57 @@ describe('TomorrowRemindersCard', () => {
     api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
     api.markAppointmentWhatsAppReminder.mockRejectedValue(new Error('reminder_not_allowed'));
     renderCard();
-    fireEvent.click(await screen.findByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' }));
+    await openList();
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' }));
     await waitFor(() => expect(showToast).toHaveBeenCalled());
     expect(screen.queryByText('reminder_not_allowed')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('0 de 1 lembrados'));
+  });
+
+  it('no iPhone atualiza a conta na hora e desfaz se o keepalive falha', async () => {
+    api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
+    let finishKeepalive: (saved: boolean) => void = () => {};
+    api.markAppointmentWhatsAppReminderKeepalive.mockImplementation(
+      () => new Promise((resolve) => { finishKeepalive = resolve; }),
+    );
+    openWhatsApp.mockImplementation((_url: string, _navigate?: (href: string) => void, options?: { beforeLeave?: () => void }) => {
+      options?.beforeLeave?.();
+      return true;
+    });
+    renderCard();
+    await openList();
+    fireEvent.click(screen.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' }));
+    expect(api.markAppointmentWhatsAppReminder).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('1 de 1 lembrados'));
+    await act(async () => { finishKeepalive(false); });
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(
+      'O WhatsApp abriu, mas o lembrete não ficou salvo. Toque de novo para tentar.',
+      'warning',
+    ));
+    expect(screen.getByTestId('tomorrow-reminders-progress')).toHaveTextContent('0 de 1 lembrados');
+  });
+
+  it('recarrega a lista quando a pessoa volta para a agenda', async () => {
+    api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
+    renderCard();
+    await screen.findByTestId('tomorrow-reminders-progress');
+    const before = api.listTomorrowAppointmentReminders.mock.calls.length;
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(api.listTomorrowAppointmentReminders.mock.calls.length).toBeGreaterThan(before));
+  });
+
+  it('modelo desligado não oferece envio nem marca ninguém', async () => {
+    templates.current = { appointment_reminder: { enabled: false } };
+    api.listTomorrowAppointmentReminders.mockResolvedValue([marina]);
+    renderCard();
+    expect(await screen.findByText(/Lembretes desativados em Ajustes/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Mensagens do WhatsApp' });
+    expect(link).toHaveAttribute('href', '#/configuracoes/whatsapp');
+    await openList();
+    expect(screen.queryByRole('button', { name: /Lembrar|Reenviar/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Marina Silva')).toBeInTheDocument();
+    expect(api.markAppointmentWhatsAppReminder).not.toHaveBeenCalled();
+    expect(openWhatsApp).not.toHaveBeenCalled();
   });
 
   it('mostra o erro sem o texto do banco e tenta de novo', async () => {

@@ -221,23 +221,25 @@ export function renderWhatsAppTemplate(
     : rendered;
 }
 
-export function buildWhatsAppLink(phone: string, region: WhatsAppRegion = 'BR', message?: string): string {
+/** Dígitos do wa.me, com o DDI do negócio, sem duplicar um DDI que já veio no número. */
+export function whatsAppNumberPath(phone: string, region: WhatsAppRegion = 'BR'): string {
   const raw = String(phone ?? '').trim();
   let digits = raw.replace(/\D/g, '');
-  const text = message ? `?text=${encodeURIComponent(message)}` : '';
-  // Número salvo com + ou 00 já é internacional (ex.: cliente de Portugal numa
-  // barbearia do Brasil): usar como está, sem prefixar o DDI do negócio.
   const ddi = region === 'PT' ? '351' : '55';
   const maximumNationalLength = region === 'PT' ? 9 : 11;
+  // Número salvo com + ou 00 já é internacional (ex.: cliente de Portugal numa
+  // barbearia do Brasil): usar como está, sem prefixar o DDI do negócio.
   const international = (raw.startsWith('+') && digits.length > 6) ||
     (raw.startsWith('00') && digits.length > maximumNationalLength + 2);
-  if (international) {
-    return `https://wa.me/${raw.startsWith('+') ? digits : digits.slice(2)}${text}`;
-  }
+  if (international) return raw.startsWith('+') ? digits : digits.slice(2);
 
   while (digits.startsWith(ddi) && digits.length > maximumNationalLength) {
     digits = digits.slice(ddi.length);
   }
+  return `${ddi}${digits}`;
+}
 
-  return `https://wa.me/${ddi}${digits}${text}`;
+export function buildWhatsAppLink(phone: string, region: WhatsAppRegion = 'BR', message?: string): string {
+  const text = message ? `?text=${encodeURIComponent(message)}` : '';
+  return `https://wa.me/${whatsAppNumberPath(phone, region)}${text}`;
 }

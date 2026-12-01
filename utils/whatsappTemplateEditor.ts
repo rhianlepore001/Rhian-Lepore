@@ -34,7 +34,7 @@ export const WHATSAPP_TEMPLATE_GROUPS: {
       {
         key: 'appointment_reminder',
         title: 'Lembrete de amanhã',
-        summary: 'Texto pronto para avisar o cliente do horário de amanhã.',
+        summary: 'Texto pronto para avisar o cliente do horário de amanhã. Desligado, a Agenda não oferece o envio.',
       },
     ],
   },

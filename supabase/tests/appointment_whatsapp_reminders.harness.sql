@@ -12,27 +12,9 @@ CREATE TABLE public.profiles (
   company_id text,
   business_slug text,
   business_name text,
-  region text
+  region text,
+  full_name text
 );
-
-CREATE FUNCTION public.get_auth_company_id() RETURNS text
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_company_id text;
-BEGIN
-  SELECT COALESCE(NULLIF(btrim(company_id), ''), id) INTO v_company_id
-  FROM public.profiles WHERE id = auth.uid()::text;
-  RETURN v_company_id;
-END;
-$$;
-
-CREATE FUNCTION public.get_auth_role() RETURNS text
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_role text;
-BEGIN
-  SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid()::text;
-  RETURN v_role;
-END;
-$$;
 
 CREATE TABLE public.business_settings (
   user_id text PRIMARY KEY,
@@ -46,8 +28,44 @@ CREATE TABLE public.team_members (
   staff_user_id uuid,
   name text,
   active boolean,
-  deleted_at timestamptz
+  deleted_at timestamptz,
+  is_owner boolean
 );
+
+-- Mesma regra de 20261120132959: staff só entra com vínculo vivo.
+CREATE FUNCTION public.get_auth_company_id()
+RETURNS text
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN COALESCE(p.role, 'owner') = 'owner' THEN p.id::text
+    WHEN p.role = 'staff' AND NULLIF(btrim(p.company_id::text), '') <> p.id::text
+      AND EXISTS (
+        SELECT 1 FROM public.team_members tm
+        WHERE tm.user_id::text = NULLIF(btrim(p.company_id::text), '')
+          AND tm.staff_user_id = auth.uid() AND tm.deleted_at IS NULL
+          AND tm.is_owner IS NOT TRUE
+      ) THEN NULLIF(btrim(p.company_id::text), '')
+  END
+  FROM public.profiles p
+  WHERE p.id::text = auth.uid()::text
+$$;
+
+CREATE FUNCTION public.get_auth_role()
+RETURNS text
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN p.role = 'staff' AND public.get_auth_company_id() IS NULL THEN 'unbound_staff'
+    ELSE p.role
+  END
+  FROM public.profiles p
+  WHERE p.id::text = auth.uid()::text
+$$;
 
 CREATE TABLE public.clients (
   id uuid PRIMARY KEY,
@@ -69,11 +87,11 @@ CREATE TABLE public.appointments (
   attendee_name text
 );
 
-INSERT INTO public.profiles (id, role, company_id, business_slug, business_name, region) VALUES
-  ('00000000-0000-0000-0000-0000000000a0', 'owner', NULL, 'negocio-a', 'Negócio A', 'BR'),
-  ('00000000-0000-0000-0000-0000000000a1', 'staff', '00000000-0000-0000-0000-0000000000a0', NULL, NULL, 'BR'),
-  ('00000000-0000-0000-0000-0000000000a2', 'staff', '00000000-0000-0000-0000-0000000000a0', NULL, NULL, 'BR'),
-  ('00000000-0000-0000-0000-0000000000b0', 'owner', NULL, 'negocio-b', 'Negócio B', 'PT');
+INSERT INTO public.profiles (id, role, company_id, business_slug, business_name, region, full_name) VALUES
+  ('00000000-0000-0000-0000-0000000000a0', 'owner', NULL, 'negocio-a', 'Negócio A', 'BR', 'Ana'),
+  ('00000000-0000-0000-0000-0000000000a1', 'staff', '00000000-0000-0000-0000-0000000000a0', NULL, NULL, 'BR', 'Dani'),
+  ('00000000-0000-0000-0000-0000000000a2', 'staff', '00000000-0000-0000-0000-0000000000a0', NULL, NULL, 'BR', 'Lia'),
+  ('00000000-0000-0000-0000-0000000000b0', 'owner', NULL, 'negocio-b', 'Negócio B', 'PT', 'Rita');
 
 INSERT INTO public.business_settings (user_id, timezone, staff_appointment_edit_scope) VALUES
   ('00000000-0000-0000-0000-0000000000a0', 'America/Sao_Paulo', 'none'),

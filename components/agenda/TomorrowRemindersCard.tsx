@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, MessageCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTomorrowReminders } from '@/hooks/useTomorrowReminders';
@@ -7,7 +7,7 @@ import { useWhatsAppTemplates } from '@/hooks/useWhatsAppTemplates';
 import { useToast } from '@/components/ui/Toast';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { attendeeLabel } from '@/utils/appointmentAttendees';
-import { formatTimeInTimeZone, getDateStringInTimeZone } from '@/utils/businessTimezone';
+import { formatTimeInTimeZone } from '@/utils/businessTimezone';
 import { openWhatsApp } from '@/utils/openWhatsApp';
 import {
   buildReminderManageLine,
@@ -20,27 +20,38 @@ import type { WhatsAppRegion, WhatsAppTheme } from '@/utils/whatsappTemplates';
 
 export interface TomorrowRemindersCardProps {
   timeZone: string;
+  selectedDate: Date;
   businessSlug?: string | null;
   enableSelfRescheduling?: boolean | null;
   cancelCutoffHours?: number | null;
 }
 
-function whenLabel(iso: string, timeZone: string): string {
+const UNSAVED = 'O WhatsApp abriu, mas o lembrete não ficou salvo. Toque de novo para tentar.';
+
+function clock(iso: string, timeZone: string): string {
   try {
-    const date = getDateStringInTimeZone(iso, timeZone);
-    const [, month, day] = date.split('-');
-    return `${day}/${month} · ${formatTimeInTimeZone(iso, timeZone)}`;
+    return formatTimeInTimeZone(iso, timeZone);
   } catch {
     return '';
   }
 }
 
+function remindedLabel(iso: string, timeZone: string, name: string | null | undefined): string {
+  const time = clock(iso, timeZone);
+  const who = name?.trim();
+  if (!time) return 'Lembrado';
+  return who ? `Lembrado às ${time} · ${who}` : `Lembrado às ${time}`;
+}
+
 /**
  * A lista vem da RPC, que já corta pelo fuso do estabelecimento e pela
  * permissão. A tela não filtra de novo pelo relógio do celular.
+ * O cartão só aparece com o dia de hoje selecionado e começa recolhido,
+ * para a grade da agenda caber na primeira tela.
  */
 export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
   timeZone,
+  selectedDate,
   businessSlug,
   enableSelfRescheduling = true,
   cancelCutoffHours,
@@ -49,10 +60,27 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
   const { colors, accent, classes, status } = useBrutalTheme();
   const { templates } = useWhatsAppTemplates();
   const { showToast } = useToast();
-  const { data, isError, refetch, mark } = useTomorrowReminders();
+  const { data, isError, refetch, mark, rememberLocally } = useTomorrowReminders();
+  const [open, setOpen] = useState(false);
   const theme: WhatsAppTheme = userType === 'beauty' ? 'beauty' : 'barber';
   const whatsAppRegion: WhatsAppRegion = region === 'PT' ? 'PT' : 'BR';
+  const disabled = templates.appointment_reminder?.enabled === false;
   const rows = data ?? [];
+  const selectedIsToday = selectedDate.toDateString() === new Date().toDateString();
+
+  useEffect(() => {
+    if (!companyId) return undefined;
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return;
+      void refetch();
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [companyId, refetch]);
 
   const prepared = useMemo(() => rows.map((row) => {
     const label = attendeeLabel({
@@ -68,7 +96,7 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
   const showError = isError && data === undefined;
   const waiting = data === undefined && !isError;
 
-  if (!companyId || data === null) return null;
+  if (!companyId || data === null || !selectedIsToday) return null;
 
   const messageFor = (row: TomorrowReminderRow) => buildTomorrowReminderMessage({
     theme,
@@ -95,13 +123,19 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
   });
 
   const remind = (row: TomorrowReminderRow) => {
+    if (disabled) return;
     const built = messageFor(row);
     if (!built.hasWhatsApp) return;
     let leaving = false;
     const opened = openWhatsApp(built.url, undefined, {
       beforeLeave: () => {
         leaving = true;
-        markAppointmentWhatsAppReminderKeepalive(row.appointment_id);
+        const rollback = rememberLocally(row.appointment_id);
+        void markAppointmentWhatsAppReminderKeepalive(row.appointment_id).then((saved) => {
+          if (saved) return;
+          rollback();
+          showToast(UNSAVED, 'warning');
+        });
       },
     });
     if (!opened) {
@@ -110,32 +144,68 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
     }
     if (leaving) return;
     mark.mutate(row.appointment_id, {
-      onError: () => {
-        showToast('O WhatsApp abriu, mas o lembrete não ficou salvo. Toque de novo para tentar.', 'warning');
-      },
+      onError: () => showToast(UNSAVED, 'warning'),
     });
   };
 
+  const canToggle = !waiting && !showError && rows.length > 0;
+
   return (
-    <section data-testid="tomorrow-reminders" className={`shrink-0 min-w-0 overflow-x-hidden rounded-xl border p-3 ${colors.card} ${colors.border}`}>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${accent.bgDim} ${accent.text}`}>
+    <section data-testid="tomorrow-reminders" className={`shrink-0 min-w-0 overflow-x-hidden rounded-xl border px-3 py-2 ${colors.card} ${colors.border}`}>
+      <div className="flex min-w-0 items-center gap-2">
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${accent.bgDim} ${accent.text}`}>
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className={`text-sm font-semibold leading-snug ${colors.text}`}>Lembretes de amanhã</h2>
-          <p className={`text-xs leading-snug ${colors.textSecondary}`}>Avise quem vem amanhã, um por um.</p>
-        </div>
-        {progress.label && (
-          <p data-testid="tomorrow-reminders-progress" className={`text-sm font-semibold ${progress.allReminded ? status.success : colors.text}`}>
-            {progress.label}
-          </p>
+        <p className={`min-w-0 flex-1 text-sm leading-snug ${colors.text}`}>
+          <span className="font-semibold">Lembretes de amanhã</span>
+          {disabled && <span className={colors.textSecondary}> · Lembretes desativados em Ajustes</span>}
+          {!disabled && waiting && (
+            <>
+              {' · '}
+              <span data-testid="tomorrow-reminders-loading" className={colors.textSecondary} role="status">
+                Carregando os lembretes de amanhã…
+              </span>
+            </>
+          )}
+          {!disabled && !waiting && !showError && rows.length === 0 && (
+            <>
+              {' · '}
+              <span data-testid="tomorrow-reminders-empty" className={colors.textSecondary}>Nenhum atendimento amanhã</span>
+            </>
+          )}
+          {!disabled && progress.label && (
+            <>
+              {' · '}
+              <span data-testid="tomorrow-reminders-progress" className={`font-semibold ${progress.allReminded ? status.success : ''}`}>
+                {progress.label}
+              </span>
+            </>
+          )}
+          {!disabled && progress.allReminded && (
+            <>
+              {' · '}
+              <span data-testid="tomorrow-reminders-all-done" className={`font-semibold ${status.success}`}>Todos lembrados</span>
+            </>
+          )}
+        </p>
+        {canToggle && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="tomorrow-reminders-list"
+            onClick={() => setOpen((value) => !value)}
+            className={`inline-flex min-h-12 shrink-0 items-center px-3 text-sm font-semibold ${classes.buttonGhost}`}
+          >
+            {open ? 'Ocultar lista' : 'Ver lista'}
+          </button>
         )}
       </div>
 
-      {waiting && (
-        <p data-testid="tomorrow-reminders-loading" className={`mt-3 text-sm ${colors.textSecondary}`} role="status">
-          Carregando os lembretes de amanhã…
+      {disabled && (
+        <p className={`mt-1 pl-10 text-sm leading-snug ${colors.textSecondary}`}>
+          <a href="#/configuracoes/whatsapp" className={`font-semibold underline-offset-2 hover:underline ${accent.text}`}>
+            Mensagens do WhatsApp
+          </a>
         </p>
       )}
 
@@ -147,33 +217,22 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
         />
       )}
 
-      {!waiting && !showError && rows.length === 0 && (
-        <p data-testid="tomorrow-reminders-empty" className={`mt-3 text-sm ${colors.textSecondary}`}>
-          Nenhum atendimento amanhã
-        </p>
-      )}
-
-      {!waiting && !showError && rows.length > 0 && (
-        <div className="mt-3 space-y-2">
-          {progress.allReminded && (
-            <p data-testid="tomorrow-reminders-all-done" className={`text-sm font-semibold ${status.success}`}>
-              Todos os lembretes de amanhã já foram enviados.
-            </p>
-          )}
-          {!progress.label && (
+      {open && canToggle && (
+        <div className="mt-2 space-y-2">
+          {!disabled && !progress.label && (
             <p className={`text-sm ${colors.textSecondary}`}>Nenhum destes clientes tem WhatsApp.</p>
           )}
-          <ul className="space-y-2">
+          <ul id="tomorrow-reminders-list" className="space-y-2">
             {prepared.map(({ row, label, hasWhatsApp, reminded }) => (
               <li key={row.appointment_id} className={`min-w-0 rounded-xl border px-3 py-3 ${colors.border} ${colors.surface}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded border ${colors.surface} ${colors.textMuted} ${colors.border}`}>
-                    {whenLabel(row.appointment_time, timeZone)}
+                    {clock(row.appointment_time, timeZone)}
                   </span>
-                  {reminded && (
+                  {reminded && row.reminded_at && (
                     <span className={`inline-flex items-center gap-1 text-xs font-semibold ${status.success}`}>
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      Lembrado
+                      {remindedLabel(row.reminded_at, timeZone, row.reminded_by_name)}
                     </span>
                   )}
                   {!hasWhatsApp && (
@@ -188,14 +247,15 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
                   {' · '}
                   {row.professional_name?.trim() || 'A equipe'}
                 </p>
-                {hasWhatsApp && (
+                {hasWhatsApp && !disabled && (
                   <button
                     type="button"
+                    aria-label={reminded ? `Reenviar lembrete para ${label}` : `Lembrar ${label} no WhatsApp`}
                     onClick={() => remind(row)}
-                    className={`mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold sm:w-auto ${reminded ? classes.buttonSecondary : classes.buttonSuccess}`}
+                    className={`mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold sm:w-auto ${reminded ? classes.buttonOutline : classes.buttonPrimary}`}
                   >
                     <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {reminded ? `Reenviar lembrete para ${label}` : `Lembrar ${label} no WhatsApp`}
+                    {reminded ? 'Reenviar' : 'Lembrar'}
                   </button>
                 )}
               </li>

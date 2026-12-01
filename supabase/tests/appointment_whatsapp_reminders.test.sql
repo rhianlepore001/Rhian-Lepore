@@ -189,7 +189,7 @@ INSERT INTO results SELECT 'funções são definer com search_path fixo',
   bool_and(prosecdef AND proconfig = ARRAY['search_path=""']),
   string_agg(proname || ':' || coalesce(proconfig::text, 'null'), ',')
 FROM pg_proc
-WHERE proname IN ('list_tomorrow_appointment_reminders', 'mark_appointment_whatsapp_reminder', 'caller_can_see_reminder', 'business_local_tomorrow_bounds')
+WHERE proname IN ('list_tomorrow_appointment_reminders', 'mark_appointment_whatsapp_reminder', 'caller_can_see_reminder', 'business_local_tomorrow_bounds', 'reminder_appointment_professional')
   AND pronamespace = 'public'::regnamespace;
 
 INSERT INTO results SELECT 'limites do dia não são chamáveis pela equipe',
@@ -214,6 +214,62 @@ FROM (SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-000000000
 
 INSERT INTO results SELECT 'profissional não cria modelo', g = '42501', g
 FROM (SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a1', $q$INSERT INTO public.whatsapp_message_templates (business_id, message_key) VALUES ('00000000-0000-0000-0000-0000000000b0', 'appointment_reminder')$q$) g) s;
+
+INSERT INTO results SELECT 'lista mostra o nome de quem lembrou',
+  g = 'Ana', g
+FROM (SELECT pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT coalesce(reminded_by_name, '') FROM public.list_tomorrow_appointment_reminders() WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g) s;
+
+-- Trocar só o profissional mantém a marca: o cliente já foi avisado do horário certo.
+UPDATE public.appointments SET professional_id = '00000000-0000-0000-0000-0000000000d2'
+WHERE id = '00000000-0000-0000-0000-0000000000e1';
+INSERT INTO results SELECT 'remarcar só o profissional mantém a marca',
+  g = 'com', g
+FROM (SELECT pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT CASE WHEN reminded_at IS NULL THEN 'sem' ELSE 'com' END FROM public.list_tomorrow_appointment_reminders() WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g) s;
+INSERT INTO results SELECT 'profissional antigo não lê a marca depois da troca', g = 'ok:0', g
+FROM (SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a1', $q$SELECT * FROM public.appointment_whatsapp_reminders WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g) s;
+INSERT INTO results SELECT 'outro negócio não descobre o profissional pela marca',
+  coalesce(g, '') = '', g
+FROM (SELECT pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000b0', $q$SELECT coalesce(public.reminder_appointment_professional('00000000-0000-0000-0000-0000000000e1')::text, '')$q$) g) s;
+INSERT INTO results SELECT 'profissional atual lê a marca depois da troca', g = 'ok:1', g
+FROM (SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a2', $q$SELECT * FROM public.appointment_whatsapp_reminders WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g) s;
+UPDATE public.appointments SET professional_id = '00000000-0000-0000-0000-0000000000d1'
+WHERE id = '00000000-0000-0000-0000-0000000000e1';
+
+UPDATE public.appointments
+SET appointment_time = appointment_time + interval '1 day'
+WHERE id = '00000000-0000-0000-0000-0000000000e1';
+UPDATE public.appointments
+SET appointment_time = appointment_time - interval '1 day' + interval '1 hour'
+WHERE id = '00000000-0000-0000-0000-0000000000e1';
+INSERT INTO results SELECT 'remarcar o horário tira a marca da lista',
+  g = 'sem', g
+FROM (SELECT pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT CASE WHEN reminded_at IS NULL AND reminded_by IS NULL THEN 'sem' ELSE 'com' END FROM public.list_tomorrow_appointment_reminders() WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g) s;
+
+INSERT INTO results SELECT 'nova marca depois da remarcação volta a contar', g = 'com', g
+FROM (
+  SELECT pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT * FROM public.mark_appointment_whatsapp_reminder('00000000-0000-0000-0000-0000000000e1')$q$) marcado,
+         pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a0', $q$SELECT CASE WHEN reminded_at IS NULL THEN 'sem' ELSE 'com' END FROM public.list_tomorrow_appointment_reminders() WHERE appointment_id = '00000000-0000-0000-0000-0000000000e1'$q$) g
+) s;
+
+UPDATE public.team_members SET active = false WHERE id = '00000000-0000-0000-0000-0000000000d2';
+UPDATE public.business_settings SET staff_appointment_edit_scope = 'all' WHERE user_id = '00000000-0000-0000-0000-0000000000a0';
+INSERT INTO results SELECT 'profissional inativo não usa a permissão de todos',
+  lista = '' AND marca = '42501', lista || ',' || marca
+FROM (
+  SELECT
+    pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a2', $q$SELECT coalesce(string_agg(appointment_id::text, ','), '') FROM public.list_tomorrow_appointment_reminders()$q$) lista,
+    pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a2', $q$SELECT * FROM public.mark_appointment_whatsapp_reminder('00000000-0000-0000-0000-0000000000e1')$q$) marca
+) s;
+UPDATE public.team_members SET active = true, deleted_at = now() WHERE id = '00000000-0000-0000-0000-0000000000d2';
+INSERT INTO results SELECT 'vínculo encerrado não usa a permissão de todos',
+  lista = '' AND marca = '42501', lista || ',' || marca
+FROM (
+  SELECT
+    pg_temp.as_text('authenticated', '00000000-0000-0000-0000-0000000000a2', $q$SELECT coalesce(string_agg(appointment_id::text, ','), '') FROM public.list_tomorrow_appointment_reminders()$q$) lista,
+    pg_temp.as_user('authenticated', '00000000-0000-0000-0000-0000000000a2', $q$SELECT * FROM public.mark_appointment_whatsapp_reminder('00000000-0000-0000-0000-0000000000e2')$q$) marca
+) s;
+UPDATE public.team_members SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-0000000000d2';
+UPDATE public.business_settings SET staff_appointment_edit_scope = 'none' WHERE user_id = '00000000-0000-0000-0000-0000000000a0';
 
 SELECT CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS status, name, got FROM results;
 DO $$ BEGIN

@@ -35,13 +35,13 @@ describe('serviço de lembretes de amanhã', () => {
     await expect(markAppointmentWhatsAppReminder('apt-1')).rejects.toThrow('reminder_not_saved');
   });
 
-  it('grava o lembrete com keepalive antes de sair da página', () => {
+  it('grava o lembrete com keepalive antes de sair da página', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-test');
     localStorage.setItem('sb-example-auth-token', JSON.stringify({ access_token: 'session-token' }));
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
-    markAppointmentWhatsAppReminderKeepalive('apt-1');
+    await expect(markAppointmentWhatsAppReminderKeepalive('apt-1')).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledWith(
       'https://example.supabase.co/rest/v1/rpc/mark_appointment_whatsapp_reminder',
       expect.objectContaining({
@@ -53,5 +53,17 @@ describe('serviço de lembretes de amanhã', () => {
     const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer session-token');
     expect(headers.apikey).toBe('anon-test');
+  });
+
+  it('avisa quando o keepalive não grava', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-test');
+    localStorage.setItem('sb-example-auth-token', JSON.stringify({ access_token: 'session-token' }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+    await expect(markAppointmentWhatsAppReminderKeepalive('apt-1')).resolves.toBe(false);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await expect(markAppointmentWhatsAppReminderKeepalive('apt-1')).resolves.toBe(false);
+    localStorage.removeItem('sb-example-auth-token');
+    await expect(markAppointmentWhatsAppReminderKeepalive('apt-1')).resolves.toBe(false);
   });
 });

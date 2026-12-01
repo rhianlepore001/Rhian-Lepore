@@ -1,12 +1,15 @@
 -- Desfaz só o lembrete de amanhã.
--- Apaga linhas do modelo novo (criadas por esta feature) para o CHECK antigo voltar.
--- Não altera o texto dos 14 modelos anteriores.
+-- O DELETE abaixo apaga os textos personalizados de appointment_reminder
+-- (o que o salão editou nesse modelo). Sem isso o CHECK antigo, de 14 chaves,
+-- não volta. Os textos dos 14 modelos anteriores não são alterados.
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 
 DROP TABLE IF EXISTS public.appointment_whatsapp_reminders;
 DROP FUNCTION IF EXISTS public.mark_appointment_whatsapp_reminder(uuid);
 DROP FUNCTION IF EXISTS public.list_tomorrow_appointment_reminders();
 DROP FUNCTION IF EXISTS public.caller_can_see_reminder(text, uuid);
+DROP FUNCTION IF EXISTS public.reminder_appointment_professional(uuid);
 DROP FUNCTION IF EXISTS public.business_local_tomorrow_bounds(text);
 
 DELETE FROM public.whatsapp_message_templates WHERE message_key = 'appointment_reminder';

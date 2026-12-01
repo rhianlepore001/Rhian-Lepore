@@ -11,7 +11,7 @@ export function tomorrowRemindersKey(companyId: string | null | undefined) {
 }
 
 export function useTomorrowReminders() {
-  const { companyId } = useAuth();
+  const { companyId, fullName } = useAuth();
   const queryClient = useQueryClient();
   const queryKey = tomorrowRemindersKey(companyId);
   const query = useQuery({
@@ -22,23 +22,35 @@ export function useTomorrowReminders() {
     staleTime: 30_000,
   });
 
+  const rememberLocally = (appointmentId: string) => {
+    const previous = queryClient.getQueryData<TomorrowReminderRow[] | null>(queryKey);
+    const now = new Date().toISOString();
+    queryClient.setQueryData<TomorrowReminderRow[] | null>(queryKey, (rows) => {
+      if (!Array.isArray(rows)) return rows;
+      return rows.map((row) => {
+        if (row.appointment_id !== appointmentId) return row;
+        if (row.reminded_at) return { ...row, last_sent_at: now };
+        return {
+          ...row,
+          reminded_at: now,
+          last_sent_at: now,
+          reminded_by_name: fullName?.trim() || row.reminded_by_name || null,
+        };
+      });
+    });
+    return () => {
+      queryClient.setQueryData(queryKey, previous);
+    };
+  };
+
   const mark = useMutation({
     mutationFn: markAppointmentWhatsAppReminder,
     onMutate: async (appointmentId: string) => {
       await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData<TomorrowReminderRow[]>(queryKey);
-      const now = new Date().toISOString();
-      queryClient.setQueryData<TomorrowReminderRow[]>(queryKey, (rows) =>
-        (rows ?? []).map((row) => (
-          row.appointment_id === appointmentId && !row.reminded_at
-            ? { ...row, reminded_at: now, last_sent_at: now }
-            : row
-        )),
-      );
-      return { previous };
+      return { rollback: rememberLocally(appointmentId) };
     },
     onError: (_error, _appointmentId, context) => {
-      if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
+      context?.rollback();
     },
     onSuccess: (saved) => {
       queryClient.setQueryData<TomorrowReminderRow[]>(queryKey, (rows) =>
@@ -49,6 +61,7 @@ export function useTomorrowReminders() {
               reminded_at: saved.reminded_at,
               reminded_by: saved.reminded_by,
               last_sent_at: saved.last_sent_at,
+              reminded_by_name: row.reminded_by_name,
             }
             : row
         )),
@@ -56,5 +69,5 @@ export function useTomorrowReminders() {
     },
   });
 
-  return { ...query, mark };
+  return { ...query, mark, rememberLocally };
 }

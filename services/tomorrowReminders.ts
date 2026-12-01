@@ -14,6 +14,7 @@ export interface TomorrowReminderRow {
   professional_name: string | null;
   reminded_at: string | null;
   reminded_by: string | null;
+  reminded_by_name?: string | null;
   last_sent_at: string | null;
 }
 
@@ -67,22 +68,27 @@ function storedAccessToken(): string | null {
   }
 }
 
-/** Disparo que sobrevive à troca de página no iPhone. Não espera resposta. */
-export function markAppointmentWhatsAppReminderKeepalive(appointmentId: string): void {
+/** Disparo que sobrevive à troca de página no iPhone. Devolve false se não gravou. */
+export async function markAppointmentWhatsAppReminderKeepalive(appointmentId: string): Promise<boolean> {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
   const token = storedAccessToken();
-  if (!supabaseUrl || !anonKey || !token) return;
-  void fetch(`${supabaseUrl}/rest/v1/rpc/mark_appointment_whatsapp_reminder`, {
-    method: 'POST',
-    keepalive: true,
-    headers: {
-      apikey: anonKey,
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ p_appointment_id: appointmentId }),
-  }).catch(() => undefined);
+  if (!supabaseUrl || !anonKey || !token) return false;
+  try {
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/mark_appointment_whatsapp_reminder`, {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_appointment_id: appointmentId }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function markAppointmentWhatsAppReminder(appointmentId: string): Promise<TomorrowReminderMark> {

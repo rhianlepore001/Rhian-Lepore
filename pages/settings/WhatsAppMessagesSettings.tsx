@@ -63,10 +63,10 @@ export const WhatsAppMessagesSettings: React.FC = () => {
             enviar e personalize o texto que aparece no WhatsApp.
           </p>
           <p className={`text-sm ${colors.textMuted}`}>
-            O envio continua sendo feito por você. Desativar confirmações e
-            remarcações oculta a opção de envio; nos demais contatos, o WhatsApp
-            abre sem texto. No Novo agendamento, a opção aparece sempre, começa
-            desligada e você decide a cada atendimento.
+            O envio continua sendo feito por você. Desativar confirmações,
+            remarcações e o lembrete de amanhã oculta a opção de envio; nos
+            demais contatos, o WhatsApp abre sem texto. No Novo agendamento, a
+            opção aparece sempre, começa desligada e você decide a cada atendimento.
           </p>
         </header>
         {isLoading && <p role="status">Carregando suas mensagens…</p>}

@@ -49,11 +49,24 @@ for (const theme of ['barber', 'beauty'] as const) {
     await page.goto('/#/agenda');
     const card = page.getByTestId('tomorrow-reminders');
     await expect(card).toBeVisible();
+    await expect(page.getByTestId('agenda-day-grid')).toBeInViewport();
+    const progress = page.getByTestId('tomorrow-reminders-progress');
+    await expect(progress).toHaveText('0 de 2 lembrados');
+    const progressClipped = await progress.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return box.width < 1 || el.scrollWidth - el.clientWidth > 1;
+    });
+    expect(progressClipped).toBe(false);
+    const toggle = card.getByRole('button', { name: 'Ver lista' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
     await expect(page.getByTestId('tomorrow-reminders-progress')).toHaveText('0 de 2 lembrados');
     await expect(card.getByText('sem WhatsApp')).toBeVisible();
     await expect(card.getByRole('button', { name: /Bruno/ })).toHaveCount(0);
 
-    await card.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' }).click();
+    const remindMarina = card.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' });
+    await expect(remindMarina).toHaveText('Lembrar');
+    await remindMarina.click();
     await expect.poll(() => mock.opens.length).toBe(1);
     const first = new URL(mock.opens[0]);
     expect(first.pathname).toBe('/5511988880001');
@@ -79,13 +92,20 @@ for (const theme of ['barber', 'beauty'] as const) {
 
     await page.reload();
     await expect(page.getByTestId('tomorrow-reminders-progress')).toHaveText('2 de 2 lembrados');
-    await page.getByRole('button', { name: 'Reenviar lembrete para Marina Silva' }).click();
+    await page.getByRole('button', { name: 'Ver lista' }).click();
+    const resend = page.getByRole('button', { name: 'Reenviar lembrete para Marina Silva' });
+    await expect(resend).toHaveText('Reenviar');
+    await resend.click();
     await expect.poll(() => mock.opens.length).toBe(3);
     await expect(page.getByTestId('tomorrow-reminders-progress')).toHaveText('2 de 2 lembrados');
     await expect.poll(() => mock.marks.length).toBe(3);
 
     const overflow = await page.getByTestId('tomorrow-reminders').evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
+    await expect(card.getByText(/Lembrado às \d{2}:\d{2} · Dani/).first()).toBeVisible();
+    await page.getByRole('listbox', { name: 'Calendário de dias' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('tomorrow-reminders')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.locator('html')).toHaveAttribute('data-mode', theme === 'beauty' ? 'light' : 'dark');
   });
@@ -95,7 +115,10 @@ for (const [theme, colorMode] of [['barber', 'light'], ['beauty', 'dark']] as co
   test(`${theme} com modo ${colorMode} mostra o cartão`, async ({ page }) => {
     await installMocks(page, theme, 'owner', false, { colorMode, reminders: [reminder()] });
     await page.goto('/#/agenda');
-    await expect(page.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' })).toBeVisible();
+    await page.getByRole('button', { name: 'Ver lista' }).click();
+    const remind = page.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' });
+    await expect(remind).toBeVisible();
+    await expect(remind).toHaveText('Lembrar');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.locator('html')).toHaveAttribute('data-mode', colorMode);
     const overflow = await page.getByTestId('tomorrow-reminders').evaluate((el) => el.scrollWidth - el.clientWidth);
@@ -116,6 +139,7 @@ test('erro ao carregar os lembretes oferece tentar de novo', async ({ page }) =>
   await expect(card.getByRole('alert')).toContainText('Não foi possível carregar os lembretes');
   await expect(card.getByText('db down')).toHaveCount(0);
   await card.getByRole('button', { name: 'Tentar novamente' }).click();
+  await card.getByRole('button', { name: 'Ver lista' }).click();
   await expect(card.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' })).toBeVisible();
 });
 
@@ -124,5 +148,6 @@ test('mostra o carregamento até a lista chegar', async ({ page }) => {
   await page.goto('/#/agenda');
   await expect(page.getByTestId('tomorrow-reminders-loading')).toBeVisible();
   mock.releaseReminders();
+  await page.getByRole('button', { name: 'Ver lista' }).click();
   await expect(page.getByRole('button', { name: 'Lembrar Marina Silva no WhatsApp' })).toBeVisible();
 });

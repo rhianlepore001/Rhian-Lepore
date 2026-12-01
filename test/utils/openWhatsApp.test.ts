@@ -44,8 +44,20 @@ describe('openWhatsApp', () => {
     setUA(IPHONE);
     vi.spyOn(window, 'open').mockReturnValue(null);
     const navigate = vi.fn();
-    expect(openWhatsApp(url, navigate)).toBe(true);
+    const beforeLeave = vi.fn();
+    expect(openWhatsApp(url, navigate, { beforeLeave })).toBe(true);
+    expect(beforeLeave).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(url);
+    expect(beforeLeave.mock.invocationCallOrder[0]).toBeLessThan(navigate.mock.invocationCallOrder[0]);
+  });
+
+  it('não avisa a saída quando a nova aba abre', () => {
+    setUA(IPHONE);
+    const popup = { opener: window } as unknown as Window;
+    vi.spyOn(window, 'open').mockReturnValue(popup);
+    const beforeLeave = vi.fn();
+    expect(openWhatsApp(url, vi.fn(), { beforeLeave })).toBe(true);
+    expect(beforeLeave).not.toHaveBeenCalled();
   });
 
   it('no computador, bloqueio não tira o usuário da tela (o navegador avisa do pop-up)', () => {

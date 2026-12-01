@@ -29,6 +29,16 @@ export const WHATSAPP_TEMPLATE_GROUPS: {
     ],
   },
   {
+    title: 'Lembretes',
+    messages: [
+      {
+        key: 'appointment_reminder',
+        title: 'Lembrete de amanhã',
+        summary: 'Texto pronto para avisar o cliente do horário de amanhã. Desligado, a Agenda não oferece o envio.',
+      },
+    ],
+  },
+  {
     title: 'Remarcação',
     messages: [
       {
@@ -158,6 +168,7 @@ export function whatsAppPreviewVars(
     dias_ausente: 30,
     link_fila: 'https://example.test/#/minha-area/negocio-exemplo?tab=fila',
     plano: 'Plano Essencial',
+    link_gerenciar: 'Se precisar remarcar ou cancelar, acesse este link até 28/10 às 12:30: https://example.test/#/minha-area/negocio-exemplo',
   };
 }
 

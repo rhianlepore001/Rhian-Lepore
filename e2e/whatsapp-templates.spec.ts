@@ -16,7 +16,8 @@ for (const theme of ['barber', 'beauty'] as const) {
     await page.goto('/#/configuracoes/whatsapp');
     const edit = page.getByRole('button', { name: 'Editar Horário remarcado' });
     await expect(edit).toBeVisible();
-    await expect(page.getByRole('button', { name: /Editar/ })).toHaveCount(14);
+    await expect(page.getByRole('button', { name: /Editar/ })).toHaveCount(15);
+    await expect(page.getByRole('button', { name: 'Editar Lembrete de amanhã' })).toBeVisible();
     fs.mkdirSync(SHOTS, { recursive: true });
     await page.screenshot({
       path: path.join(SHOTS, `${theme}-${info.project.name}-cards.png`),

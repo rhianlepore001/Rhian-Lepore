@@ -9,6 +9,10 @@
 
 ---
 
+## Lembretes de amanhã no WhatsApp (1 Dez 2026, draft)
+
+Branch `cursor/lembretes-amanha-whatsapp-8a87`, PR #267. Cartão na Agenda, só no dia de hoje e recolhido, para avisar um a um quem vem no dia seguinte. Abre o WhatsApp com o texto pronto (modelo "Lembrete de amanhã"). Remarcar o horário tira a marca de lembrado e o último envio da lista; trocar só o profissional mantém. Modelo desligado: o dono vê "Desativado em Ajustes" e o atalho; o profissional não vê o cartão. Não envia sozinho e não usa a API da Meta. A migration `supabase/migrations/20261201164734_appointment_whatsapp_reminders.sql` foi aplicada em produção como versão `20261201164734`. O rollback em `docs/rollbacks/` não foi executado. O rollback apaga textos personalizados desse modelo novo. A função já está no banco; o cartão aparece no site depois do deploy. Login, cadastro, onboarding, Stripe e `api/` intocados. Publicação aprovada pelo Rhian.
+
 ## Landing pública — paleta neutra (30 Nov 2026)
 
 Branch `cursor/landing-site-premium-785f` (PR #266), ainda em `origin/main` `5e764bb7`. Bob recusou a rodada noite/latão. O Rhian manteve a estrutura e trocou a cor: a página fica branca, texto `#202833`, cinza `#475569`, destaque `#536174` / `#3c4b5d`, superfície `#f3f5f7`, linha `#dbe1e7`. Barbearia e Salão mudam título, foto e a tela do app, não a cor da página. O aviso de cookies existente não cobre o botão de criar conta nem o celular no desktop 1280 nem no 390. Login, cadastro, onboarding, Stripe, banco e `api/` intocados. Eval em `docs/landing/eval-site-premium.md`. O hero usa a mesma coluna das outras seções, o texto da demonstração encosta no topo do celular e a seta da lista abre a aba correspondente. Confirmação só com Grok 4.7 high, sem Composer e sem Sonnet. Aguarda revisão do Bob e OK do Rhian.

@@ -2,6 +2,22 @@
 
 exports[`templates de WhatsApp por tema > mantém snapshot de todas as chaves nos temas barber e beauty 1`] = `
 {
+  "appointment_reminder": {
+    "barber": "Fala, Cliente Exemplo! ✂️
+Passando para lembrar do seu horário amanhã em *Negócio Exemplo*.
+📅 *26/10/2026* às *14:30*
+✂️ Corte e finalização
+👤 Com Profissional Exemplo
+
+Se precisar de algo, é só responder esta mensagem. Até amanhã!",
+    "beauty": "Olá, Cliente Exemplo! Tudo bem? ✨
+Passando para lembrar do seu horário amanhã em *Negócio Exemplo*.
+📅 *26/10/2026* às *14:30*
+💼 Corte e finalização
+👤 Com Profissional Exemplo
+
+Se precisar de algo, é só responder esta mensagem. Até amanhã!",
+  },
   "booking_accepted": {
     "barber": "Fala, Cliente Exemplo! Seu horário está garantido! 🛡️
 Marque na sua agenda:

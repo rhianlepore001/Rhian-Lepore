@@ -26,6 +26,7 @@ import { AgendaBlockForm } from '../components/agenda/AgendaBlockForm';
 import { AgendaBlockDetails } from '../components/agenda/AgendaBlockDetails';
 import { AgendaStatusLegend } from '../components/agenda/AgendaStatusLegend';
 import { AgendaPublicBookings } from '../components/agenda/AgendaPublicBookings';
+import { TomorrowRemindersCard } from '../components/agenda/TomorrowRemindersCard';
 import { AgendaPublicLinkBar } from '../components/agenda/AgendaPublicLinkBar';
 import { AppointmentDetailsActions } from '../components/agenda/AppointmentDetailsActions';
 import { AppointmentReviewInvite } from '../components/reviews/AppointmentReviewInvite';
@@ -49,6 +50,7 @@ import { buildWhatsAppLink } from '../utils/whatsappTemplates';
 import { formatDateForInput, formatLocalDateString, combineDateAndTime } from '../utils/date';
 import { buildAgendaDayWindow } from '../utils/agendaDayWindow';
 import { resolveBusinessTimezone, formatTimeInTimeZone, getDateStringInTimeZone, dateStringToLocalDate } from '../utils/businessTimezone';
+import { readCancelCutoffHours } from '../utils/clientCancelCutoff';
 import { useBusinessSettings } from '../hooks/useSettings';
 import { useAgendaStaticData } from '../hooks/useAgendaStaticData';
 import {
@@ -1474,6 +1476,13 @@ export const Agenda: React.FC = () => {
                     professionalId: booking.professional_id,
                 })}
                 acceptError={acceptBlockError}
+            />
+
+            <TomorrowRemindersCard
+                timeZone={shopTimeZone}
+                businessSlug={businessSlug}
+                enableSelfRescheduling={businessSettings?.enable_self_rescheduling ?? true}
+                cancelCutoffHours={readCancelCutoffHours(businessSettings?.client_cancel_cutoff_hours)}
             />
 
             {/* Grid Time View */}

@@ -15,7 +15,8 @@ export type WhatsAppTemplateKey =
   | 'client_question'
   | 'client_cancel'
   | 'membership_overdue'
-  | 'membership_pending';
+  | 'membership_pending'
+  | 'appointment_reminder';
 
 export type WhatsAppVariable =
   | 'atendido'
@@ -32,7 +33,8 @@ export type WhatsAppVariable =
   | 'hora_anterior'
   | 'dias_ausente'
   | 'link_fila'
-  | 'plano';
+  | 'plano'
+  | 'link_gerenciar';
 
 export type WhatsAppTemplateVars = Partial<Record<WhatsAppVariable, string | number | null | undefined>>;
 type TemplatePair = Record<WhatsAppTheme, string>;
@@ -59,6 +61,7 @@ export const WHATSAPP_TEMPLATE_KEYS: readonly WhatsAppTemplateKey[] = [
   'client_cancel',
   'membership_overdue',
   'membership_pending',
+  'appointment_reminder',
 ];
 
 export const WHATSAPP_TEMPLATES: Record<WhatsAppTemplateKey, TemplatePair> = {
@@ -118,6 +121,10 @@ export const WHATSAPP_TEMPLATES: Record<WhatsAppTemplateKey, TemplatePair> = {
     beauty: 'Olá, aqui é {primeiro_nome}. Queria falar sobre minha solicitação do plano "{plano}" em *{estabelecimento}*.',
     barber: 'Olá, aqui é {primeiro_nome}. Queria falar sobre minha solicitação do plano "{plano}" em *{estabelecimento}*.',
   },
+  appointment_reminder: {
+    beauty: 'Olá, {cliente}! Tudo bem? ✨\nPassando para lembrar do seu horário amanhã em *{estabelecimento}*.\n📅 *{data}* às *{hora}*\n💼 {servico}\n👤 Com {profissional}\n{link_gerenciar}\nSe precisar de algo, é só responder esta mensagem. Até amanhã!',
+    barber: 'Fala, {cliente}! ✂️\nPassando para lembrar do seu horário amanhã em *{estabelecimento}*.\n📅 *{data}* às *{hora}*\n✂️ {servico}\n👤 Com {profissional}\n{link_gerenciar}\nSe precisar de algo, é só responder esta mensagem. Até amanhã!',
+  },
 };
 
 const TEMPLATE_VARIANTS: Partial<Record<WhatsAppTemplateKey, Partial<Record<TemplateVariant, TemplatePair>>>> = {
@@ -159,6 +166,7 @@ export const TEMPLATE_ALLOWED_KEYS: Record<WhatsAppTemplateKey, readonly WhatsAp
   client_cancel: ['cliente', 'data', 'hora'],
   membership_overdue: ['primeiro_nome', 'plano'],
   membership_pending: ['primeiro_nome', 'plano', 'estabelecimento'],
+  appointment_reminder: ['cliente', 'primeiro_nome', 'atendido', 'para_quem', 'data', 'hora', 'servico', 'profissional', 'estabelecimento', 'link_gerenciar'],
 };
 
 const NAME_VARIABLES = new Set<WhatsAppVariable>([
@@ -173,6 +181,7 @@ function cleanVariable(value: WhatsAppTemplateVars[WhatsAppVariable], key: Whats
   if (NAME_VARIABLES.has(key)) cleaned = Array.from(cleaned).slice(0, 80).join('');
   if (key === 'para_quem') cleaned = Array.from(cleaned).slice(0, 1000).join('');
   if (key === 'servico') cleaned = Array.from(cleaned).slice(0, 300).join('');
+  if (key === 'link_gerenciar') cleaned = Array.from(cleaned).slice(0, 1000).join('');
   return cleaned;
 }
 

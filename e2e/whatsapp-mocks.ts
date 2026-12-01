@@ -2,6 +2,22 @@ import { expect, type Page, type Route } from '@playwright/test';
 import type { WhatsAppTemplateOverride } from '../utils/whatsappTemplates';
 
 /** Mocks do Supabase para as suítes de WhatsApp (sem rede real, dados fictícios). */
+export interface MockReminder {
+  appointment_id: string;
+  appointment_time: string;
+  status: string;
+  client_name: string;
+  client_phone: string | null;
+  dependent_id?: string | null;
+  attendee_name?: string | null;
+  service?: string | null;
+  professional_id?: string | null;
+  professional_name?: string | null;
+  reminded_at?: string | null;
+  reminded_by?: string | null;
+  last_sent_at?: string | null;
+}
+
 export interface MockOptions {
   /** Serve equipe, serviço, cliente e a RPC de criar agendamento. */
   agenda?: boolean;
@@ -9,6 +25,14 @@ export interface MockOptions {
   stubOpen?: boolean;
   /** Atraso da RPC de criar, para simular rede real. */
   createDelayMs?: number;
+  /** Claro ou escuro, por cima do padrão do tema. */
+  colorMode?: 'light' | 'dark';
+  /** Atendimentos de amanhã. Vazio mostra o estado sem ninguém. */
+  reminders?: MockReminder[];
+  /** A primeira listagem falha; a seguinte devolve os lembretes. */
+  remindersFailOnce?: boolean;
+  /** Segura a listagem até releaseReminders. */
+  delayReminders?: boolean;
 }
 
 export const OWNER = '00000000-0000-4000-8000-00000000000a';
@@ -42,7 +66,14 @@ export async function installMocks(
   withBooking = false,
   options: MockOptions = {},
 ) {
-  const { agenda = false, stubOpen = true, createDelayMs = 0 } = options;
+  const { agenda = false, stubOpen = true, createDelayMs = 0, colorMode = null, remindersFailOnce = false, delayReminders = false } = options;
+  const reminders: MockReminder[] = options.reminders ?? [];
+  const marks: string[] = [];
+  let remindersFailed = false;
+  let releaseReminders = () => {};
+  const remindersReady = delayReminders
+    ? new Promise<void>((resolve) => { releaseReminders = () => resolve(); })
+    : Promise.resolve();
   const id = role === 'owner' ? OWNER : STAFF;
   const encode = (value: unknown) =>
     Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -67,7 +98,7 @@ export async function installMocks(
   const opens: string[] = [];
   let accepted = false;
   await page.addInitScript(
-    ({ session, theme, stubOpen }) => {
+    ({ session, theme, stubOpen, colorMode }) => {
       localStorage.setItem(
         'sb-whatsapp-e2e-auth-token',
         JSON.stringify(session),
@@ -83,18 +114,28 @@ export async function installMocks(
       );
       localStorage.setItem(
         'agendix_color_mode',
-        theme === 'beauty' ? 'light' : 'dark',
+        colorMode ?? (theme === 'beauty' ? 'light' : 'dark'),
       );
+      // O Web Lock do Supabase espera para sempre se a página anterior fechou
+      // no meio de um pedido, ou se duas chamadas pedem o mesmo cadeado.
+      // No teste o cadeado só executa a função, sem travar o navegador.
+      const locks = navigator.locks;
+      if (locks) {
+        locks.request = ((name: string, options: LockOptions | LockGrantedCallback, callback?: LockGrantedCallback) => {
+          const cb = (typeof options === 'function' ? options : callback) as LockGrantedCallback;
+          return Promise.resolve(cb({ name: String(name), mode: 'exclusive' } as Lock));
+        }) as LockManager['request'];
+      }
       if (stubOpen) {
         window.open = (url) => {
           window.dispatchEvent(
             new CustomEvent('test-whatsapp-open', { detail: String(url) }),
           );
-          return null;
+          return { opener: null, closed: false, close() {} } as unknown as Window;
         };
       }
     },
-    { session, theme, stubOpen },
+    { session, theme, stubOpen, colorMode },
   );
   await page.exposeFunction('recordWhatsApp', (url: string) => opens.push(url));
   await page.addInitScript(() =>
@@ -112,7 +153,12 @@ export async function installMocks(
   );
   const created: unknown[] = [];
   await page.route('**/*', async (route) => {
+    try {
     const url = new URL(route.request().url());
+    if (url.protocol === 'ws:' || url.protocol === 'wss:') {
+      await route.abort();
+      return;
+    }
     if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
       await route.continue();
       return;
@@ -157,6 +203,49 @@ export async function installMocks(
         await respond(route, [{ id: '00000000-0000-4000-8000-0000000000f1', name: 'Cliente Exemplo', phone: '+55 11 90000-0001' }]);
         return;
       }
+    }
+    if (p.endsWith('/rpc/list_tomorrow_appointment_reminders')) {
+      await remindersReady;
+      if (remindersFailOnce && !remindersFailed) {
+        remindersFailed = true;
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' },
+          body: JSON.stringify({ message: 'db down', code: 'XX000' }),
+        });
+        return;
+      }
+      await respond(route, reminders);
+      return;
+    }
+    if (p.endsWith('/rpc/mark_appointment_whatsapp_reminder')) {
+      const body = route.request().postDataJSON() as { p_appointment_id?: string };
+      const row = reminders.find((item) => item.appointment_id === body.p_appointment_id);
+      if (!row) {
+        await route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' },
+          body: JSON.stringify({ message: 'reminder_not_allowed', code: '42501' }),
+        });
+        return;
+      }
+      const now = new Date().toISOString();
+      if (!row.reminded_at) {
+        row.reminded_at = now;
+        row.reminded_by = id;
+      }
+      row.last_sent_at = now;
+      marks.push(row.appointment_id);
+      await respond(route, [{
+        appointment_id: row.appointment_id,
+        reminded_at: row.reminded_at,
+        reminded_by: row.reminded_by,
+        last_sent_at: row.last_sent_at,
+        last_sent_by: id,
+      }]);
+      return;
     }
     if (p.endsWith('/rpc/list_company_pending_public_bookings')) {
       await respond(route, withBooking && !accepted ? [{ id: '00000000-0000-4000-8000-0000000000b1', business_id: OWNER, customer_name: 'Cliente Exemplo', customer_phone: '00000000000', status: 'pending', appointment_time: new Date(Date.now() + 3 * 86400_000).toISOString(), total_price: 90, service_ids: [], professional_id: null }] : []);
@@ -311,7 +400,16 @@ export async function installMocks(
       return;
     }
     await respond(route, []);
+    } catch (error) {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ message: error instanceof Error ? error.message : 'mock' }),
+      }).catch(() => {});
+      throw error;
+    }
   });
-  return { templates, writes, opens, created };
+  return { templates, writes, opens, created, reminders, marks, releaseReminders };
 }
 

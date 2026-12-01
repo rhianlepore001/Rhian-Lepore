@@ -41,6 +41,7 @@ export function isWhatsAppUrl(url: string): boolean {
 export function openWhatsApp(
   url: string,
   navigate: (href: string) => void = (href) => window.location.assign(href),
+  options?: { beforeLeave?: () => void },
 ): boolean {
   if (isDemoMode()) return false;
   if (!isWhatsAppUrl(url)) return false;
@@ -52,6 +53,9 @@ export function openWhatsApp(
     return true;
   }
   if (isIOSDevice() || isStandaloneDisplay()) {
+    // Roda ainda no toque, antes da aba sair. Quem precisa gravar algo
+    // (o lembrete) dispara o pedido aqui, com keepalive, senão o navegador cancela.
+    options?.beforeLeave?.();
     navigate(url);
     return true;
   }

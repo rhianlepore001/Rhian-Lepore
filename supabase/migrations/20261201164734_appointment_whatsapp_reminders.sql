@@ -1,7 +1,7 @@
 -- Lembrete manual de amanhã (WhatsApp em 1 toque).
 -- Não envia mensagem. Só guarda quem marcou o atendimento como lembrado e libera
 -- o 15º modelo `appointment_reminder`. Os 14 modelos anteriores não são reescritos.
--- Rollback: docs/rollbacks/20261201143000_appointment_whatsapp_reminders.rollback.sql
+-- Rollback: docs/rollbacks/20261201164734_appointment_whatsapp_reminders.rollback.sql
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';

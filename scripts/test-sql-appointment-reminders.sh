@@ -10,8 +10,8 @@ trap cleanup EXIT
 "$PGBIN/pg_ctl" -D "$TMP/data" -o "-p $PORT -k $TMP -c listen_addresses=''" -l "$TMP/log" start >/dev/null
 P() { "$PGBIN/psql" -h "$TMP" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 BASE="$ROOT/supabase/migrations/20261025121520_whatsapp_message_templates.sql"
-MIG="$ROOT/supabase/migrations/20261201143000_appointment_whatsapp_reminders.sql"
-RB="$ROOT/docs/rollbacks/20261201143000_appointment_whatsapp_reminders.rollback.sql"
+MIG="$ROOT/supabase/migrations/20261201164734_appointment_whatsapp_reminders.sql"
+RB="$ROOT/docs/rollbacks/20261201164734_appointment_whatsapp_reminders.rollback.sql"
 P -f "$ROOT/supabase/tests/appointment_whatsapp_reminders.harness.sql"
 P -f "$BASE"
 state() {

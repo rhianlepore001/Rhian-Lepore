@@ -9,7 +9,11 @@
 
 ---
 
-## Landing bare, rodada 4 (2 Dez 2026, draft)
+## Landing no ar e corte da Presença no celular (2 Dez 2026)
+
+O PR #269 entrou na `main` em `ab69b6211d34ffa021a93311bb6ea39117e9a78b` (2 Dez 2026, 07:42:57, Lisboa) e o deploy de produção `dpl_3t8q3oRy5JiqD5Zwy7G8z9uGU2YB` ficou pronto às 07:43:42. A correção do corte no celular está na branch `cursor/presenca-mobile-overflow-0d55`, sem merge. Em 412 px a grelha de «Seu site, com o agendamento incluído.» crescia para 456 px porque as abas «Ver tela de…» impunham a largura mínima da coluna; o `overflow-x: clip` escondia a rolagem, o parágrafo passava da direita e o telemóvel, centrado nessa coluna, saía do ecrã. A coluna passou a `minmax(0, 1fr)` e o telemóvel a `min(100%, 366px)`. Login, cadastro, onboarding, Stripe, banco e `api/` intocados. `graphify` não está instalado neste ambiente.
+
+## Landing bare, rodada 4 (2 Dez 2026, publicada)
 
 Branch `cursor/landing-bare-r3-0d55`, mesmo PR #269. No desktop a demonstração volta ao telemóvel de 390×794: em 1440×900 e 1920×1080 o quadro mede 390×794 e `aspect-ratio` 390/794. O texto fica sticky; o vão abaixo dele é 280 px no 1440 e 312 px no 1920, menor que o bloco de texto (482 px). No 390 o quadro fica 350×713, na mesma proporção. Convidado em `/` e `/#/` monta a landing direto e não pede o chunk do app nem Google Fonts. Sessão salva continua abrindo o app. Os ícones da landing não entram no pacote de 582 kB: a rede pede `landing-icons` (8 kB) e `lucide-core` (2 kB). Lighthouse mobile simulado no preview local, 3 corridas em `/`: desempenho 99, 99 e 99; LCP 1,96 s, 1,96 s e 1,96 s; CLS 0. Em `/#/`: 100, 99 e 100; LCP 1,81 s, 1,96 s e 1,81 s; CLS 0. O elemento de LCP continua `img#landing-lcp`. Login, cadastro, onboarding, Stripe, banco e `api/` intocados. `graphify` não está instalado neste ambiente.
 

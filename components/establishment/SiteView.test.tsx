@@ -396,4 +396,55 @@ describe('SiteView public site', () => {
     await new Promise(resolve => setTimeout(resolve, 220));
     expect(screen.getByText('Não foi possível carregar esta imagem.')).toBeInTheDocument();
   });
+
+  it('abre o agendamento com o serviço do cartão já escolhido', async () => {
+    const user = userEvent.setup();
+    render(<SiteView data={baseData} config={defaultConfig(baseData)} />);
+
+    await user.click(screen.getByRole('button', { name: 'Agendar corte masculino' }));
+    const frame = document.querySelector('iframe[title="Agendamento do estabelecimento"]');
+    expect(frame).toHaveAttribute('src', expect.stringContaining('rebook=srv-1'));
+    expect(screen.getAllByRole('link', { name: /Ver página do serviço/ }).length).toBeGreaterThan(0);
+  });
+
+  it('mostra o selo de depoimento fictício só na demonstração e omite pontinhos quando há uma avaliação', () => {
+    const { rerender } = render(<SiteView data={baseData} config={defaultConfig(baseData)} />);
+    expect(screen.queryByText('Depoimento fictício')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Avaliações de clientes' })).not.toBeInTheDocument();
+
+    rerender(<SiteView data={{ ...baseData, demo: true }} config={defaultConfig(baseData)} />);
+    expect(screen.getByText('Depoimento fictício')).toBeInTheDocument();
+  });
+
+  it('monta o mosaico com a contagem total e devolve o foco ao fechar o lightbox', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SiteView data={baseData} config={defaultConfig(baseData)} />);
+    const gallery = container.querySelector('.es-gallery');
+    expect(gallery).toHaveAttribute('data-count', '2');
+    expect(gallery).toHaveAttribute('data-mosaic', '2');
+
+    const trigger = screen.getByRole('button', { name: 'Ampliar foto: Bancada iluminada' });
+    await user.click(trigger);
+    await user.click(screen.getByRole('button', { name: 'Fechar imagem' }));
+    expect(document.querySelector('dialog.es-lightbox')).not.toHaveAttribute('open');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('mostra o selo em cada cartão quando a demonstração tem várias avaliações', () => {
+    render(
+      <SiteView
+        data={{
+          ...baseData,
+          demo: true,
+          reviews: [
+            { id: 'rev-1', name: 'Bruno M.', rating: 5, comment: 'Pontual.' },
+            { id: 'rev-2', name: 'André R.', rating: 5, comment: 'Navalha de verdade.' },
+          ],
+        }}
+        config={defaultConfig(baseData)}
+      />,
+    );
+    expect(screen.getAllByText('Depoimento fictício')).toHaveLength(2);
+    expect(screen.getByRole('tablist', { name: 'Avaliações de clientes' })).toBeInTheDocument();
+  });
 });

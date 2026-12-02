@@ -65,7 +65,8 @@ interface LandingShellBridgeProps {
   phoneMode: PhoneMode;
   menu: boolean;
   setMenu: (value: boolean | ((current: boolean) => boolean)) => void;
-  notice: readonly [string, string];
+  notice: readonly [string, string, string];
+  noticeOn: boolean;
   businessName: string;
   onNiche: (niche: Niche) => void;
   onCta: (id: 'free_trial_header' | 'free_trial_hero' | 'free_trial_salon', position: 'header' | 'hero') => void;
@@ -75,11 +76,13 @@ interface LandingShellBridgeProps {
 }
 
 const heroSrc = (niche: Niche) => niche === 'barber'
-  ? '/landing/phone-barber-agenda-lcp.webp'
-  : '/landing/phone-beauty-agenda.webp';
+  ? '/landing/phone-barber-dashboard-lcp.webp'
+  : '/landing/phone-beauty-dashboard.webp';
+const BARBER_HERO_SRCSET = '/landing/phone-barber-dashboard-lcp.webp 600w, /landing/phone-barber-dashboard.webp 990w';
+const BARBER_HERO_SIZES = '(max-width: 480px) 81vw, 404px';
 
 export function LandingShellBridge({
-  shell, niche, line1, line2, signupHref, bookingDemoHref, phoneMode, menu, setMenu, notice, businessName, onNiche, onCta, onDemo, onWhatsApp, onScroll,
+  shell, niche, line1, line2, signupHref, bookingDemoHref, phoneMode, menu, setMenu, notice, noticeOn, businessName, onNiche, onCta, onDemo, onWhatsApp, onScroll,
 }: LandingShellBridgeProps) {
   useEffect(() => {
     shell.dataset.phone = phoneMode;
@@ -89,8 +92,16 @@ export function LandingShellBridge({
     if (spans[1] && spans[1].textContent !== line2) spans[1].textContent = line2;
     const image = shell.querySelector<HTMLImageElement>('#landing-lcp');
     const src = heroSrc(niche);
-    if (image && !image.src.endsWith(src)) image.src = src;
-    if (image) image.alt = `Agenda do AgendiX com dados fictícios de ${businessName}`;
+    if (image) {
+      if (niche === 'barber') {
+        if (image.getAttribute('srcset') !== BARBER_HERO_SRCSET) image.setAttribute('srcset', BARBER_HERO_SRCSET);
+        if (image.getAttribute('sizes') !== BARBER_HERO_SIZES) image.setAttribute('sizes', BARBER_HERO_SIZES);
+      } else {
+        image.removeAttribute('srcset');
+      }
+      if (!image.src.endsWith(src)) image.src = src;
+      image.alt = `Início do AgendiX com dados fictícios de ${businessName}`;
+    }
     shell.querySelectorAll<HTMLAnchorElement>('[data-shell-signup]').forEach(link => {
       if (link.getAttribute('href') !== signupHref) link.setAttribute('href', signupHref);
     });
@@ -99,9 +110,12 @@ export function LandingShellBridge({
     shell.querySelectorAll<HTMLButtonElement>('[data-shell-niche]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.shellNiche === niche));
     });
+    const toast = shell.querySelector<HTMLElement>('.landing-toast');
+    toast?.classList.toggle('agx-ios-notif-in', noticeOn);
     const lines = shell.querySelectorAll('.landing-toast p');
     if (lines[0] && lines[0].textContent !== notice[0]) lines[0].textContent = notice[0];
     if (lines[1] && lines[1].textContent !== notice[1]) lines[1].textContent = notice[1];
+    if (lines[2] && lines[2].textContent !== notice[2]) lines[2].textContent = notice[2];
     const navigation = shell.querySelector('#landing-navigation');
     navigation?.classList.toggle('is-open', menu);
     const trigger = shell.querySelector<HTMLButtonElement>('.landing-menu');
@@ -109,7 +123,7 @@ export function LandingShellBridge({
       trigger.setAttribute('aria-expanded', String(menu));
       trigger.setAttribute('aria-label', menu ? 'Fechar menu' : 'Abrir menu');
     }
-  }, [shell, niche, line1, line2, signupHref, bookingDemoHref, phoneMode, menu, notice, businessName]);
+  }, [shell, niche, line1, line2, signupHref, bookingDemoHref, phoneMode, menu, notice, noticeOn, businessName]);
 
   bindShellClicks(shell, { onNiche, onCta, onDemo, onWhatsApp, onScroll, setMenu });
 

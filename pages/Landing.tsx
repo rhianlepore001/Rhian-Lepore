@@ -54,7 +54,7 @@ const nicheScenes = {
     productSrc: '/landing/story-barbershop-1536.webp',
     productSet: '/landing/story-barbershop-800.webp 800w, /landing/story-barbershop-1536.webp 1536w',
     productAlt: 'Barbeiro confere os horários no tablet, com um cliente na cadeira ao fundo.',
-    notice: ['Novo agendamento · exemplo', 'João Alves · Corte masculino · 15h'],
+    notice: ['Novo agendamento · exemplo', 'João Alves · Corte masculino', 'Hoje às 16h30 · Dados fictícios'],
   },
   beauty: {
     title: 'Faça o seu salão crescer.',
@@ -63,7 +63,7 @@ const nicheScenes = {
     productSrc: '/landing/craft-1600.webp',
     productSet: '/landing/craft-800.webp 800w, /landing/craft-1600.webp 1600w',
     productAlt: 'Cabeleireira finaliza um corte com secador no salão.',
-    notice: ['Novo agendamento · exemplo', 'Camila Santos · Manicure · 14h'],
+    notice: ['Novo agendamento · exemplo', 'Camila Santos · Manicure', 'Hoje às 16h30 · Dados fictícios'],
   },
 } as const;
 
@@ -173,18 +173,24 @@ export const Landing = () => {
     };
   }, [menu, shell]);
 
+  const mountedNiche = useRef(niche);
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setNoticeOn(true);
       return undefined;
     }
-    const show = window.setTimeout(() => setNoticeOn(true), 900);
-    const hide = window.setTimeout(() => setNoticeOn(false), 4900);
+    const isInitialShellPaint = Boolean(shell) && mountedNiche.current === niche;
+    mountedNiche.current = niche;
+    if (isInitialShellPaint) return undefined;
+    setNoticeOn(false);
+    const delay = shell ? 16 : 900;
+    const show = window.setTimeout(() => setNoticeOn(true), delay);
+    const hide = window.setTimeout(() => setNoticeOn(false), delay + 4000);
     return () => {
       window.clearTimeout(show);
       window.clearTimeout(hide);
     };
-  }, [niche]);
+  }, [niche, shell]);
 
   const scrollTo = (id: string) => {
     setMenu(false);
@@ -250,6 +256,7 @@ export const Landing = () => {
           menu={menu}
           setMenu={setMenu}
           notice={scene.notice}
+          noticeOn={noticeOn}
           businessName={businesses[niche]}
           onNiche={chooseNiche}
           onCta={(id, position) => trackLandingCta(id, id === 'free_trial_salon' ? 'beauty' : trackingNiche, position)}
@@ -297,18 +304,18 @@ export const Landing = () => {
               </div>
             </div>
             <div className="landing-hero-product">
-              <p className="landing-fictitious">Agenda de exemplo · Dados fictícios</p>
+              <p className="landing-fictitious">Início de exemplo · Dados fictícios</p>
               <div className="landing-phone-slot">
                 <div className={noticeOn ? 'landing-toast agx-ios-notif-in' : 'landing-toast'} role="status">
                   <p>{scene.notice[0]}</p>
                   <p>{scene.notice[1]}</p>
-                  <p>Dados fictícios</p>
+                  <p>{scene.notice[2]}</p>
                 </div>
                 <PhoneStage
                   mode={phoneMode}
                   eager
-                  src={screenSrc(niche, 'agenda')}
-                  alt={`Agenda do AgendiX com dados fictícios de ${businesses[niche]}`}
+                  src={screenSrc(niche, 'dashboard')}
+                  alt={`Início do AgendiX com dados fictícios de ${businesses[niche]}`}
                 />
               </div>
             </div>

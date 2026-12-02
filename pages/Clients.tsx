@@ -1,4 +1,4 @@
-﻿import { useDraftFields } from '../hooks/useDraftFields';
+import { useDraftFields } from '../hooks/useDraftFields';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Cake, ChevronRight, ContactRound, MessageCircle, Plus, Search, User, Users } from 'lucide-react';
@@ -150,6 +150,10 @@ export const Clients: React.FC = () => {
   useEffect(() => {
     const querySearch = searchParams.get('search');
     if (querySearch) setSearchTerm(querySearch);
+    const queryFilter = searchParams.get('filter');
+    if (queryFilter && FILTERS.includes(queryFilter as ClientFilter)) {
+      setFilterType(queryFilter as ClientFilter);
+    }
   }, [searchParams]);
 
   const filteredClients = useMemo(

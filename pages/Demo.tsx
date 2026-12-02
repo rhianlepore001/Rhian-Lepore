@@ -65,7 +65,7 @@ export const Demo = () => {
   const inner = location.pathname.startsWith(`${base}/`) ? location.pathname.slice(base.length) : '/';
   const isBooking = inner.startsWith('/book/');
   const isClientProfile = inner.startsWith('/clientes/');
-  const otherNichePath = isClientProfile ? '/clientes' : inner;
+  const otherNichePath = isClientProfile ? '/clientes' : `${inner}${location.search}`;
   const landingSearch = new URLSearchParams({
     tipo: niche,
     tela: isBooking ? 'booking' : (isClientProfile ? 'clientes' : landingViews[inner] ?? 'agenda'),
@@ -152,8 +152,8 @@ export const Demo = () => {
         <div className="demo-bar-center">
           <span className="demo-badge">Simulação</span>
           <nav className="demo-niches" aria-label="Tipo de negócio">
-            <Link aria-current={niche === 'barber' ? 'page' : undefined} to={`/demo/barber${niche === 'barber' ? inner : otherNichePath}`}><Scissors size={14} aria-hidden="true" /> Barbearia</Link>
-            <Link aria-current={niche === 'beauty' ? 'page' : undefined} to={`/demo/beauty${niche === 'beauty' ? inner : otherNichePath}`}><Sparkles size={14} aria-hidden="true" /> Salão</Link>
+            <Link aria-current={niche === 'barber' ? 'page' : undefined} to={`/demo/barber${niche === 'barber' ? `${inner}${location.search}` : otherNichePath}`}><Scissors size={14} aria-hidden="true" /> Barbearia</Link>
+            <Link aria-current={niche === 'beauty' ? 'page' : undefined} to={`/demo/beauty${niche === 'beauty' ? `${inner}${location.search}` : otherNichePath}`}><Sparkles size={14} aria-hidden="true" /> Salão</Link>
           </nav>
           <span className="demo-bar-note">{DEMO_BUSINESS[niche]} · dados fictícios</span>
         </div>

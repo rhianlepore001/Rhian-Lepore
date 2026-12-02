@@ -100,3 +100,41 @@ describe('vitrine de produtos na demonstração', () => {
     expect(removed.error).toBeNull();
   });
 });
+
+describe('lembretes, templates WhatsApp e consultas das telas na demonstração', () => {
+  it('retorna null sem erro em list_tomorrow_appointment_reminders e mark_appointment_whatsapp_reminder', async () => {
+    const client = createDemoClient();
+    const listResult = await client.rpc('list_tomorrow_appointment_reminders');
+    expect(listResult.error).toBeNull();
+    expect(listResult.data).toBeNull();
+
+    const markResult = await client.rpc('mark_appointment_whatsapp_reminder', { p_appointment_id: 'any' });
+    expect(markResult.error).toBeNull();
+    expect(markResult.data).toBeNull();
+  });
+
+  it('retorna [] em get_public_whatsapp_templates e suporta from(whatsapp_message_templates) sem erro', async () => {
+    const client = createDemoClient();
+    const publicTemplates = await client.rpc('get_public_whatsapp_templates', { p_slug: 'simulacao-barber' });
+    expect(publicTemplates.error).toBeNull();
+    expect(publicTemplates.data).toEqual([]);
+
+    const tenantTemplates = await client.from('whatsapp_message_templates').select('message_key, enabled, body');
+    expect(tenantTemplates.error).toBeNull();
+    expect(tenantTemplates.data).toEqual([]);
+  });
+
+  it('suporta consultas de Dashboard, PublicBooking, Agenda e HourlyResults sem erro', async () => {
+    const client = createDemoClient();
+    expect((await client.rpc('get_dashboard_stats')).error).toBeNull();
+    expect((await client.rpc('get_dashboard_actions')).data).toEqual([]);
+    expect((await client.rpc('get_public_membership_plans')).data).toEqual([]);
+    expect((await client.rpc('get_commission_schedules_v1')).error).toBeNull();
+    expect((await client.from('client_memberships').select('*')).data).toEqual([]);
+    expect((await client.from('appointment_product_lines').select('*')).data).toEqual([]);
+    expect((await client.from('fixed_costs').select('*')).data.length).toBeGreaterThan(0);
+    expect((await client.from('service_costs').select('*')).data.length).toBeGreaterThan(0);
+    expect((await client.from('chair_hour_settings').select('*')).data).toHaveLength(1);
+  });
+});
+

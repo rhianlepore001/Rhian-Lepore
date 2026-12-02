@@ -21,6 +21,11 @@ describe('serviço de lembretes de amanhã', () => {
     await expect(listTomorrowAppointmentReminders()).resolves.toBeNull();
   });
 
+  it('some da agenda quando a RPC retorna null sem erro', async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    await expect(listTomorrowAppointmentReminders()).resolves.toBeNull();
+  });
+
   it('propaga falha real da lista', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'XX000', message: 'db down' } });
     await expect(listTomorrowAppointmentReminders()).rejects.toMatchObject({ code: 'XX000' });

@@ -357,7 +357,73 @@ export function createDemoClient() {
         data = null; break;
       }
       case 'get_monthly_finance_history': data = []; break;
-      case 'log_error': case 'generate_commission_reminders_v1': data = null; break;
+      case 'get_public_whatsapp_templates':
+      case 'get_public_membership_plans':
+      case 'get_dashboard_actions':
+        data = []; break;
+      case 'list_tomorrow_appointment_reminders':
+      case 'mark_appointment_whatsapp_reminder':
+      case 'get_public_client_membership':
+      case 'copy_booking_products_to_appointment':
+      case 'log_error':
+      case 'generate_commission_reminders_v1':
+        data = null; break;
+      case 'get_product_sale_prices_v1': {
+        const ids = Array.isArray(args.p_product_ids) ? args.p_product_ids : [];
+        data = t.products.filter(p => ids.includes(p.id)).map(p => ({ id: p.id, sale_price: p.sale_price }));
+        break;
+      }
+      case 'get_dashboard_stats': {
+        const today = getDateStringInTimeZone(new Date(), 'America/Sao_Paulo');
+        const currentMonth = today.slice(0, 7);
+        const monthRecords = t.finance_records.filter(r => getDateStringInTimeZone(r.created_at, 'America/Sao_Paulo').startsWith(currentMonth));
+        const currentMonthRevenue = monthRecords.filter(r => r.type === 'revenue').reduce((sum, r) => sum + Number(r.revenue || 0), 0);
+        const currentMonthExpenses = monthRecords.filter(r => r.type === 'expense').reduce((sum, r) => sum + Number(r.expense || 0), 0);
+        const monthApts = t.appointments.filter(a => getDateStringInTimeZone(a.appointment_time, 'America/Sao_Paulo').startsWith(currentMonth));
+        const completedMonth = monthApts.filter(a => a.status === 'Completed');
+        const scheduledMonth = monthApts.filter(a => a.status === 'Confirmed').reduce((sum, a) => sum + Number(a.price || 0), 0);
+        data = {
+          total_profit: currentMonthRevenue - currentMonthExpenses,
+          current_month_revenue: currentMonthRevenue,
+          month_scheduled_value: scheduledMonth,
+          weekly_growth: 12,
+          recovered_revenue: 0,
+          avoided_no_shows: 0,
+          filled_slots: completedMonth.length,
+          campaigns_sent: 0,
+          appointments_total: t.appointments.length,
+          appointments_this_month: monthApts.length,
+          completed_this_month: completedMonth.length,
+          has_public_bookings: t.public_bookings.length > 0,
+          account_days_old: 120,
+          data_maturity_score: 92,
+          avg_ticket: completedMonth.length ? Math.round(currentMonthRevenue / completedMonth.length) : 0,
+          churn_risk_count: 5,
+          top_service: t.services[0]?.name ?? '',
+          repeat_client_rate: 72,
+        };
+        break;
+      }
+      case 'get_commission_schedules_v1': {
+        const today = getDateStringInTimeZone(new Date(), 'America/Sao_Paulo');
+        const monthPrefix = today.slice(0, 7);
+        data = {
+          today,
+          tz: 'America/Sao_Paulo',
+          notice: false,
+          business: {
+            frequency: 'monthly',
+            close_days: [5],
+            anchor_date: null,
+            pay_offset_days: 0,
+            reminder_offsets: [1, 0],
+            effective_from: `${monthPrefix}-01`,
+          },
+          exceptions: [],
+          current_end: `${monthPrefix}-05`,
+        };
+        break;
+      }
       case 'fetch_queue_settings': data = { queueMode: 'shared', allowLeave: true, lateMinutes: 5 }; break;
       default: return unsupported(`RPC ${name}`);
     }

@@ -15,7 +15,7 @@ export function PhoneStage({
   mode = 'bare',
   eager = false,
   videoSrc,
-  captureWidth = 330,
+  captureWidth = 390,
 }: {
   src: string;
   alt: string;

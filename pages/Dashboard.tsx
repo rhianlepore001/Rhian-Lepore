@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, lazy, Suspense } from 'react';
 import { Calendar, Sparkles, Target } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { isDemoMode } from '../lib/demo/mode';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { useAlerts } from '../contexts/AlertsContext';
@@ -65,7 +66,7 @@ export const Dashboard: React.FC = () => {
   useEffect(() => {
     if (!user || unfinishedBannerDismissed) return;
     const now = new Date();
-    if (now.getHours() < 20 || isStaff) return;
+    if (now.getHours() < 20 || isStaff || isDemoMode()) return;
     const fetchUnfinished = async () => {
       const pad = (n: number) => String(n).padStart(2, '0');
       const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;

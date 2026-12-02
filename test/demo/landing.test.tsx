@@ -35,7 +35,13 @@ describe('site oficial', () => {
     expect(html).toContain('barbearia crescer.');
     expect(html).toContain('Agenda online no seu site. O cliente marca pelo link.');
     expect(html).toContain('Crie sua conta grátis');
-    expect(html).toContain('/landing/phone-barber-agenda-lcp.webp');
+    expect(html).toContain('/landing/phone-barber-dashboard-lcp.webp');
+    expect(html).toContain('srcset="/landing/phone-barber-dashboard-lcp.webp 600w, /landing/phone-barber-dashboard.webp 990w"');
+    expect(html).toContain('width="600" height="1222" data-capture-width="390"');
+    expect(html).toContain('João Alves · Corte masculino');
+    expect(html).toContain('Hoje às 16h30 · Dados fictícios');
+    expect(html).toMatch(/data-shell-niche="barber"[^>]*><svg /);
+    expect(html).toMatch(/data-shell-niche="beauty"[^>]*><svg /);
     expect(html).not.toContain('fonts.googleapis');
     expect(html).not.toContain('fonts.gstatic');
     expect(entry).toContain("import('./entries/mountLanding')");
@@ -86,12 +92,19 @@ describe('site oficial', () => {
     expect(video).toHaveAttribute('muted');
     expect(video).toHaveAttribute('playsinline');
     expect(video).toHaveAttribute('loop');
-    expect(video?.getAttribute('poster')).toMatch(/phone-barber-booking\.webp$/);
+    expect(video?.getAttribute('poster')).toMatch(/phone-barber-site\.webp$/);
     expect(video).toHaveAttribute('preload', 'none');
-    await userEvent.click(screen.getByRole('button', { name: 'Ver tela de Comissões' }));
-    expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('commissions'));
-    await userEvent.click(screen.getByRole('button', { name: 'Ver tela de Resultados por hora' }));
+    const manageTabs = screen.getByRole('group', { name: 'Telas de gestão' });
+    expect(within(manageTabs).getAllByRole('button').map(button => button.textContent?.trim())).toEqual(['Hora de cadeira', 'Financeiro', 'Comissões']);
+    expect(within(manageTabs).queryByRole('button', { name: /Agenda/i })).toBeNull();
+    expect(within(manageTabs).getByRole('button', { name: 'Hora de cadeira' })).toHaveAttribute('aria-pressed', 'true');
     expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('performance'));
+    await userEvent.click(within(manageTabs).getByRole('button', { name: 'Financeiro' }));
+    expect(within(manageTabs).getByRole('button', { name: 'Financeiro' })).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('finance'));
+    await userEvent.click(within(manageTabs).getByRole('button', { name: 'Comissões' }));
+    expect(within(manageTabs).getByRole('button', { name: 'Comissões' })).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('commissions'));
   });
 
   it('aponta para os fluxos reais de entrada e cadastro', () => {
@@ -112,7 +125,7 @@ describe('site oficial', () => {
     expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register');
     expect(hero?.querySelector('.landing-hero-atmosphere')).toBeNull();
     expect(hero?.querySelector('.landing-phone')).toHaveAttribute('data-mode', 'bare');
-    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-barber-agenda.webp');
+    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-barber-dashboard.webp');
     expect(hero?.querySelector('.landing-phone-island, .landing-phone-homebar, .landing-phone-btn-power')).toBeNull();
     expect(container.querySelector('#demonstracao .landing-business-selector')).toHaveAttribute('aria-label', 'Negócio da demonstração');
     const produto = container.querySelector('#produto');
@@ -121,7 +134,7 @@ describe('site oficial', () => {
     await userEvent.click(within(hero).getByRole('button', { name: 'Salão de beleza' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Faça o seu salão crescer.');
     expect(hero?.querySelector('.landing-hero-atmosphere')).toBeNull();
-    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-beauty-agenda.webp');
+    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-beauty-dashboard.webp');
     expect(produto?.querySelector('.landing-team-photo')).toHaveAttribute('src', '/landing/craft-1600.webp');
     expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register?type=beauty');
     expect(hero?.querySelector('.landing-phone')).not.toBeNull();
@@ -132,7 +145,7 @@ describe('site oficial', () => {
     expect(container.querySelector('[data-meta-section="faq"]')).not.toBeNull();
     expect(container.querySelector('[data-meta-section="cta_final"]')).not.toBeNull();
     expect(container.querySelector('[data-meta-section="feature_booking"]')).not.toBeNull();
-    expect(container.querySelector('[data-meta-section="feature_agenda"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_agenda"]')).toBeNull();
     expect(container.querySelector('[data-meta-section="feature_financeiro"]')).not.toBeNull();
     expect(container.querySelector('[data-meta-section="feature_clientes"]')).not.toBeNull();
     expect(container.querySelector('[data-meta-section="feature_comissoes"]')).not.toBeNull();
@@ -148,15 +161,75 @@ describe('site oficial', () => {
       .join(' ');
     expect(marketingCopy).not.toMatch(/\d+\s*%|\d+\s*clientes reais/i);
   });
-  it('abre a aba da demonstração quando a linha do produto tem uma tela correspondente', async () => {
-    renderLanding();
-    const agenda = screen.getByRole('link', { name: /A equipe inteira/ });
-    expect(agenda).toHaveAttribute('href', expect.stringContaining('tela=agenda'));
-    await userEvent.click(agenda);
-    expect(screen.getByRole('button', { name: /^Agenda$/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('link', { name: /^Resultados por hora/ })).toHaveAttribute('href', '/#/demo/barber/resultados-por-hora');
-    expect(document.querySelector('[data-meta-section="feature_agenda"]')).not.toBeNull();
+  it('adapta gestão no mobile sem duplicar a lista, muda para Hora de atendimento no salão e liga #site ao site público demo', async () => {
+    const { container } = renderLanding();
+    expect(container.querySelector('#site a')).toHaveAttribute('href', '/#/site/demo-corte-fino');
+    expect(container.querySelector('.landing-toast')).toHaveTextContent('João Alves · Corte masculino');
+    expect(container.querySelector('.landing-toast')).toHaveTextContent('Hoje às 16h30 · Dados fictícios');
+    expect(container.querySelector('.landing-product-list')).toBeNull();
+
+    const manageTabs = screen.getByRole('group', { name: 'Telas de gestão' });
+    const mobileCta = container.querySelector<HTMLAnchorElement>('.landing-manage-mobile-cta');
+    if (!mobileCta) throw new Error('CTA contextual de gestão ausente');
+    expect(mobileCta).toHaveTextContent('Hora de cadeira na simulação');
+    expect(mobileCta).toHaveAttribute('href', '/#/demo/barber/resultados-por-hora');
+
+    await userEvent.click(within(manageTabs).getByRole('button', { name: 'Financeiro' }));
+    expect(mobileCta).toHaveTextContent('Financeiro na simulação');
+    expect(mobileCta).toHaveAttribute('href', expect.stringContaining('tela=finance'));
+    await userEvent.click(mobileCta);
+    const demoTabs = screen.getByRole('group', { name: 'Tela da demonstração' });
+    expect(within(demoTabs).getByRole('button', { name: /^Financeiro$/ })).toHaveAttribute('aria-pressed', 'true');
+
+    const choices = screen.getByRole('group', { name: 'Seu tipo de negócio' });
+    await userEvent.click(within(choices).getByRole('button', { name: 'Salão de beleza' }));
+    expect(container.querySelector('#site a')).toHaveAttribute('href', '/#/site/demo-studio-aurora');
+    expect(container.querySelector('.landing-toast')).toHaveTextContent('Camila Santos · Manicure');
+    expect(container.querySelector('.landing-toast')).toHaveTextContent('Hoje às 16h30 · Dados fictícios');
+    expect(within(manageTabs).getAllByRole('button').map(button => button.textContent?.trim())).toEqual(['Hora de atendimento', 'Financeiro', 'Comissões']);
+    await userEvent.click(within(manageTabs).getByRole('button', { name: 'Hora de atendimento' }));
+    expect(mobileCta).toHaveTextContent('Hora de atendimento na simulação');
+    expect(mobileCta).toHaveAttribute('href', '/#/demo/beauty/resultados-por-hora');
+
+    expect(document.querySelector('[data-meta-section="feature_agenda"]')).toBeNull();
+    expect(document.querySelector('[data-meta-section="feature_financeiro"]')).not.toBeNull();
     expect(document.querySelector('[data-meta-section="feature_hora"]')).not.toBeNull();
+    expect(document.querySelector('[data-meta-section="feature_comissoes"]')).not.toBeNull();
+  });
+  it('renderiza a lista completa de gestão e o telefone sticky sincronizado no desktop', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(min-width: 1024px)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      const { container } = renderLanding();
+      const productList = container.querySelector<HTMLElement>('.landing-product-list');
+      if (!productList) throw new Error('lista de gestão ausente no desktop');
+      expect(container.querySelector('.landing-manage-tabs')).toBeNull();
+      expect(container.querySelector('.landing-manage-mobile-cta')).toBeNull();
+      expect(container.querySelector('#site')).toHaveAttribute('data-active', 'true');
+
+      const financeiro = within(productList).getByRole('link', { name: /^Financeiro/ });
+      expect(financeiro).toHaveAttribute('href', expect.stringContaining('tela=finance'));
+      await userEvent.click(financeiro);
+      const demoTabs = screen.getByRole('group', { name: 'Tela da demonstração' });
+      expect(within(demoTabs).getByRole('button', { name: /^Financeiro$/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(productList).getByRole('link', { name: /^Hora de cadeira/ })).toHaveAttribute('href', '/#/demo/barber/resultados-por-hora');
+
+      const choices = screen.getByRole('group', { name: 'Seu tipo de negócio' });
+      await userEvent.click(within(choices).getByRole('button', { name: 'Salão de beleza' }));
+      expect(within(productList).getByRole('link', { name: /^Hora de atendimento/ })).toHaveAttribute('href', '/#/demo/beauty/resultados-por-hora');
+      expect(container.querySelector('.landing-sticky-index')).toHaveTextContent('Hora de atendimento');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
   it('não apresenta a nota do site de exemplo como prova social', () => {
     renderLanding();

@@ -782,3 +782,110 @@ test('a landing fecha hierarquia, duas linhas, tema, seta e honestidade', async 
   await expect.poll(() => page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'))).toBe('#121212');
   expect(bootPaint(await page.evaluate(() => document.documentElement.getAttribute('style') || ''))).toBe(false);
 });
+
+test('a landing cabe no celular, com o aparelho da Presença inteiro e centrado', async ({ page }) => {
+  test.setTimeout(120000);
+  const overflow = () => page.evaluate(() => {
+    const vw = window.innerWidth;
+    const shell = new Set<Element>([document.documentElement, document.body, document.querySelector('.landing')].filter((node): node is Element => Boolean(node)));
+    const offenders: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) continue;
+      if (rect.right <= vw + 1 && rect.left >= -1) continue;
+      let clipped = false;
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (shell.has(node)) continue;
+        const parent = getComputedStyle(node);
+        const axis = parent.overflowX;
+        if (axis !== 'auto' && axis !== 'scroll' && axis !== 'hidden' && axis !== 'clip') continue;
+        const host = node.getBoundingClientRect();
+        const hostFits = host.left >= -1 && host.right <= vw + 1;
+        const sticksOut = rect.right > host.right + 1 || rect.left < host.left - 1;
+        if (hostFits && sticksOut) {
+          clipped = true;
+          break;
+        }
+      }
+      if (clipped) continue;
+      const cls = typeof el.className === 'string' && el.className ? `.${el.className.trim().split(/\s+/).slice(0, 2).join('.')}` : '';
+      const text = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 48);
+      offenders.push(`${el.tagName}${el.id ? `#${el.id}` : ''}${cls} left=${Math.round(rect.left)} right=${Math.round(rect.right)} ${text}`);
+      if (offenders.length >= 8) break;
+    }
+    return offenders;
+  });
+
+  const frame = () => page.evaluate(() => {
+    const phone = document.querySelector('#site .landing-step-phone');
+    const copy = [...document.querySelectorAll('#site p')].find(node => node.textContent?.includes('Serviços, preços'));
+    if (!phone || !copy) return null;
+    const phoneRect = phone.getBoundingClientRect();
+    const copyRect = copy.getBoundingClientRect();
+    return {
+      left: phoneRect.left,
+      right: phoneRect.right,
+      center: phoneRect.left + phoneRect.width / 2,
+      width: phoneRect.width,
+      copyLeft: copyRect.left,
+      copyRight: copyRect.right,
+      vw: window.innerWidth,
+    };
+  });
+
+  for (const width of [320, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const niche of ['barber', 'beauty'] as const) {
+      await page.goto(niche === 'beauty' ? '/#/landing?tipo=beauty' : '/#/landing', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('heading', { name: 'Seu site, com o agendamento incluído.' })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const label = `${niche} ${width}`;
+      expect(await overflow(), label).toEqual([]);
+      const settled = await frame();
+      expect(settled, label).not.toBeNull();
+      expect(settled!.left, label).toBeGreaterThanOrEqual(-1);
+      expect(settled!.right, label).toBeLessThanOrEqual(width + 1);
+      expect(settled!.copyLeft, label).toBeGreaterThanOrEqual(-1);
+      expect(settled!.copyRight, label).toBeLessThanOrEqual(width + 1);
+      expect(Math.abs(settled!.center - width / 2), label).toBeLessThanOrEqual(8);
+      expect(settled!.width, label).toBeGreaterThan(240);
+
+      await page.locator('#site').scrollIntoViewIfNeeded();
+      await page.evaluate(() => {
+        const nodes = [
+          ...[...document.querySelectorAll('#site .landing-step-phone')].map(node => ({ node, kind: 'phone' as const })),
+          ...[...document.querySelectorAll('.lp-pr-device')].map(node => ({ node, kind: 'stage' as const })),
+        ];
+        const samples: Array<{ kind: 'phone' | 'stage'; left: number; right: number; center: number; vw: number }> = [];
+        const until = performance.now() + 700;
+        const tick = () => {
+          const vw = window.innerWidth;
+          for (const item of nodes) {
+            const rect = item.node.getBoundingClientRect();
+            if (rect.width < 1) continue;
+            samples.push({ kind: item.kind, left: rect.left, right: rect.right, center: rect.left + rect.width / 2, vw });
+          }
+          if (performance.now() < until) requestAnimationFrame(tick);
+          else (window as unknown as { __frameSamples?: typeof samples }).__frameSamples = samples;
+        };
+        requestAnimationFrame(tick);
+      });
+      const next = niche === 'barber' ? 'Salão de beleza' : 'Barbearia';
+      await page.getByRole('group', { name: 'Seu tipo de negócio' }).getByRole('button', { name: next, exact: true }).click();
+      await page.waitForTimeout(760);
+      const during = await page.evaluate(() => (window as unknown as { __frameSamples?: Array<{ kind: 'phone' | 'stage'; left: number; right: number; center: number; vw: number }> }).__frameSamples ?? []);
+      const phones = during.filter(sample => sample.kind === 'phone');
+      expect(phones.length, label).toBeGreaterThan(0);
+      for (const sample of during) {
+        expect(sample.left, `${label} ${sample.kind}`).toBeGreaterThanOrEqual(-1);
+        expect(sample.right, `${label} ${sample.kind}`).toBeLessThanOrEqual(sample.vw + 1);
+      }
+      for (const sample of phones) {
+        expect(Math.abs(sample.center - width / 2), `${label} centro ${Math.round(sample.center)}`).toBeLessThanOrEqual(8);
+      }
+      expect(await overflow(), `${label} depois`).toEqual([]);
+    }
+  }
+});

@@ -253,13 +253,15 @@ html[data-surface=marketing] {
 .agx-ios-push-scrim { position: absolute; inset: 0; background: #202833; opacity: .24; }
 
 .landing-product { background: var(--lp-surface); border-bottom: 1px solid var(--lp-rule); padding: 72px 0; }
-.landing-feature-grid { display: grid; gap: 28px; }
-.landing-feature-block { padding-bottom: 36px; }
+.landing-feature-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.landing-feature-copy { min-width: 0; }
+.landing-feature-block { min-width: 0; padding-bottom: 36px; }
 .landing-feature-block-next, .landing-feature-manage { padding-top: 36px; border-top: 1px solid var(--lp-rule); }
+.landing-feature-manage { min-width: 0; }
 .landing-feature-copy h2 { font-size: clamp(1.875rem, 3vw, 2.4rem); }
 .landing-feature-copy a p:last-child, .landing-feature-manage > p { margin-top: 10px; max-width: 46ch; font-size: 16px; line-height: 1.6; }
-.landing-step-phone { width: min(88vw, 366px); margin: 28px auto 0; }
-.landing-manage-tabs { display: flex; gap: 8px; margin-top: 18px; overflow-x: auto; }
+.landing-step-phone { width: min(100%, 366px); max-width: 100%; margin: 28px auto 0; }
+.landing-manage-tabs { display: flex; gap: 8px; min-width: 0; max-width: 100%; margin-top: 18px; overflow-x: auto; }
 .landing-manage-tabs button, .landing-sticky-index button {
   flex: none;
   min-height: 44px;

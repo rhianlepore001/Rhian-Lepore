@@ -27,6 +27,8 @@ import { buildGoogleMapsDirectionsUrl, buildSafeMapEmbedUrl } from '../../lib/es
 import { buildWhatsAppLink } from '../../utils/formatters';
 import { BeforeAfterComparator } from './BeforeAfterComparator';
 import { FaqAccordion } from './FaqAccordion';
+import { SpringCarousel, type CarouselNavState, type SpringCarouselHandle } from './SpringCarousel';
+import { carouselMetrics } from './motion';
 import '../../styles/establishment.css';
 
 interface SiteViewProps {
@@ -144,6 +146,12 @@ const arrowLeftSvg = (
   <svg className="es-arrow-back" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M12.5 8h-9" />
     <path d="M7.25 4.25 3.5 8l3.75 3.75" />
+  </svg>
+);
+
+const chevronSvg = (
+  <svg className="es-chevron" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 6.25 8 10.25 12 6.25" />
   </svg>
 );
 
@@ -313,6 +321,9 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
 
   const [booking, setBooking] = useState<BookingContext | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [expandedServiceId, setExpandedServiceId] = useState<string | null>(null);
+  const [serviceNav, setServiceNav] = useState<CarouselNavState>({ index: 0, atStart: true, atEnd: true, count: 0 });
+  const [reviewNav, setReviewNav] = useState<CarouselNavState>({ index: 0, atStart: true, atEnd: true, count: 0 });
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [lightboxTransitioning, setLightboxTransitioning] = useState(false);
   const [selectedClubPlan, setSelectedClubPlan] = useState<SiteClubPlan | null>(null);
@@ -329,6 +340,10 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
   const progressRef = useRef<HTMLSpanElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const lightboxDialog = useRef<HTMLDialogElement>(null);
+  const lightboxTriggerRef = useRef<HTMLElement | null>(null);
+  const lightboxWasOpen = useRef(false);
+  const servicesCarouselRef = useRef<SpringCarouselHandle>(null);
+  const reviewsCarouselRef = useRef<SpringCarouselHandle>(null);
   const lightboxMediaRef = useRef<HTMLDivElement>(null);
   const lightboxSwipeRef = useRef<{
     pointerId: number;
@@ -669,10 +684,23 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
   }, [booking]);
 
   useEffect(() => {
+    setExpandedServiceId(null);
+  }, [selectedCategory]);
+
+  useEffect(() => {
+    const dialogElement = lightboxDialog.current;
     if (lightboxIndex !== null && data.gallery[lightboxIndex]) {
-      openNativeDialog(lightboxDialog.current);
-    } else {
-      closeNativeDialog(lightboxDialog.current);
+      openNativeDialog(dialogElement);
+      if (!lightboxWasOpen.current) {
+        lightboxWasOpen.current = true;
+        dialogElement?.querySelector<HTMLElement>('.es-lightbox-close')?.focus();
+      }
+      return;
+    }
+    closeNativeDialog(dialogElement);
+    if (lightboxWasOpen.current) {
+      lightboxWasOpen.current = false;
+      lightboxTriggerRef.current?.focus();
     }
   }, [lightboxIndex, data.gallery]);
 
@@ -785,6 +813,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
         decoding="async"
         width={opts.width || 640}
         height={opts.height || 800}
+        draggable={false}
         onError={imageError}
       />
     </div>
@@ -819,55 +848,79 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
       );
     }
 
+    const detailsOpen = expandedServiceId === item.id;
+    const hasDetails = item.includes.length > 0 || Boolean(item.audience) || Boolean(item.priceNote);
+    const bookLabel = `${data.region === 'PT' ? 'Marcar' : 'Agendar'} ${item.name.trim().charAt(0).toLocaleLowerCase(data.region === 'PT' ? 'pt-PT' : 'pt-BR')}${item.name.trim().slice(1)}`;
     return (
-      <article
-        className="es-service"
-        data-featured={isFeatured || undefined}
-        key={item.id}
-      >
-        {item.image && photo(item.image, item.name, { className: 'es-service-shot', width: 720, height: 900 })}
-        <div className="es-service-head">
-          {(isFeatured || (categories.length >= 2 && item.category)) && (
-            <div className="es-service-meta">
-              {isFeatured && <span className="es-flag">{copy.mostRequested}</span>}
-              {categories.length >= 2 && item.category && <span className="es-service-cat">{item.category}</span>}
-            </div>
-          )}
-          <h3>
-            <a href={serviceLink(item.id)}>{item.name}</a>
-          </h3>
-          <p className="es-service-price">
-            <span className="es-price-value">
-              {item.priceFrom && <small>A partir de </small>}
-              {price(item.price)}
-            </span>
-            <span className="es-price-sep" aria-hidden="true">·</span>
+      <article className="es-service" data-featured={isFeatured || undefined} data-open={detailsOpen || undefined} data-photo={item.image ? 'true' : 'false'} key={item.id}>
+        {item.image && photo(item.image, item.name, { className: 'es-service-shot', width: 640, height: 400 })}
+        <div className="es-service-body">
+          <div className="es-service-title-row">
+            <h3>
+              <a href={serviceLink(item.id)}>{item.name}</a>
+            </h3>
+            <p className="es-service-price">
+              <span className="es-price-value">
+                {item.priceFrom && <small>A partir de </small>}
+                {price(item.price)}
+              </span>
+            </p>
+          </div>
+          <p className="es-service-kicker">
+            {categories.length >= 2 && item.category && (
+              <>
+                <span className="es-service-cat">{item.category}</span>
+                <span aria-hidden="true"> · </span>
+              </>
+            )}
             <span className="es-price-duration">{item.duration} min</span>
+            {isFeatured && <span className="es-flag">{copy.mostRequested}</span>}
           </p>
-          {item.description && <p className="es-service-desc">{item.description}</p>}
-          {item.includes.length > 0 && (
-            <div className="es-includes">
-              <b>{copy.includes}</b>
-              <ul>
-                {item.includes.slice(0, 3).map(entry => (
-                  <li key={entry}>
-                    {checkSvg}
-                    <span>{entry}</span>
-                  </li>
-                ))}
-              </ul>
+          {item.description && (
+            <p className="es-service-desc" data-clamped={detailsOpen ? undefined : 'true'}>
+              {item.description}
+            </p>
+          )}
+          {hasDetails && (
+            <button
+              type="button"
+              className="es-service-toggle"
+              aria-expanded={detailsOpen}
+              aria-controls={`service-details-${item.id}`}
+              onClick={() => setExpandedServiceId(current => (current === item.id ? null : item.id))}
+            >
+              <span>{detailsOpen ? 'Ocultar o que inclui' : 'Ver o que inclui'}</span>
+              {chevronSvg}
+            </button>
+          )}
+          {detailsOpen && hasDetails && (
+            <div id={`service-details-${item.id}`} className="es-includes">
+              {item.priceNote && <p>{item.priceNote}</p>}
+              {item.audience && <p>{item.audience}</p>}
+              {item.includes.length > 0 && (
+                <>
+                  <b>{copy.includes}</b>
+                  <ul>
+                    {item.includes.map(entry => (
+                      <li key={entry}>
+                        {checkSvg}
+                        <span>{entry}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
           )}
-        </div>
-        <div className="es-service-actions">
-          <button type="button" className="es-button es-button-block" onClick={() => openBooking({ serviceId: item.id })}>
-            <span>{copy.bookService}</span>
-            {arrowRightSvg}
-          </button>
-          <a className="es-service-more" href={serviceLink(item.id)}>
-            Ver página do serviço
-            {arrowRightSvg}
-          </a>
+          <div className="es-service-actions">
+            <button type="button" className="es-button es-book es-button-block" onClick={() => openBooking({ serviceId: item.id })}>
+              <span>{bookLabel}</span>
+            </button>
+            <a className="es-service-more" href={serviceLink(item.id)}>
+              Ver página do serviço
+              {arrowRightSvg}
+            </a>
+          </div>
         </div>
       </article>
     );
@@ -1036,40 +1089,63 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
         <div className="es-wrap">
           {section.id === 'services' && (
             <>
-              <div className="es-section-heading">
-                <h2>{copy.servicesTitle}</h2>
-                {data.services.length > 0 && (
-                  <p className="es-section-count" aria-hidden="true">
-                    {String(filteredServices.length).padStart(2, '0')}
-                  </p>
-                )}
-              </div>
-              {categories.length >= 2 && (
-                <div className="es-category-filters" role="group" aria-label="Filtrar serviços por categoria">
-                  <button
-                    type="button"
-                    className="es-category-chip"
-                    aria-pressed={activeCategory === 'all'}
-                    onClick={() => setSelectedCategory('all')}
-                  >
-                    {copy.allCategories}
-                  </button>
-                  {categories.map(category => (
-                    <button
-                      type="button"
-                      key={category}
-                      className="es-category-chip"
-                      aria-pressed={activeCategory === category}
-                      onClick={() => setSelectedCategory(category)}
-                    >
-                      {category}
-                    </button>
-                  ))}
+              <div className="es-services-toolbar">
+                <div className="es-section-heading">
+                  <h2>{copy.servicesTitle}</h2>
                 </div>
-              )}
-              <div className="es-services" key={activeCategory} data-count={filteredServices.length}>
-                {filteredServices.map((item, index) => serviceCard(item, index))}
+                <div className="es-services-toolbar-end">
+                  {categories.length >= 2 && (
+                    <div className="es-category-filters" role="group" aria-label="Filtrar serviços por categoria">
+                      <button
+                        type="button"
+                        className="es-category-chip"
+                        aria-pressed={activeCategory === 'all'}
+                        onClick={() => setSelectedCategory('all')}
+                      >
+                        {copy.allCategories}
+                      </button>
+                      {categories.map(category => (
+                        <button
+                          type="button"
+                          key={category}
+                          className="es-category-chip"
+                          aria-pressed={activeCategory === category}
+                          onClick={() => setSelectedCategory(category)}
+                        >
+                          {category}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {filteredServices.length > 1 && (
+                    <div className="es-carousel-arrows">
+                      <button type="button" aria-label="Serviço anterior" disabled={serviceNav.atStart} onClick={() => servicesCarouselRef.current?.go(-1)}>
+                        {arrowLeftSvg}
+                      </button>
+                      <button type="button" aria-label="Próximo serviço" disabled={serviceNav.atEnd} onClick={() => servicesCarouselRef.current?.go(1)}>
+                        {arrowRightSvg}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
+              <SpringCarousel
+                ref={servicesCarouselRef}
+                className="es-services es-bleed"
+                label="Serviços disponíveis"
+                count={filteredServices.length}
+                resetKey={activeCategory}
+                metrics={(viewport, total) => carouselMetrics('service', viewport, total)}
+                getKey={index => filteredServices[index]?.id ?? String(index)}
+                dotLabel={index => `Serviço ${index + 1} de ${filteredServices.length}: ${filteredServices[index]?.name ?? ''}`}
+                liveLabel={(index, total) => `Serviço ${index + 1} de ${total}`}
+                onState={setServiceNav}
+              >
+                {index => {
+                  const item = filteredServices[index];
+                  return item ? serviceCard(item, index) : null;
+                }}
+              </SpringCarousel>
             </>
           )}
           {section.id === 'differences' && (
@@ -1124,46 +1200,73 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
               </div>
             </>
           )}
-          {section.id === 'gallery' && (
-            <>
-              <div className="es-section-heading">
-                <h2>{copy.galleryTitle}</h2>
-                <p>{data.demo ? 'Fotos ilustrativas de banco de imagens.' : copy.galleryLead}</p>
-              </div>
-              <div className="es-gallery" data-count={data.gallery.length}>
-                {data.gallery.map((item, index) => (
-                  <figure key={`${item.src}-${index}`} data-featured={index === 0 && data.gallery.length === 3 ? 'true' : undefined}>
-                    <button
-                      type="button"
-                      className="es-gallery-trigger"
-                      onClick={() => setLightboxIndex(index)}
-                      aria-label={`Ampliar foto: ${item.alt}`}
-                    >
-                      {photo(item.src, item.alt, { width: 800, height: 600 })}
-                    </button>
-                    <figcaption>{visibleGalleryCaption(item.alt)}</figcaption>
-                  </figure>
-                ))}
-              </div>
-            </>
-          )}
+          {section.id === 'gallery' && (() => {
+            const mosaic = data.gallery.slice(0, 3);
+            const galleryMore = data.gallery.length - mosaic.length;
+            return (
+              <>
+                <div className="es-section-heading">
+                  <h2>{copy.galleryTitle}</h2>
+                  <p>{data.demo ? 'Fotos ilustrativas de banco de imagens.' : copy.galleryLead}</p>
+                </div>
+                <p className="es-gallery-hint">Toque para ampliar</p>
+                <div className="es-gallery" data-count={data.gallery.length} data-mosaic={mosaic.length}>
+                  {mosaic.map((item, index) => (
+                    <figure key={`${item.src}-${index}`} data-featured={index === 0 && mosaic.length >= 3 ? 'true' : undefined}>
+                      <button
+                        type="button"
+                        className="es-gallery-trigger"
+                        onClick={event => {
+                          lightboxTriggerRef.current = event.currentTarget;
+                          setLightboxIndex(index);
+                        }}
+                        aria-label={`Ampliar foto: ${item.alt}`}
+                      >
+                        {photo(item.src, item.alt, { width: 800, height: 600 })}
+                        {galleryMore > 0 && index === mosaic.length - 1 && (
+                          <span className="es-gallery-more">+{galleryMore} fotos</span>
+                        )}
+                      </button>
+                      <figcaption>{visibleGalleryCaption(item.alt)}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
           {section.id === 'team' && (
             <>
               <div className="es-section-heading">
                 <h2>{copy.teamTitle}</h2>
               </div>
-              <div className="es-team" data-photos={teamHasPhotos ? 'true' : 'false'} data-count={data.team.length}>
-                {data.team.map(person => (
-                  <article key={person.id}>
+              <div
+                className="es-team es-bleed"
+                data-photos={teamHasPhotos ? 'true' : 'false'}
+                data-count={data.team.length}
+                role="group"
+                aria-roledescription="carrossel"
+                aria-label="Profissionais da casa"
+                tabIndex={0}
+                onKeyDown={event => {
+                  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                  const card = event.currentTarget.querySelector('article');
+                  const amount = (card?.getBoundingClientRect().width ?? 160) + 12;
+                  event.currentTarget.scrollBy({ left: event.key === 'ArrowRight' ? amount : -amount, behavior: 'auto' });
+                  event.preventDefault();
+                }}
+              >
+                {data.team.map((person, index) => (
+                  <article key={person.id} aria-label={`${index + 1} de ${data.team.length}`}>
                     {person.image && !brokenTeamIds[person.id] ? (
                       <div className="es-photo es-team-photo">
                         <img
                           src={person.image}
-                          alt={person.name}
+                          alt=""
                           loading="lazy"
                           decoding="async"
-                          width={400}
-                          height={500}
+                          width={296}
+                          height={360}
+                          draggable={false}
                           onError={() => setBrokenTeamIds(prev => ({ ...prev, [person.id]: true }))}
                         />
                       </div>
@@ -1175,9 +1278,8 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                         <h3>{person.name}</h3>
                         {person.bio && <p>{person.bio}</p>}
                       </div>
-                      <button type="button" className="es-button" onClick={() => openBooking({ professionalId: person.id })}>
+                      <button type="button" className="es-button es-team-book" onClick={() => openBooking({ professionalId: person.id })}>
                         <span>{copy.bookWith(person.name)}</span>
-                        {arrowRightSvg}
                       </button>
                     </div>
                   </article>
@@ -1189,36 +1291,68 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
             const visibleReviews = data.reviews.filter(review => review.comment.trim());
             return (
               <>
-                <div className="es-section-heading es-reviews-head">
-                  <h2>{copy.reviewsTitle}</h2>
-                  {hasRating && (
-                    <div className="es-score-box">
-                      <strong className="es-score-num">{data.rating!.toFixed(1).replace('.', ',')}</strong>
-                      <div className="es-score-meta">
-                        <Stars value={data.rating!} size={13} />
-                        <div className="es-score-caption">
-                          <span>{copy.verifiedReviews}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{data.reviewCount}</span>
+                <div className="es-reviews-toolbar">
+                  <div className="es-section-heading es-reviews-head">
+                    <h2>{copy.reviewsTitle}</h2>
+                    {hasRating && (
+                      <div className="es-score-box">
+                        <strong className="es-score-num">{data.rating!.toFixed(1).replace('.', ',')}</strong>
+                        <div className="es-score-meta">
+                          <Stars value={data.rating!} size={14} />
+                          <div className="es-score-caption">
+                            <span>{copy.verifiedReviews}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{data.reviewCount}</span>
+                          </div>
                         </div>
                       </div>
+                    )}
+                  </div>
+                  {visibleReviews.length > 1 && (
+                    <div className="es-carousel-arrows">
+                      <button type="button" aria-label="Avaliação anterior" disabled={reviewNav.atStart} onClick={() => reviewsCarouselRef.current?.go(-1)}>
+                        {arrowLeftSvg}
+                      </button>
+                      <button type="button" aria-label="Próxima avaliação" disabled={reviewNav.atEnd} onClick={() => reviewsCarouselRef.current?.go(1)}>
+                        {arrowRightSvg}
+                      </button>
                     </div>
                   )}
                 </div>
-                <div className="es-reviews" data-count={visibleReviews.length}>
-                  {visibleReviews.map(review => (
-                    <figure key={review.id}>
-                      <blockquote>“{review.comment}”</blockquote>
-                      <figcaption>
-                        <Stars value={review.rating} size={12} />
-                        <span>
-                          {review.name || copy.verifiedReview}
-                          {data.demo ? ` · ${copy.fictionalReview}` : ''}
-                        </span>
-                      </figcaption>
-                    </figure>
-                  ))}
-                </div>
+                <SpringCarousel
+                  ref={reviewsCarouselRef}
+                  className="es-reviews es-bleed"
+                  label="Avaliações de clientes"
+                  count={visibleReviews.length}
+                  resetKey={visibleReviews.map(review => review.id).join('|')}
+                  metrics={(viewport, total) => carouselMetrics('review', viewport, total)}
+                  getKey={index => visibleReviews[index]?.id ?? String(index)}
+                  dotLabel={index => `Avaliação ${index + 1} de ${visibleReviews.length}`}
+                  liveLabel={(index, total) => `Avaliação ${index + 1} de ${total}`}
+                  onState={setReviewNav}
+                >
+                  {index => {
+                    const review = visibleReviews[index];
+                    if (!review) return null;
+                    return (
+                      <figure>
+                        <div className="es-review-quote">
+                          <Stars value={review.rating} size={14} />
+                          <blockquote>“{review.comment}”</blockquote>
+                        </div>
+                        <figcaption>
+                          <span className="es-review-author">{review.name || copy.verifiedReview}</span>
+                          {data.demo && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="es-review-seal">{copy.fictionalReview}</span>
+                            </>
+                          )}
+                        </figcaption>
+                      </figure>
+                    );
+                  }}
+                </SpringCarousel>
               </>
             );
           })()}
@@ -1753,6 +1887,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
       <dialog
         className="es-lightbox"
         ref={lightboxDialog}
+        aria-modal="true"
         aria-label={activePhoto ? activePhoto.alt : copy.galleryTitle}
         onCancel={() => setLightboxIndex(null)}
         onClose={() => setLightboxIndex(null)}
@@ -1760,6 +1895,23 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
           if (event.target === event.currentTarget) setLightboxIndex(null);
         }}
         onKeyDown={event => {
+          if (event.key === 'Tab' && lightboxDialog.current) {
+            const focusable = Array.from(
+              lightboxDialog.current.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'),
+            ).filter(node => !node.hasAttribute('disabled'));
+            if (focusable.length > 0) {
+              const first = focusable[0];
+              const last = focusable[focusable.length - 1];
+              const active = document.activeElement;
+              if (event.shiftKey && (active === first || !lightboxDialog.current.contains(active))) {
+                event.preventDefault();
+                last.focus();
+              } else if (!event.shiftKey && (active === last || !lightboxDialog.current.contains(active))) {
+                event.preventDefault();
+                first.focus();
+              }
+            }
+          }
           if (data.gallery.length < 2 || lightboxIndex === null) return;
           if (event.key === 'ArrowLeft') {
             event.preventDefault();
@@ -1801,6 +1953,8 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                   key={activePhoto.src}
                   src={activePhoto.src}
                   alt={activePhoto.alt}
+                  width={1200}
+                  height={1500}
                   draggable={false}
                   onError={() => setLightboxBroken(true)}
                 />

@@ -4,11 +4,43 @@ if (!rootElement) {
 }
 
 const isSiteEntry = () => /^#\/site(?:\/|-demo\/|-preview(?:$|\?))/.test(window.location.hash) || (window.location.pathname.startsWith('/s/') && !window.location.hash);
+
+const hasSavedSession = () => {
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !/^sb-.+-auth-token$/.test(key)) continue;
+      const raw = localStorage.getItem(key);
+      if (raw?.includes('"access_token"')) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+};
+
+const isGuestRoot = () => {
+  if (hasSavedSession()) return false;
+  const hash = window.location.hash;
+  return !hash || hash === '#' || hash === '#/' || hash.startsWith('#/?');
+};
+
 const isLandingEntry = () => {
   if (isSiteEntry()) return false;
-  const hash = window.location.hash;
-  return !hash || hash === '#' || hash.startsWith('#/landing');
+  return isGuestRoot() || window.location.hash.startsWith('#/landing');
 };
+
+const nativeReplaceState = history.replaceState.bind(history);
+const rewriteGuestRoot = () => {
+  if (isSiteEntry() || !isGuestRoot()) return;
+  const hash = location.hash;
+  const query = hash.startsWith('#/?') ? hash.slice(2) : '';
+  const next = `${location.pathname}${location.search}#/landing${query}`;
+  if (`${location.pathname}${location.search}${hash}` === next) return;
+  nativeReplaceState(history.state, '', next);
+};
+
+rewriteGuestRoot();
 
 const clearMarketingBoot = () => {
   const root = document.documentElement;
@@ -61,6 +93,7 @@ let current: 'landing' | 'app' | null = null;
 let token = 0;
 
 const boot = async () => {
+  rewriteGuestRoot();
   const next = isLandingEntry() ? 'landing' : 'app';
   if (next === current) return;
   const mine = ++token;
@@ -103,5 +136,11 @@ for (const method of ['pushState', 'replaceState'] as const) {
 
 if (isLandingEntry()) requestAnimationFrame(() => requestAnimationFrame(() => { void boot(); }));
 else void boot();
-window.addEventListener('hashchange', scheduleBoot);
-window.addEventListener('popstate', scheduleBoot);
+window.addEventListener('hashchange', () => {
+  rewriteGuestRoot();
+  scheduleBoot();
+});
+window.addEventListener('popstate', () => {
+  rewriteGuestRoot();
+  scheduleBoot();
+});

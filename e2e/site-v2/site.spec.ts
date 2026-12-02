@@ -51,6 +51,9 @@ for (const width of [1280, 1440]) {
       const phone = rect('.landing-hero .landing-phone');
       const controls = rect('.landing-demo-controls');
       const preview = rect('.landing-demo-preview');
+      const frame = rect('.landing-demo-frame');
+      const intro = rect('.landing-demo-intro');
+      const conversion = rect('.landing-demo-conversion');
       const heroSection = rect('.landing-hero');
       const phoneBg = getComputedStyle(document.querySelector('.landing-hero')!).backgroundColor;
       const behind = document.elementFromPoint(phone.left + phone.width / 2, Math.min(phone.bottom - 8, heroSection.bottom - 8));
@@ -58,6 +61,9 @@ for (const width of [1280, 1440]) {
         h1: h1.left, h2: h2.left, heroLeft: hero.left, heroRight: hero.right,
         phoneRight: phone.right, phoneWidth: phone.width, phoneHeight: phone.height,
         controlsTop: controls.top, previewTop: preview.top,
+        frameHeight: frame.height, frameWidth: frame.width, frameTop: frame.top,
+        textHeight: conversion.bottom - intro.top,
+        emptyBelowText: Math.max(0, frame.bottom - conversion.bottom),
         width: window.innerWidth, height: window.innerHeight,
         phoneBg, behindPhone: behind?.closest('.landing-hero-atmosphere, .landing-phone, .landing-hero')?.className ?? '',
       };
@@ -69,9 +75,97 @@ for (const width of [1280, 1440]) {
     expect(box.phoneRight).toBeLessThan(box.width - 8);
     expect(box.behindPhone).not.toContain('landing-hero-atmosphere');
     if (width === 1440) expect(box.phoneHeight).toBeGreaterThanOrEqual(648);
-    if (width === 1280) expect(Math.abs(box.controlsTop - box.previewTop)).toBeLessThanOrEqual(8);
+    expect(box.frameHeight, `demo ${width}`).toBeGreaterThanOrEqual(760);
+    expect(box.frameHeight, `demo ${width}`).toBeLessThanOrEqual(820);
+    expect(box.frameWidth, `demo ${width}`).toBeGreaterThanOrEqual(370);
+    expect(Math.abs(box.frameTop - box.previewTop), `demo ${width}`).toBeLessThanOrEqual(2);
+    expect(box.emptyBelowText, `vazio ${width}`).toBeLessThanOrEqual(box.textHeight + 1);
   });
 }
+
+test('a demonstração desktop volta ao telemóvel real e o 390 mantém a proporção', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('agendix:marketing-consent:v1', JSON.stringify({ version: 1, choice: 'accepted', savedAt: Date.now() })));
+  const measure = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/#/landing');
+    await expect(page.locator('#landing-demo-title')).toBeVisible();
+    await expect(page.locator('.cookie-banner-compact button', { hasText: 'Aceitar' })).toHaveCount(0);
+    return page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const frame = box('.landing-demo-frame');
+      const intro = box('.landing-demo-intro');
+      const conversion = box('.landing-demo-conversion');
+      const ratio = getComputedStyle(document.querySelector('.landing-demo-frame')!).aspectRatio;
+      return {
+        width: frame.width,
+        height: frame.height,
+        ratio,
+        textHeight: conversion.bottom - intro.top,
+        emptyBelowText: Math.max(0, frame.bottom - conversion.bottom),
+        topDelta: Math.abs(frame.top - intro.top),
+      };
+    });
+  };
+  for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+    const box = await measure(width, height);
+    expect(box.height, `${width}`).toBeGreaterThanOrEqual(760);
+    expect(box.height, `${width}`).toBeLessThanOrEqual(820);
+    expect(box.width, `${width}`).toBeGreaterThanOrEqual(370);
+    expect(box.ratio.replace(/\s/g, '')).toBe('390/794');
+    expect(box.topDelta, `${width}`).toBeLessThanOrEqual(8);
+    expect(box.emptyBelowText, `${width}`).toBeLessThanOrEqual(box.textHeight + 1);
+  }
+  const phone = await measure(390, 844);
+  expect(phone.height / phone.width).toBeGreaterThan(1.9);
+  expect(phone.height / phone.width).toBeLessThan(2.15);
+  expect(phone.ratio.replace(/\s/g, '')).toBe('390/794');
+});
+
+test('convidado na raiz e em /#/ monta a landing sem o app', async ({ page }) => {
+  for (const url of ['/', '/#/']) {
+    const scripts: string[] = [];
+    const fonts: string[] = [];
+    const onRequest = (request: { url: () => string; resourceType: () => string }) => {
+      const address = request.url();
+      if (request.resourceType() === 'script') scripts.push(address);
+      if (/fonts\.(googleapis|gstatic)\.com/.test(address)) fonts.push(address);
+    };
+    page.on('request', onRequest);
+    await page.goto(url);
+    await expect(page).toHaveURL(/#\/landing$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
+    expect(scripts.some(address => /mountApp|\/App[\.\-]/.test(address)), url).toBe(false);
+    expect(scripts.some(address => /lucide-react\.js|icons\/index\.js/.test(address)), url).toBe(false);
+    expect(fonts, url).toEqual([]);
+    await expect(page.locator('#agendix-app-fonts')).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-app', '');
+    page.off('request', onRequest);
+  }
+});
+
+test('sessão salva na raiz continua abrindo o app', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'script') scripts.push(request.url());
+  });
+  await page.addInitScript(() => {
+    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).replace(/=/g, '');
+    const payload = btoa(JSON.stringify({ sub: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', exp: 4102444800 })).replace(/=/g, '');
+    localStorage.setItem('sb-offline-auth-token', JSON.stringify({
+      access_token: `${header}.${payload}.signature`,
+      refresh_token: 'refresh-token',
+      expires_at: 4102444800,
+      expires_in: 3600,
+      token_type: 'bearer',
+      user: { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'dono@example.com', app_metadata: {}, user_metadata: {}, created_at: '2020-01-01T00:00:00.000Z' },
+    }));
+  });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute('data-app'))).toBe(true);
+  expect(scripts.some(address => /mountApp|\/App[\.\-]/.test(address))).toBe(true);
+  await expect(page).not.toHaveURL(/#\/landing/);
+  await expect(page.locator('#landing-shell')).toBeHidden();
+});
 
 for (const width of [1440, 390]) {
   test(`entrada pública abre a landing e permite acessar o login ${width}px`, async ({ page }) => {

@@ -41,6 +41,15 @@ describe('site oficial', () => {
     expect(entry).toContain("import('./entries/mountLanding')");
     expect(entry).toContain("import('./entries/mountApp')");
     expect(entry).not.toMatch(/from '\.\/App'/);
+    expect(entry).toContain("hash === '#/'");
+    expect(entry).toContain('"access_token"');
+    expect(html).toContain("hash === '#/'");
+    expect(html).toContain('"access_token"');
+    const desktop = readFileSync('styles/landing.css', 'utf8').slice(readFileSync('styles/landing.css', 'utf8').indexOf('@media (min-width: 1024px)'));
+    expect(desktop).not.toMatch(/\.landing-demo-frame\s*\{[^}]*aspect-ratio:\s*auto/);
+    for (const file of ['pages/Landing.tsx', 'components/landing/LandingPresencaShowcase.tsx', 'components/landing/FeaturesShowcase.tsx']) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/from 'lucide-react'/);
+    }
   });
 
   beforeEach(() => vi.mocked(trackLandingCta).mockClear());

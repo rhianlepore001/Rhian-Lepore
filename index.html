@@ -38,8 +38,20 @@
   <link rel="stylesheet" href="/design-system/tokens.css">
   <script>
     (function () {
+      function hasSavedSession() {
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (!key || !/^sb-.+-auth-token$/.test(key)) continue;
+            var raw = localStorage.getItem(key);
+            if (raw && raw.indexOf('"access_token"') !== -1) return true;
+          }
+        } catch (e) {}
+        return false;
+      }
       var hash = location.hash;
-      var landing = !hash || hash === '#' || hash.indexOf('#/landing') === 0 || location.pathname === '/landing';
+      var guestRoot = !hasSavedSession() && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
+      var landing = guestRoot || hash.indexOf('#/landing') === 0 || location.pathname === '/landing';
       var root = document.documentElement;
       if (!landing) {
         root.setAttribute('data-app', '');
@@ -924,8 +936,22 @@
   </div>
   <script>
     (function () {
-      if ((!location.hash || location.hash === '#') && location.pathname.indexOf('/s/') !== 0) {
-        history.replaceState(history.state, '', location.pathname + location.search + '#/landing');
+      function hasSavedSession() {
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (!key || !/^sb-.+-auth-token$/.test(key)) continue;
+            var raw = localStorage.getItem(key);
+            if (raw && raw.indexOf('"access_token"') !== -1) return true;
+          }
+        } catch (e) {}
+        return false;
+      }
+      var hash = location.hash;
+      var guestRoot = !hasSavedSession() && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
+      if (guestRoot && location.pathname.indexOf('/s/') !== 0) {
+        var query = hash.indexOf('#/?') === 0 ? hash.slice(2) : '';
+        history.replaceState(history.state, '', location.pathname + location.search + '#/landing' + query);
       }
       if (document.documentElement.hasAttribute('data-app')) {
         var root = document.getElementById('root');

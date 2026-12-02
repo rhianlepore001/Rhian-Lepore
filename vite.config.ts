@@ -6,6 +6,29 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { publicBrowserDefines } from './scripts/publicBrowserEnv';
 
+const landingLucideIcons = new Set([
+  'arrow-right',
+  'arrow-up-right',
+  'calendar-days',
+  'check',
+  'chevron-down',
+  'clock',
+  'globe',
+  'layout-dashboard',
+  'lock',
+  'menu',
+  'message-circle',
+  'monitor',
+  'scissors',
+  'sliders-horizontal',
+  'smartphone',
+  'sparkles',
+  'star',
+  'users',
+  'wallet',
+  'x',
+]);
+
 /**
  * Identificador único de cada build. Vai para o código (`__APP_BUILD_ID__`) e para
  * /version.json — o app compara os dois para saber que saiu uma versão nova.
@@ -102,6 +125,20 @@ export default defineConfig(({ command, mode }) => {
     },
     build: {
       modulePreload: false,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            const file = id.replaceAll('\\', '/');
+            if (file.includes('/node_modules/react/') || file.includes('/node_modules/react-dom/') || file.includes('/node_modules/scheduler/')) return 'react-vendor';
+            if (file.includes('/node_modules/@supabase/')) return 'supabase';
+            if (!file.includes('/lucide-react/')) return undefined;
+            if (file.includes('/createLucideIcon.js') || file.includes('/defaultAttributes.js') || /\/Icon\.js$/.test(file) || file.includes('/shared/')) return 'lucide-core';
+            const icon = file.match(/\/icons\/([a-z0-9-]+)\.js$/)?.[1];
+            if (icon && landingLucideIcons.has(icon)) return 'landing-icons';
+            return 'lucide-barrel';
+          },
+        },
+      },
     },
     resolve: {
       alias: {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Check, ChevronDown, Clock, LayoutDashboard, Menu, Scissors, Smartphone, Sparkles, Users, Wallet, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronDown, Clock, LayoutDashboard, Menu, Scissors, Smartphone, Sparkles, Users, Wallet, X } from '@/components/landing/icons';
 import { buildWhatsAppLink } from '../utils/whatsappTemplates';
 import { metaTracker } from '../lib/metaTracking';
 import {
@@ -334,45 +334,47 @@ export const Landing = () => {
 
         <section id="demonstracao" className="landing-demo-section" data-meta-section="demo" aria-labelledby="landing-demo-title" tabIndex={-1}>
           <div className="landing-wrap">
-            <div className="landing-demo-intro">
-              <h2 id="landing-demo-title">Teste sem criar conta.</h2>
-              <p>As mesmas telas, com dados de exemplo.</p>
-              <BusinessSelector niche={niche} label="Negócio da demonstração" onChange={chooseNiche} />
-            </div>
-            <div className="landing-demo-view-tabs" role="group" aria-label="Tela da demonstração">
-              {demoViews.map(({ id, label, icon: Icon }) => (
-                <button type="button" key={id} aria-pressed={view === id} onClick={() => onDemoTab(id)}>
-                  <Icon size={17} aria-hidden="true" /> {label}
-                </button>
-              ))}
-            </div>
-            <div className="landing-demo-stage">
-              <div className="landing-demo-controls">
-                <p className="landing-demo-task" aria-live="polite">{activeView.task}</p>
-                <div className="landing-demo-start">
-                  <button type="button" className="landing-button landing-demo-embed-action" aria-expanded={interactive} aria-controls="landing-demo-screen" onClick={() => (interactive ? setInteractive(false) : startEmbeddedDemo())}>
-                    {interactive ? 'Fechar a simulação' : 'Explorar a simulação'} {interactive ? <X size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
-                  </button>
-                  <a className="landing-button landing-demo-mobile-action" href={demoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(view, trackingNiche); }}>Explorar a simulação <ArrowRight size={18} aria-hidden="true" /></a>
-                  <a className="landing-text-link landing-demo-fullscreen" href={demoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(view, trackingNiche); }}>Abrir em tela cheia <ArrowRight size={16} aria-hidden="true" /></a>
+            <div className="landing-demo-copy">
+              <div className="landing-demo-sticky">
+                <div className="landing-demo-intro">
+                  <h2 id="landing-demo-title">Teste sem criar conta.</h2>
+                  <p>As mesmas telas, com dados de exemplo.</p>
+                  <BusinessSelector niche={niche} label="Negócio da demonstração" onChange={chooseNiche} />
+                </div>
+                <div className="landing-demo-view-tabs" role="group" aria-label="Tela da demonstração">
+                  {demoViews.map(({ id, label, icon: Icon }) => (
+                    <button type="button" key={id} aria-pressed={view === id} onClick={() => onDemoTab(id)}>
+                      <Icon size={17} aria-hidden="true" /> {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="landing-demo-controls">
+                  <p className="landing-demo-task" aria-live="polite">{activeView.task}</p>
+                  <div className="landing-demo-start">
+                    <button type="button" className="landing-button landing-demo-embed-action" aria-expanded={interactive} aria-controls="landing-demo-screen" onClick={() => (interactive ? setInteractive(false) : startEmbeddedDemo())}>
+                      {interactive ? 'Fechar a simulação' : 'Explorar a simulação'} {interactive ? <X size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
+                    </button>
+                    <a className="landing-button landing-demo-mobile-action" href={demoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(view, trackingNiche); }}>Explorar a simulação <ArrowRight size={18} aria-hidden="true" /></a>
+                    <a className="landing-text-link landing-demo-fullscreen" href={demoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(view, trackingNiche); }}>Abrir em tela cheia <ArrowRight size={16} aria-hidden="true" /></a>
+                  </div>
+                </div>
+                <div className="landing-demo-conversion">
+                  <p>Curtiu? Coloque seus serviços, horários e números reais em poucos minutos.</p>
+                  <a className="landing-text-link" data-cta="free_trial_demo" href={signupHref} onClick={() => trackLandingCta('free_trial_demo', trackingNiche, 'demo')}>Crie sua conta grátis <ArrowRight size={18} aria-hidden="true" /></a>
                 </div>
               </div>
-              <figure className="landing-demo-preview" id="landing-demo-screen">
-                <div className="landing-demo-frame" data-view={view} data-interactive={interactive}>
-                  <div className="landing-demo-poster">
-                    <img src={screenSrc(niche, view)} alt={`${activeView.label} do AgendiX com dados fictícios de ${businesses[niche]}`} width={990} height={2016} decoding="async" />
-                  </div>
-                  {interactive && (
-                    <iframe key={demoHref} title={`Simulação interativa ${niche === 'barber' ? 'da barbearia' : 'do salão'}: ${activeView.label}`} src={`/demo-preview${demoHref.slice(1)}`} sandbox="allow-scripts allow-same-origin allow-forms" />
-                  )}
+            </div>
+            <figure className="landing-demo-preview" id="landing-demo-screen">
+              <div className="landing-demo-frame" data-view={view} data-interactive={interactive}>
+                <div className="landing-demo-poster">
+                  <img src={screenSrc(niche, view)} alt={`${activeView.label} do AgendiX com dados fictícios de ${businesses[niche]}`} width={990} height={2016} decoding="async" />
                 </div>
-                <figcaption>{activeView.label} · {businesses[niche]} · Dados fictícios</figcaption>
-              </figure>
-            </div>
-            <div className="landing-demo-conversion">
-              <p>Curtiu? Coloque seus serviços, horários e números reais em poucos minutos.</p>
-              <a className="landing-text-link" data-cta="free_trial_demo" href={signupHref} onClick={() => trackLandingCta('free_trial_demo', trackingNiche, 'demo')}>Crie sua conta grátis <ArrowRight size={18} aria-hidden="true" /></a>
-            </div>
+                {interactive && (
+                  <iframe key={demoHref} title={`Simulação interativa ${niche === 'barber' ? 'da barbearia' : 'do salão'}: ${activeView.label}`} src={`/demo-preview${demoHref.slice(1)}`} sandbox="allow-scripts allow-same-origin allow-forms" />
+                )}
+              </div>
+              <figcaption>{activeView.label} · {businesses[niche]} · Dados fictícios</figcaption>
+            </figure>
           </div>
         </section>
 

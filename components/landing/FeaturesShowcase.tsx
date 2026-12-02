@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from './icons';
 import { PhoneStage, type PhoneMode } from './PhoneStage';
 
 type Niche = 'barber' | 'beauty';

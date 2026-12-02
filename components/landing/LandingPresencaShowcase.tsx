@@ -1,18 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Globe,
-  Lock,
-  MessageCircle,
-  Monitor,
-  Scissors,
-  SlidersHorizontal,
-  Smartphone,
-  Sparkles,
-  Star,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Globe, Lock, MessageCircle, Monitor, Scissors, SlidersHorizontal, Smartphone, Sparkles, Star } from './icons';
 import { getDemoSite } from '../../lib/establishment/demos';
 import { formatPrice, photoObjectPosition } from '../../lib/establishment/model';
 import { BeforeAfterComparator } from '../establishment/BeforeAfterComparator';

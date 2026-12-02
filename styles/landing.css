@@ -317,16 +317,21 @@ html[data-surface=marketing] {
   white-space: nowrap;
 }
 .landing-demo-view-tabs button[aria-pressed='true'] { border-color: var(--lp-ink); background: var(--lp-ink); color: #fff; }
-.landing-demo-stage { display: grid; gap: 28px; margin-top: 28px; align-items: start; }
+.landing-demo-section .landing-wrap { display: grid; grid-template-columns: minmax(0, 1fr); }
+.landing-demo-copy, .landing-demo-sticky { display: contents; }
+.landing-demo-intro { grid-row: 1; }
+.landing-demo-view-tabs { grid-row: 2; }
+.landing-demo-controls { grid-row: 3; margin-top: 28px; }
 .landing-demo-task { font-size: 18px; line-height: 1.5; color: var(--lp-ink); font-weight: 650; }
 .landing-demo-start { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin-top: 16px; }
 .landing-demo-mobile-action { display: none; }
-.landing-demo-preview { margin: 0; width: min(100%, 390px); }
+.landing-demo-preview { grid-row: 4; margin: 28px 0 0; width: min(100%, 390px); }
 .landing-demo-frame { position: relative; overflow: hidden; border: 1px solid #dbe1e7; border-radius: 28px; background: #fff; box-shadow: var(--lp-shadow-bare); aspect-ratio: 390 / 794; }
 .landing-demo-poster, .landing-demo-poster img { width: 100%; height: 100%; }
 .landing-demo-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; max-width: 390px; border: 0; background: #fff; }
 .landing-demo-frame[data-interactive='true'] .landing-demo-poster { visibility: hidden; }
 .landing-demo-preview figcaption, .landing-demo-conversion { margin-top: 14px; font-size: 16px; }
+.landing-demo-conversion { grid-row: 5; }
 .landing-demo-conversion p { font-size: 16px; }
 
 .landing-story, .landing-faq { background: var(--lp-surface); }
@@ -453,45 +458,30 @@ html[data-surface=marketing] {
   .landing-sticky-label span:first-child { color: var(--lp-ink); font-weight: 700; }
   .landing-sticky-index { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
   .landing-demo-section .landing-wrap {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 390px);
-    column-gap: 40px;
-    row-gap: 16px;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    column-gap: 48px;
     align-items: start;
   }
-  .landing-demo-intro,
-  .landing-demo-view-tabs { grid-column: 1 / -1; }
-  .landing-demo-stage { display: contents; }
-  .landing-demo-controls { grid-column: 1; grid-row: 3; }
-  .landing-demo-conversion { grid-column: 1; grid-row: 4; margin-top: 0; }
-  .landing-demo-preview {
-    display: flex;
-    flex-direction: column;
-    grid-column: 2;
-    grid-row: 3 / span 2;
+  .landing-demo-copy {
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
     align-self: stretch;
-    width: 100%;
-    min-height: 0;
+    min-width: 0;
+  }
+  .landing-demo-sticky {
+    display: block;
+    position: sticky;
+    top: 88px;
+  }
+  .landing-demo-preview {
+    grid-column: 2;
+    grid-row: 1;
+    width: 390px;
     margin: 0;
+    justify-self: end;
   }
-  .landing-demo-preview .landing-demo-frame {
-    position: relative;
-    flex: 1 1 auto;
-    aspect-ratio: auto;
-    height: auto;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .landing-demo-preview .landing-demo-poster,
-  .landing-demo-preview .landing-demo-poster img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    max-height: none;
-    object-fit: cover;
-    object-position: top;
-  }
+  .landing-demo-view-tabs { flex-wrap: wrap; overflow-x: visible; }
   .landing-demo-section p, .landing-feature-copy a p:last-child, .landing-story p, .landing-steps p, .landing-questions p { font-size: 18px; }
   .landing-faq-grid, .landing-close-row { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: start; }
   .landing-close-row { display: flex; align-items: end; justify-content: space-between; gap: 24px; }

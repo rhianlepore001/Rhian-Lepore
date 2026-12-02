@@ -41,29 +41,131 @@ for (const width of [1280, 1440]) {
   test(`o hero usa a mesma coluna da seção seguinte em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#/landing');
+    await expect(page.locator('#landing-demo-title')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
     const box = await page.evaluate(() => {
       const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
       const h1 = rect('h1');
       const h2 = rect('#landing-demo-title');
       const hero = rect('.landing-hero-layout');
-      const photo = rect('.landing-hero-atmosphere');
+      const phone = rect('.landing-hero .landing-phone');
       const controls = rect('.landing-demo-controls');
       const preview = rect('.landing-demo-preview');
+      const frame = rect('.landing-demo-frame');
+      const intro = rect('.landing-demo-intro');
+      const conversion = rect('.landing-demo-conversion');
+      const heroSection = rect('.landing-hero');
+      const phoneBg = getComputedStyle(document.querySelector('.landing-hero')!).backgroundColor;
+      const behind = document.elementFromPoint(phone.left + phone.width / 2, Math.min(phone.bottom - 8, heroSection.bottom - 8));
       return {
         h1: h1.left, h2: h2.left, heroLeft: hero.left, heroRight: hero.right,
-        photoRight: photo.right, controlsTop: controls.top, previewTop: preview.top,
-        width: window.innerWidth,
+        phoneRight: phone.right, phoneWidth: phone.width, phoneHeight: phone.height,
+        controlsTop: controls.top, previewTop: preview.top,
+        frameHeight: frame.height, frameWidth: frame.width, frameTop: frame.top,
+        textHeight: conversion.bottom - intro.top,
+        emptyBelowText: Math.max(0, frame.bottom - conversion.bottom),
+        width: window.innerWidth, height: window.innerHeight,
+        phoneBg, behindPhone: behind?.closest('.landing-hero-atmosphere, .landing-phone, .landing-hero')?.className ?? '',
       };
     });
     expect(Math.abs(box.h1 - box.h2)).toBeLessThanOrEqual(2);
     expect(box.h1).toBeGreaterThan(8);
     expect(box.heroLeft).toBeGreaterThan(8);
     expect(box.heroRight).toBeLessThan(box.width - 8);
-    expect(box.photoRight).toBeLessThan(box.width - 8);
-    if (width === 1280) expect(Math.abs(box.controlsTop - box.previewTop)).toBeLessThanOrEqual(8);
+    expect(box.phoneRight).toBeLessThan(box.width - 8);
+    expect(box.behindPhone).not.toContain('landing-hero-atmosphere');
+    if (width === 1440) expect(box.phoneHeight).toBeGreaterThanOrEqual(648);
+    expect(box.frameHeight, `demo ${width}`).toBeGreaterThanOrEqual(760);
+    expect(box.frameHeight, `demo ${width}`).toBeLessThanOrEqual(820);
+    expect(box.frameWidth, `demo ${width}`).toBeGreaterThanOrEqual(370);
+    expect(Math.abs(box.frameTop - box.previewTop), `demo ${width}`).toBeLessThanOrEqual(2);
+    expect(box.emptyBelowText, `vazio ${width}`).toBeLessThanOrEqual(box.textHeight + 1);
   });
 }
+
+test('a demonstração desktop volta ao telemóvel real e o 390 mantém a proporção', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('agendix:marketing-consent:v1', JSON.stringify({ version: 1, choice: 'accepted', savedAt: Date.now() })));
+  const measure = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/#/landing');
+    await expect(page.locator('#landing-demo-title')).toBeVisible();
+    await expect(page.locator('.cookie-banner-compact button', { hasText: 'Aceitar' })).toHaveCount(0);
+    return page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const frame = box('.landing-demo-frame');
+      const intro = box('.landing-demo-intro');
+      const conversion = box('.landing-demo-conversion');
+      const ratio = getComputedStyle(document.querySelector('.landing-demo-frame')!).aspectRatio;
+      return {
+        width: frame.width,
+        height: frame.height,
+        ratio,
+        textHeight: conversion.bottom - intro.top,
+        emptyBelowText: Math.max(0, frame.bottom - conversion.bottom),
+        topDelta: Math.abs(frame.top - intro.top),
+      };
+    });
+  };
+  for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+    const box = await measure(width, height);
+    expect(box.height, `${width}`).toBeGreaterThanOrEqual(760);
+    expect(box.height, `${width}`).toBeLessThanOrEqual(820);
+    expect(box.width, `${width}`).toBeGreaterThanOrEqual(370);
+    expect(box.ratio.replace(/\s/g, '')).toBe('390/794');
+    expect(box.topDelta, `${width}`).toBeLessThanOrEqual(8);
+    expect(box.emptyBelowText, `${width}`).toBeLessThanOrEqual(box.textHeight + 1);
+  }
+  const phone = await measure(390, 844);
+  expect(phone.height / phone.width).toBeGreaterThan(1.9);
+  expect(phone.height / phone.width).toBeLessThan(2.15);
+  expect(phone.ratio.replace(/\s/g, '')).toBe('390/794');
+});
+
+test('convidado na raiz e em /#/ monta a landing sem o app', async ({ page }) => {
+  for (const url of ['/', '/#/']) {
+    const scripts: string[] = [];
+    const fonts: string[] = [];
+    const onRequest = (request: { url: () => string; resourceType: () => string }) => {
+      const address = request.url();
+      if (request.resourceType() === 'script') scripts.push(address);
+      if (/fonts\.(googleapis|gstatic)\.com/.test(address)) fonts.push(address);
+    };
+    page.on('request', onRequest);
+    await page.goto(url);
+    await expect(page).toHaveURL(/#\/landing$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
+    expect(scripts.some(address => /mountApp|\/App[\.\-]/.test(address)), url).toBe(false);
+    expect(scripts.some(address => /lucide-react\.js|icons\/index\.js/.test(address)), url).toBe(false);
+    expect(fonts, url).toEqual([]);
+    await expect(page.locator('#agendix-app-fonts')).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-app', '');
+    page.off('request', onRequest);
+  }
+});
+
+test('sessão salva na raiz continua abrindo o app', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'script') scripts.push(request.url());
+  });
+  await page.addInitScript(() => {
+    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).replace(/=/g, '');
+    const payload = btoa(JSON.stringify({ sub: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', exp: 4102444800 })).replace(/=/g, '');
+    localStorage.setItem('sb-offline-auth-token', JSON.stringify({
+      access_token: `${header}.${payload}.signature`,
+      refresh_token: 'refresh-token',
+      expires_at: 4102444800,
+      expires_in: 3600,
+      token_type: 'bearer',
+      user: { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'dono@example.com', app_metadata: {}, user_metadata: {}, created_at: '2020-01-01T00:00:00.000Z' },
+    }));
+  });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute('data-app'))).toBe(true);
+  expect(scripts.some(address => /mountApp|\/App[\.\-]/.test(address))).toBe(true);
+  await expect(page).not.toHaveURL(/#\/landing/);
+  await expect(page.locator('#landing-shell')).toBeHidden();
+});
 
 for (const width of [1440, 390]) {
   test(`entrada pública abre a landing e permite acessar o login ${width}px`, async ({ page }) => {
@@ -336,6 +438,178 @@ test('usa o tema claro padrão no agendamento da demo sem alterar o modo salvo',
 });
 
 
+test('a landing bare cabe na tela, mostra o celular com cookies e não rola para o lado', async ({ page }) => {
+  const widths = [320, 360, 390, 768, 1024, 1280, 1440, 1920];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/#/landing');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `rolagem lateral em ${width}px`).toBeLessThanOrEqual(1);
+  }
+
+  const folds = [
+    { width: 320, height: 568, min: 0.3 },
+    { width: 320, height: 640, min: 0.3 },
+    { width: 360, height: 740, min: 0.4 },
+    { width: 390, height: 844, min: 0.4 },
+  ];
+  for (const fold of folds) {
+    await page.setViewportSize({ width: fold.width, height: fold.height });
+    await page.goto('/#/landing');
+    await expect(page.getByRole('region', { name: 'Cookies e privacidade' })).toBeVisible();
+    const ratio = await page.evaluate(() => {
+      const phone = document.querySelector('.landing-hero .landing-phone')!.getBoundingClientRect();
+      const banner = document.querySelector('[aria-label="Preferências de cookies"]')!.getBoundingClientRect();
+      const visibleTop = Math.max(phone.top, 0);
+      const visibleBottom = Math.min(phone.bottom, banner.top, window.innerHeight);
+      return (visibleBottom - visibleTop) / phone.height;
+    });
+    expect(ratio, `celular visível em ${fold.width}x${fold.height}`).toBeGreaterThanOrEqual(fold.min);
+    await expect(page.locator('.landing-hero .landing-button').first()).toBeInViewport();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/landing');
+  const mobileText = await page.evaluate(() => {
+    const img = document.querySelector('.landing-hero .landing-phone img') as HTMLImageElement;
+    const capture = Number(img.dataset.captureWidth || 330);
+    const shown = img.getBoundingClientRect().width;
+    return { shown, capture, renderedScale: shown / capture };
+  });
+  expect(mobileText.shown).toBeGreaterThanOrEqual(292);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#/landing');
+  const desktopPhone = await page.evaluate(() => {
+    const phone = document.querySelector('.landing-hero .landing-phone')!.getBoundingClientRect();
+    const visibleTop = Math.max(phone.top, 0);
+    const visibleBottom = Math.min(phone.bottom, window.innerHeight);
+    return { visible: visibleBottom - visibleTop, height: phone.height };
+  });
+  expect(desktopPhone.visible).toBeGreaterThanOrEqual(648);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/landing');
+  const motion = await page.evaluate(() => {
+    const node = document.querySelector('.agx-reveal, .agx-ios-push-in, .landing-phone');
+    if (!node) return 'missing';
+    return getComputedStyle(node).animationName;
+  });
+  expect(motion === 'none' || motion === 'missing' || motion === '').toBe(true);
+});
+
+test('o convite da landing tem contraste, fundo claro e capítulos inteiros', async ({ page }) => {
+  const fontRequests: string[] = [];
+  page.on('request', request => {
+    if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) fontRequests.push(request.url());
+  });
+
+  const contrastOf = (foreground: string, background: string) => {
+    const channel = (value: number) => {
+      const ratio = value / 255;
+      return ratio <= 0.04045 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
+    };
+    const parts = (color: string) => color.match(/\d+/g)!.slice(0, 3).map(Number);
+    const luminance = (color: string) => {
+      const [red, green, blue] = parts(color);
+      return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue);
+    };
+    const lighter = Math.max(luminance(foreground), luminance(background));
+    const darker = Math.min(luminance(foreground), luminance(background));
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/landing', { waitUntil: 'domcontentloaded' });
+  const firstFrame = await page.evaluate(() => {
+    const image = document.getElementById('landing-lcp') as HTMLImageElement | null;
+    const shell = document.getElementById('landing-shell');
+    return {
+      surface: document.documentElement.dataset.surface ?? '',
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      body: getComputedStyle(document.body).backgroundColor,
+      title: shell?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      image: image?.getAttribute('src') ?? '',
+      imageHeight: image ? Math.round(image.getBoundingClientRect().height) : 0,
+    };
+  });
+  expect(firstFrame.surface).toBe('marketing');
+  expect(firstFrame.html).toBe('rgb(255, 255, 255)');
+  expect(firstFrame.body).toBe('rgb(255, 255, 255)');
+  expect(firstFrame.title).toContain('Faça a sua barbearia crescer.');
+  expect(firstFrame.image).toContain('phone-barber-agenda-lcp.webp');
+  expect(firstFrame.imageHeight).toBeGreaterThan(40);
+
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
+  expect(fontRequests, 'a landing não pede Google Fonts').toEqual([]);
+  const lcpAfter = await page.locator('#landing-lcp').evaluate(node => {
+    const style = getComputedStyle(node);
+    return { display: style.display, height: Math.round(node.getBoundingClientRect().height) };
+  });
+  expect(lcpAfter.display).not.toBe('none');
+  expect(lcpAfter.height).toBeGreaterThan(40);
+
+  const readButtons = () => page.locator('a.landing-button').evaluateAll(nodes => nodes.map(node => {
+    const view = node as HTMLElement;
+    let background = getComputedStyle(view).backgroundColor;
+    let current: HTMLElement | null = view;
+    while (current && (background === 'rgba(0, 0, 0, 0)' || background === 'transparent')) {
+      current = current.parentElement;
+      background = current ? getComputedStyle(current).backgroundColor : background;
+    }
+    return { text: (view.textContent ?? '').replace(/\s+/g, ' ').trim(), color: getComputedStyle(view).color, background };
+  }));
+
+  for (const viewport of [{ width: 390, height: 844, minHeading: 24 }, { width: 1440, height: 900, minHeading: 28 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/#/landing');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const buttons = await readButtons();
+    expect(buttons.length).toBeGreaterThanOrEqual(4);
+    for (const button of buttons) {
+      expect(contrastOf(button.color, button.background), `${button.text} em ${viewport.width}`).toBeGreaterThanOrEqual(7);
+    }
+    const heading = await page.locator('#landing-close-title').evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    expect(heading, `H2 do fecho em ${viewport.width}`).toBeGreaterThanOrEqual(viewport.minHeading);
+    await page.locator('.landing-hero a.landing-button').evaluate(node => {
+      (node as HTMLElement).focus({ focusVisible: true } as FocusOptions);
+    });
+    const focus = await page.evaluate(() => {
+      const style = getComputedStyle(document.activeElement as HTMLElement);
+      return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), color: style.color, background: style.backgroundColor };
+    });
+    expect(focus.style).not.toBe('none');
+    expect(focus.width).toBeGreaterThanOrEqual(2);
+    expect(contrastOf(focus.color, focus.background), `foco em ${viewport.width}`).toBeGreaterThanOrEqual(7);
+  }
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/#/landing');
+    const chapters = page.locator('.lp-pr-chapters');
+    await chapters.scrollIntoViewIfNeeded();
+    const labels = await chapters.locator('.lp-pr-chapter-btn').evaluateAll(nodes => nodes.map(node => {
+      const label = node.querySelector('.lp-pr-chapter-label') as HTMLElement;
+      const button = node.getBoundingClientRect();
+      const box = label.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(label).lineHeight) || 18;
+      return {
+        text: label.textContent?.trim() ?? '',
+        lines: box.height / line,
+        cut: label.scrollWidth > label.clientWidth + 1 || (node as HTMLElement).scrollWidth > (node as HTMLElement).clientWidth + 1,
+        offscreen: button.left < -1 || button.right > window.innerWidth + 1,
+      };
+    }));
+    expect(labels.map(item => item.text)).toEqual(['Capa e oferta', 'Serviços', 'Antes e depois', 'Google e WhatsApp']);
+    for (const label of labels) {
+      expect(label.lines, `${label.text} em ${width}`).toBeLessThanOrEqual(2.05);
+      expect(label.cut, `${label.text} cortado em ${width}`).toBe(false);
+      expect(label.offscreen, `${label.text} fora da tela em ${width}`).toBe(false);
+    }
+  }
+});
+
 test('a demo abre o histórico da fila e a ficha do cliente dentro da simulação', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const verify = await isolate(page);
@@ -355,4 +629,156 @@ test('a demo abre o histórico da fila e a ficha do cliente dentro da simulaçã
   await expect(page).toHaveURL(/#\/demo\/beauty\/clientes$/);
   await expect(page.getByRole('heading', { name: 'Beatriz Souza', exact: true })).toBeVisible();
   verify();
+});
+
+test('a dobra estática não baixa o app e não desloca o hero', async ({ page }) => {
+  test.setTimeout(90_000);
+  const scripts: string[] = [];
+  const fonts: string[] = [];
+  page.on('request', request => {
+    const url = request.url();
+    if (request.resourceType() === 'script') scripts.push(url);
+    if (/fonts\.(googleapis|gstatic)\.com/.test(url)) fonts.push(url);
+  });
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/index.tsx*', async route => {
+    await gate;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/landing', { waitUntil: 'commit' });
+  await page.waitForSelector('#landing-title');
+  await page.evaluate(() => document.fonts.ready);
+  const before = await page.evaluate(() => {
+    const box = (selector: string) => {
+      const node = document.querySelector(selector);
+      if (!node) return null;
+      const rect = node.getBoundingClientRect();
+      return { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) };
+    };
+    const status = document.querySelector('[role="status"]');
+    const statusBox = status ? (status as HTMLElement).getBoundingClientRect() : null;
+    return {
+      title: document.querySelector('#landing-shell h1')?.textContent?.replace(/\s+/g, ' ').trim(),
+      lede: document.body.innerText.includes('Agenda online no seu site. O cliente marca pelo link.'),
+      cta: document.querySelector('#landing-shell .landing-hero a.landing-button')?.textContent?.includes('Crie sua conta grátis'),
+      image: (document.getElementById('landing-lcp') as HTMLImageElement | null)?.getAttribute('src'),
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      loading: statusBox ? statusBox.width > 20 && statusBox.height > 20 : false,
+      h1: box('#landing-title'),
+      ctaBox: box('#landing-shell .landing-hero a.landing-button'),
+      phone: box('#landing-shell .landing-phone'),
+    };
+  });
+  expect(before.title).toContain('Faça a sua barbearia crescer.');
+  expect(before.lede).toBe(true);
+  expect(before.cta).toBe(true);
+  expect(before.image).toContain('phone-barber-agenda-lcp.webp');
+  expect(before.html).toBe('rgb(255, 255, 255)');
+  expect(before.loading).toBe(false);
+  expect(before.h1 && before.ctaBox && before.phone).toBeTruthy();
+  release();
+  await expect(page.getByRole('heading', { name: 'Seu site, com o agendamento incluído.' })).toBeVisible();
+  const after = await page.evaluate(() => {
+    const box = (selector: string) => {
+      const node = document.querySelector(selector)!;
+      const rect = node.getBoundingClientRect();
+      return { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) };
+    };
+    return { h1: box('#landing-title'), ctaBox: box('#landing-shell .landing-hero a.landing-button'), phone: box('#landing-shell .landing-phone') };
+  });
+  for (const key of ['h1', 'ctaBox', 'phone'] as const) {
+    expect(Math.abs(after[key].x - before[key].x), key).toBeLessThanOrEqual(1);
+    expect(Math.abs(after[key].y - before[key].y), key).toBeLessThanOrEqual(1);
+    expect(Math.abs(after[key].w - before[key].w), key).toBeLessThanOrEqual(2);
+    expect(Math.abs(after[key].h - before[key].h), key).toBeLessThanOrEqual(1);
+  }
+  expect(scripts.some(url => /\/App\.tsx|\/pages\/(?:Login|Dashboard|Agenda)\.tsx|mountApp/.test(url))).toBe(false);
+  expect(scripts.some(url => /mountLanding|\/pages\/Landing\.tsx/.test(url))).toBe(true);
+  expect(fonts).toEqual([]);
+});
+
+test('a landing fecha hierarquia, duas linhas, tema, seta e honestidade', async ({ page }) => {
+  const lineCount = async (width: number, height: number, niche: 'barber' | 'beauty') => {
+    await page.setViewportSize({ width, height });
+    await page.goto(niche === 'beauty' ? '/#/landing?tipo=beauty' : '/#/landing');
+    await expect(page.locator('#landing-title')).toBeVisible();
+    return page.locator('#landing-title').evaluate(node => {
+      const spans = [...node.querySelectorAll('span')];
+      return {
+        lines: spans.reduce((sum, span) => sum + span.getClientRects().length, 0),
+        overflow: spans.some(span => span.scrollWidth - span.clientWidth > 1),
+      };
+    });
+  };
+  for (const niche of ['barber', 'beauty'] as const) {
+    for (const [width, height] of [[320, 640], [360, 740], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
+      const measured = await lineCount(width, height, niche);
+      expect(measured.lines, `${niche} ${width}`).toBeLessThanOrEqual(2);
+      expect(measured.overflow, `${niche} ${width}`).toBe(false);
+    }
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/landing');
+  const type = await page.evaluate(() => ({
+    offer: getComputedStyle(document.querySelector('#landing-product-title')!).fontSize,
+    presenca: getComputedStyle(document.querySelector('#landing-presenca-title')!).fontSize,
+    deck: document.querySelector('.lp-pr-deck')?.textContent,
+  }));
+  expect(type.presenca).toBe(type.offer);
+  expect(type.deck).toBe('Capa, serviços, antes e depois, Google.');
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const desktopType = await page.evaluate(() => getComputedStyle(document.querySelector('#landing-presenca-title')!).fontSize);
+  expect(Number.parseFloat(desktopType)).toBeGreaterThanOrEqual(38);
+  expect(Number.parseFloat(desktopType)).toBeLessThanOrEqual(42);
+
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/#/landing');
+    const arrow = await page.locator('a', { hasText: 'Suporte no' }).evaluate(node => {
+      const keep = node.querySelector('.landing-keep')!;
+      return { rects: keep.getClientRects().length, text: keep.textContent ?? '' };
+    });
+    expect(arrow.rects, `seta em ${width}`).toBe(1);
+    expect(arrow.text).toContain('WhatsApp');
+  }
+
+  const proof = await page.evaluate(() => {
+    const root = document.querySelector('#landing-shell')!.cloneNode(true) as HTMLElement;
+    root.querySelectorAll('.lp-site-canvas, img, video, iframe, .landing-phone').forEach(node => node.remove());
+    return root.textContent ?? '';
+  });
+  expect(proof).not.toMatch(/4,9|214|avaliações/);
+  expect(proof).toContain('Dados fictícios');
+  expect(proof).toContain('Imagens de ambiente geradas. Telas reais do AgendiX, com dados fictícios.');
+
+  const particles = await page.evaluate(() => {
+    const found: string[] = [];
+    for (const sheet of document.styleSheets) {
+      let rules: CSSRule[] = [];
+      try { rules = [...sheet.cssRules]; } catch { continue; }
+      for (const rule of rules) if (/floatParticles/.test(rule.cssText)) found.push(rule.cssText.slice(0, 40));
+    }
+    return found;
+  });
+  expect(particles).toEqual([]);
+
+  const bootPaint = (style: string) => /#fff(?:fff)?|rgb\(255,\s*255,\s*255\)|#202833|rgb\(32,\s*40,\s*51\)/i.test(style);
+  await page.getByRole('link', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/#\/login/);
+  await expect.poll(() => page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'))).toBe('#121212');
+  expect(bootPaint(await page.evaluate(() => document.documentElement.getAttribute('style') || ''))).toBe(false);
+
+  await page.goto('/#/landing');
+  await expect(page.locator('#landing-title')).toBeVisible();
+  await page.evaluate(() => { window.location.hash = '#/demo/barber/book/simulacao'; });
+  await expect.poll(() => page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'))).toBe('#121212');
+  expect(bootPaint(await page.evaluate(() => document.documentElement.getAttribute('style') || ''))).toBe(false);
+
+  await page.goto('/#/login');
+  await expect.poll(() => page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'))).toBe('#121212');
+  expect(bootPaint(await page.evaluate(() => document.documentElement.getAttribute('style') || ''))).toBe(false);
 });

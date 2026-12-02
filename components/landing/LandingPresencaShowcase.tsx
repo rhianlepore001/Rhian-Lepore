@@ -1,18 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Globe,
-  Lock,
-  MessageCircle,
-  Monitor,
-  Scissors,
-  SlidersHorizontal,
-  Smartphone,
-  Sparkles,
-  Star,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Globe, Lock, MessageCircle, Monitor, Scissors, SlidersHorizontal, Smartphone, Sparkles, Star } from './icons';
 import { getDemoSite } from '../../lib/establishment/demos';
 import { formatPrice, photoObjectPosition } from '../../lib/establishment/model';
 import { BeforeAfterComparator } from '../establishment/BeforeAfterComparator';
@@ -147,10 +134,8 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
       <div className="landing-wrap wrap">
         <div className="lp-pr-head">
           <div>
-            <h2 id="landing-presenca-title">
-              O site, aberto.
-              <span>Capa, serviços, antes e depois, Google.</span>
-            </h2>
+            <h2 id="landing-presenca-title">O site, aberto.</h2>
+            <p className="lp-pr-deck">Capa, serviços, antes e depois, Google.</p>
           </div>
           <p className="lp-pr-lead">
             É o mesmo cadastro. Clique e veja o que o seu cliente vê — e onde ele marca o horário.
@@ -285,7 +270,7 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
                         <div className="lp-scene-trust">
                           <strong>
                             <Star size={13} fill="currentColor" aria-hidden="true" />
-                            {(data.rating ?? 4.9).toFixed(1).replace('.', ',')} · {data.reviewCount} avaliações
+                            Nota de exemplo
                           </strong>
                           <span aria-hidden="true">|</span>
                           <span>
@@ -562,6 +547,7 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
           <a
             className="landing-text-link"
             href={signupHref}
+            data-cta="free_trial_presenca"
             onClick={() => trackLandingCta('free_trial_presenca', trackingNiche, 'meio')}
           >
             Crie sua conta grátis <ArrowRight size={18} aria-hidden="true" />

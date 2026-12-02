@@ -10,7 +10,7 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ isAuthenticated: false, loading: false }),
 }));
 vi.mock('@/lib/metaTracking', () => ({
-  isMetaRoute: (path: string) => ['/login', '/register'].includes(path),
+  isMetaRoute: (path: string) => ['/login', '/register', '/landing'].includes(path),
   setMetaScope: vi.fn(),
   metaTracker: { pageView: vi.fn(), lead: vi.fn(), startRegistration: vi.fn() },
 }));
@@ -52,6 +52,16 @@ describe('MarketingConsent', () => {
     unmount();
     expect(document.documentElement.style.getPropertyValue('--cookie-space')).toBe('');
     spy.mockRestore();
+  });
+  it('na landing o aviso fica compacto e mantém recusar, aceitar e a privacidade', () => {
+    render(<MemoryRouter initialEntries={['/landing']}><MarketingConsent /></MemoryRouter>);
+    const banner = screen.getByRole('region', { name: 'Cookies e privacidade' });
+    expect(banner).toHaveClass('cookie-banner-compact');
+    expect(banner).toHaveTextContent('Recusar');
+    expect(screen.getByRole('button', { name: 'Aceitar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Recusar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Política de Privacidade' })).toHaveAttribute('href', '/privacidade');
+    expect(banner.className).not.toMatch(/min-h-11|sm:pt-5|md:p-6/);
   });
   it('no celular o botão "Preferências de cookies" não flutua sobre os campos (fica no fim da página)', () => {
     localStorage.clear();

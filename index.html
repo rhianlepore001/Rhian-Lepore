@@ -5,8 +5,8 @@
     <meta name="facebook-domain-verification" content="0tcv51top7rky555s2vha8jvjl04ks" />
   <meta charset="UTF-8" />
   <meta name="google" content="notranslate" />
-  <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="preload" as="image" href="/landing/phone-barber-agenda-lcp.webp" fetchpriority="high">
   <title>AgendiX — Agenda e gestão para barbearias e salões</title>
   <meta name="description" content="Agenda, agendamento online, financeiro e equipe para barbearias e salões. Conheça o AgendiX em uma simulação interativa e crie sua conta grátis.">
   <meta name="theme-color" content="#121212">
@@ -36,11 +36,43 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="AgendiX">
   <link rel="stylesheet" href="/design-system/tokens.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap"
-    rel="stylesheet">
+  <script>
+    (function () {
+      function hasSavedSession() {
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (!key || !/^sb-.+-auth-token$/.test(key)) continue;
+            var raw = localStorage.getItem(key);
+            if (raw && raw.indexOf('"access_token"') !== -1) return true;
+          }
+        } catch (e) {}
+        return false;
+      }
+      var hash = location.hash;
+      var guestRoot = !hasSavedSession() && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
+      var landing = guestRoot || hash.indexOf('#/landing') === 0 || location.pathname === '/landing';
+      var root = document.documentElement;
+      if (!landing) {
+        root.setAttribute('data-app', '');
+        return;
+      }
+      root.setAttribute('data-surface', 'marketing');
+      root.setAttribute('data-surface-boot', '');
+      root.style.backgroundColor = '#fff';
+      root.style.color = '#202833';
+      var theme = document.querySelector('meta[name="theme-color"]');
+      if (theme) theme.setAttribute('content', '#ffffff');
+      [['/landing/fonts/chivo-latin-variable.woff2', 'font'], ['/landing/fonts/plus-jakarta-latin-variable.woff2', 'font']].forEach(function (item) {
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.href = item[0];
+        link.as = item[1];
+        if (item[1] === 'font') { link.type = 'font/woff2'; link.crossOrigin = 'anonymous'; }
+        document.head.appendChild(link);
+      });
+    })();
+  </script>
   <style>
     /* Global iOS Optimizations */
     * {
@@ -48,6 +80,33 @@
       /* Remove 300ms delay globally */
       -webkit-tap-highlight-color: transparent;
       /* Remove gray highlight */
+    }
+
+    #landing-shell[hidden],
+    html[data-app] #landing-shell { display: none !important; }
+    html[data-surface="marketing"],
+    html[data-surface="marketing"] body {
+      margin: 0;
+      background: #fff !important;
+      background-color: #fff !important;
+      color: #202833 !important;
+    }
+    html[data-surface="marketing"] #root > [role="status"] {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+    #root { position: relative; z-index: 1; }
+    html[data-surface="marketing"] body::before {
+      content: none !important;
+      animation: none !important;
+      box-shadow: none !important;
     }
 
     html {
@@ -344,46 +403,6 @@
     .bg-overlay { background-color: var(--color-overlay); }
     .border-divider { border-color: var(--color-divider); }
     .text-muted { color: var(--color-text-muted); }
-
-    /* CSS Particles Background (Lightweight) */
-    body::before {
-      content: "";
-      position: fixed;
-      top: 0; left: 0;
-      width: 3px; height: 3px;
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: -2;
-      box-shadow:
-        15vw 25vh 1px var(--particle-color),
-        85vw 15vh 1px var(--particle-color),
-        45vw 65vh 1px var(--particle-color),
-        70vw 80vh 1px var(--particle-color),
-        10vw 85vh 1px var(--particle-color),
-        90vw 50vh 1px var(--particle-color),
-        30vw 30vh 1px var(--particle-color),
-        60vw 20vh 1px var(--particle-color),
-        25vw 75vh 1px var(--particle-color),
-        80vw 90vh 1px var(--particle-color),
-        50vw 10vh 1px var(--particle-color),
-        95vw 35vh 1px var(--particle-color),
-        5vw  55vh 1px var(--particle-color),
-        40vw 95vh 1px var(--particle-color),
-        75vw 45vh 1px var(--particle-color);
-      animation: floatParticles 25s ease-in-out infinite alternate;
-    }
-
-    @keyframes floatParticles {
-      0% { transform: translateY(0) translateX(0); }
-      100% { transform: translateY(-30px) translateX(10px); }
-    }
-
-    /* Removido media query que desabilitava partículas no mobile para garantir o efeito visual */
-    @media (prefers-reduced-motion) {
-      body::before {
-        animation: none !important;
-      }
-    }
 
     /* Custom Scrollbar - Elegante e Minimalista */
     ::-webkit-scrollbar {
@@ -845,12 +864,139 @@
     }
   </style>
 
-  <script src="/theme-bootstrap.js"></script>
+  <script src="/theme-bootstrap.js" defer></script>
 
 </head>
 
 <body>
-  <div id="root"></div>
+  <div id="landing-shell" class="landing" data-phone="bare">
+    <a class="landing-skip" href="#landing-main">Pular para o conteúdo</a>
+    <header class="landing-nav">
+      <div class="landing-wrap landing-nav-row">
+        <a href="/#/landing" class="landing-brand" aria-label="AgendiX, início">
+          <img src="/landing/agendix-logo-header.webp" width="640" height="215" alt="AgendiX" decoding="async">
+        </a>
+        <nav id="landing-navigation" class="landing-links" aria-label="Navegação principal">
+          <button type="button" data-scroll="site">Site</button>
+          <button type="button" data-scroll="fila">Fila</button>
+          <button type="button" data-scroll="clientes">Clientes</button>
+          <button type="button" data-scroll="gestao">Gestão</button>
+          <button type="button" class="landing-links-more" data-scroll="demonstracao">Demonstração</button>
+          <button type="button" class="landing-links-more" data-scroll="historia">Nossa história</button>
+          <a class="landing-salon-link" data-cta="free_trial_salon" href="/#/register?type=beauty">Criar conta para salão</a>
+        </nav>
+        <div class="landing-nav-actions">
+          <a href="/#/login">Entrar</a>
+          <a class="landing-button" data-cta="free_trial_header" data-shell-signup href="/#/register">Criar conta</a>
+        </div>
+        <button type="button" class="landing-menu" aria-label="Abrir menu" aria-controls="landing-navigation" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </header>
+    <main id="landing-main" tabindex="-1">
+      <section class="landing-hero" data-meta-section="hero" data-niche="barber" aria-labelledby="landing-title">
+        <div class="landing-wrap landing-hero-layout">
+          <div class="landing-hero-copy">
+            <h1 id="landing-title"><span>Faça a sua</span> <span>barbearia crescer.</span></h1>
+            <p class="landing-offer-line">Site com agenda. Fila. Clientes. A gestão do dia.</p>
+            <p>Agenda online no seu site. O cliente marca pelo link.</p>
+            <div class="landing-business-selector" role="group" aria-label="Seu tipo de negócio">
+              <button type="button" data-shell-niche="barber" aria-pressed="true">Barbearia</button>
+              <button type="button" data-shell-niche="beauty" aria-pressed="false">Salão de beleza</button>
+            </div>
+            <div class="landing-hero-actions">
+              <a href="/#/register" class="landing-button" data-cta="free_trial_hero" data-shell-signup aria-describedby="landing-trial-terms">Crie sua conta grátis <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <a class="landing-text-link landing-demo-jump" href="/#/demo/barber/book/simulacao">Testar demonstração <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            </div>
+          </div>
+          <div class="landing-hero-product">
+            <p class="landing-fictitious">Agenda de exemplo · Dados fictícios</p>
+            <div class="landing-phone-slot">
+              <div class="landing-toast" role="status">
+                <p>Novo agendamento · exemplo</p>
+                <p>João Alves · Corte masculino · 15h</p>
+                <p>Dados fictícios</p>
+              </div>
+              <div class="landing-phone" data-mode="bare">
+                <span class="landing-phone-island" aria-hidden="true"></span>
+                <div class="landing-phone-screen">
+                  <div class="landing-phone-current">
+                    <img id="landing-lcp" src="/landing/phone-barber-agenda-lcp.webp" alt="Agenda do AgendiX com dados fictícios de Barbearia Corte Fino" width="400" height="814" data-capture-width="330" fetchpriority="high" decoding="sync">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="landing-no-card" id="landing-trial-terms">Teste sem cartão. Depois, você decide se quer assinar.</p>
+        </div>
+      </section>
+      <div id="root"></div>
+    </main>
+  </div>
+  <script>
+    (function () {
+      function hasSavedSession() {
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (!key || !/^sb-.+-auth-token$/.test(key)) continue;
+            var raw = localStorage.getItem(key);
+            if (raw && raw.indexOf('"access_token"') !== -1) return true;
+          }
+        } catch (e) {}
+        return false;
+      }
+      var hash = location.hash;
+      var guestRoot = !hasSavedSession() && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
+      if (guestRoot && location.pathname.indexOf('/s/') !== 0) {
+        var query = hash.indexOf('#/?') === 0 ? hash.slice(2) : '';
+        history.replaceState(history.state, '', location.pathname + location.search + '#/landing' + query);
+      }
+      if (document.documentElement.hasAttribute('data-app')) {
+        var root = document.getElementById('root');
+        if (root) document.body.appendChild(root);
+        var hiddenShell = document.getElementById('landing-shell');
+        if (hiddenShell) {
+          hiddenShell.hidden = true;
+          document.body.appendChild(hiddenShell);
+        }
+        return;
+      }
+      var shell = document.getElementById('landing-shell');
+      if (!shell) return;
+      var paintNiche = function (beauty) {
+        var spans = document.querySelectorAll('#landing-title span');
+        if (spans[0]) spans[0].textContent = beauty ? 'Faça o seu' : 'Faça a sua';
+        if (spans[1]) spans[1].textContent = beauty ? 'salão crescer.' : 'barbearia crescer.';
+        var image = document.getElementById('landing-lcp');
+        var nextSrc = beauty ? '/landing/phone-beauty-agenda.webp' : '/landing/phone-barber-agenda-lcp.webp';
+        if (image && image.getAttribute('src').indexOf(nextSrc) === -1) {
+          image.src = nextSrc;
+          image.alt = beauty
+            ? 'Agenda do AgendiX com dados fictícios de Studio Aurora'
+            : 'Agenda do AgendiX com dados fictícios de Barbearia Corte Fino';
+        }
+        shell.querySelector('.landing-hero').setAttribute('data-niche', beauty ? 'beauty' : 'barber');
+        shell.querySelectorAll('[data-shell-niche]').forEach(function (button) {
+          button.setAttribute('aria-pressed', button.getAttribute('data-shell-niche') === (beauty ? 'beauty' : 'barber') ? 'true' : 'false');
+        });
+      };
+      if (location.hash.indexOf('phone=frame') !== -1) shell.setAttribute('data-phone', 'frame');
+      if (location.hash.indexOf('tipo=beauty') !== -1) paintNiche(true);
+      shell.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-shell-niche]');
+        if (!button || !shell.contains(button)) return;
+        var beauty = button.getAttribute('data-shell-niche') === 'beauty';
+        var hash = location.hash || '#/landing';
+        var split = hash.split('?');
+        var params = new URLSearchParams(split[1] || '');
+        params.set('tipo', beauty ? 'beauty' : 'barber');
+        history.replaceState(history.state, '', location.pathname + location.search + split[0] + '?' + params.toString());
+        paintNiche(beauty);
+      });
+    })();
+  </script>
   <script type="module" src="/index.tsx"></script>
 </body>
 

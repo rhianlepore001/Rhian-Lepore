@@ -1,64 +1,146 @@
-
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { initAutoBugCapture } from './lib/autoBugCapture';
-import { queryClient } from './lib/queryClient';
-import { captureFirstTouch } from './lib/signupAttribution';
-import './styles/establishment-entry.css';
-
 const rootElement = document.getElementById('root');
 if (!rootElement) {
-  throw new Error("Could not find root element to mount to");
+  throw new Error('Could not find root element to mount to');
 }
 
-import { ErrorBoundary } from './components/ErrorBoundary';
-
-const root = ReactDOM.createRoot(rootElement);
 const isSiteEntry = () => /^#\/site(?:\/|-demo\/|-preview(?:$|\?))/.test(window.location.hash) || (window.location.pathname.startsWith('/s/') && !window.location.hash);
-const isEstablishmentEntry = isSiteEntry();
-if (isEstablishmentEntry) {
-  document.documentElement.dataset.establishment = 'dark';
-  document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]').forEach(link => {
-    if (/tokens\.css|fonts\.googleapis|fonts\.gstatic/.test(link.href)) link.disabled = true;
-  });
-}
-const ProductApp = React.lazy(async () => {
-  await Promise.all([import('./design-system/tokens.css'), import('./styles/tailwind.css')]);
-  return import('./App');
-});
-const PublicSiteApp = React.lazy(() => import('./PublicSiteApp'));
-function Entry() {
-  const [site, setSite] = React.useState(isSiteEntry);
-  React.useEffect(() => {
-    const sync = () => setSite(isSiteEntry());
-    window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
-  }, []);
-  return site ? <PublicSiteApp /> : <ErrorBoundary><ProductApp /></ErrorBoundary>;
-}
 
-class EntryBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() {
-    if (this.state.failed) return <main style={{ padding: 32 }}><h1>Não foi possível abrir esta página.</h1><button onClick={() => window.location.reload()}>Tentar novamente</button></main>;
-    return this.props.children;
+const hasSavedSession = () => {
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !/^sb-.+-auth-token$/.test(key)) continue;
+      const raw = localStorage.getItem(key);
+      if (raw?.includes('"access_token"')) return true;
+    }
+  } catch {
+    return false;
   }
+  return false;
+};
+
+const isGuestRoot = () => {
+  if (hasSavedSession()) return false;
+  const hash = window.location.hash;
+  return !hash || hash === '#' || hash === '#/' || hash.startsWith('#/?');
+};
+
+const isLandingEntry = () => {
+  if (isSiteEntry()) return false;
+  return isGuestRoot() || window.location.hash.startsWith('#/landing');
+};
+
+const nativeReplaceState = history.replaceState.bind(history);
+const rewriteGuestRoot = () => {
+  if (isSiteEntry() || !isGuestRoot()) return;
+  const hash = location.hash;
+  const query = hash.startsWith('#/?') ? hash.slice(2) : '';
+  const next = `${location.pathname}${location.search}#/landing${query}`;
+  if (`${location.pathname}${location.search}${hash}` === next) return;
+  nativeReplaceState(history.state, '', next);
+};
+
+rewriteGuestRoot();
+
+const clearMarketingBoot = () => {
+  const root = document.documentElement;
+  root.style.removeProperty('background-color');
+  root.style.removeProperty('color');
+  root.removeAttribute('data-surface');
+  root.removeAttribute('data-surface-boot');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#121212');
+};
+
+const ensureAppFonts = () => {
+  if (isLandingEntry() || isSiteEntry() || document.getElementById('agendix-app-fonts')) return;
+  ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].forEach(href => {
+    const hint = document.createElement('link');
+    hint.rel = 'preconnect';
+    hint.href = href;
+    if (href.includes('gstatic')) hint.crossOrigin = 'anonymous';
+    document.head.appendChild(hint);
+  });
+  const link = document.createElement('link');
+  link.id = 'agendix-app-fonts';
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap';
+  document.head.appendChild(link);
+};
+
+const placeRoot = (mode: 'landing' | 'app') => {
+  const shell = document.getElementById('landing-shell');
+  const root = document.getElementById('root');
+  if (!root) return;
+  if (mode === 'app') {
+    clearMarketingBoot();
+    document.documentElement.setAttribute('data-app', '');
+    if (root.parentElement !== document.body) document.body.appendChild(root);
+    if (shell) {
+      shell.hidden = true;
+      if (shell.parentElement === document.body) document.body.appendChild(shell);
+    }
+    return;
+  }
+  document.documentElement.removeAttribute('data-app');
+  if (!shell) return;
+  shell.hidden = false;
+  const main = shell.querySelector('main');
+  if (main && root.parentElement !== main) main.appendChild(root);
+};
+
+let stop: (() => void) | null = null;
+let current: 'landing' | 'app' | null = null;
+let token = 0;
+
+const boot = async () => {
+  rewriteGuestRoot();
+  const next = isLandingEntry() ? 'landing' : 'app';
+  if (next === current) return;
+  const mine = ++token;
+  stop?.();
+  stop = null;
+  placeRoot(next);
+  if (next === 'app') ensureAppFonts();
+  const element = document.getElementById('root');
+  if (!element) return;
+  if (next === 'landing') {
+    const { mountLanding } = await import('./entries/mountLanding');
+    if (mine !== token) return;
+    stop = mountLanding(element);
+  } else {
+    const { mountApp } = await import('./entries/mountApp');
+    if (mine !== token) return;
+    stop = mountApp(element);
+  }
+  current = next;
+};
+
+let scheduled = false;
+const scheduleBoot = () => {
+  if (scheduled) return;
+  scheduled = true;
+  queueMicrotask(() => {
+    scheduled = false;
+    void boot();
+  });
+};
+
+for (const method of ['pushState', 'replaceState'] as const) {
+  const original = history[method].bind(history);
+  history[method] = (...args: Parameters<History[typeof method]>) => {
+    const result = original(...args);
+    scheduleBoot();
+    return result;
+  };
 }
 
-// Captura automática de erros de runtime → bug_reports (anti-spam embutido).
-if (!isEstablishmentEntry) initAutoBugCapture();
-
-// Origem do cadastro: guarda de onde a pessoa veio na primeira visita (não altera a URL nem o consentimento).
-if (!isEstablishmentEntry) captureFirstTouch();
-
-root.render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <EntryBoundary>
-        <React.Suspense fallback={<div role="status">Carregando…</div>}><Entry /></React.Suspense>
-      </EntryBoundary>
-    </QueryClientProvider>
-  </React.StrictMode>
-);
+if (isLandingEntry()) requestAnimationFrame(() => requestAnimationFrame(() => { void boot(); }));
+else void boot();
+window.addEventListener('hashchange', () => {
+  rewriteGuestRoot();
+  scheduleBoot();
+});
+window.addEventListener('popstate', () => {
+  rewriteGuestRoot();
+  scheduleBoot();
+});

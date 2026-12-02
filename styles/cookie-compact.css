@@ -1,0 +1,104 @@
+.cookie-banner-compact {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-toast, 80);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-height: none;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid #dbe1e7;
+  background: #fff;
+  color: #202833;
+  box-shadow: 0 -8px 24px -16px rgba(32, 40, 51, .35);
+  font: 500 16px/1.3 'Agendix Jakarta', 'Plus Jakarta Sans', sans-serif;
+}
+
+.cookie-banner-compact p {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #475569;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.cookie-banner-compact a {
+  color: #202833;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+.cookie-banner-compact .cookie-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.cookie-banner-compact button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #dbe1e7;
+  background: #f3f5f7;
+  color: #202833;
+  font: 650 16px/1 'Agendix Jakarta', 'Plus Jakarta Sans', sans-serif;
+  cursor: pointer;
+}
+
+.cookie-banner-compact button:last-child {
+  border-color: #202833;
+  background: #202833;
+  color: #fff;
+}
+
+.cookie-banner-compact :focus-visible {
+  outline: 2px solid #202833;
+  outline-offset: 2px;
+}
+
+.cookie-banner-compact .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  .cookie-banner-compact {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .cookie-banner-compact p {
+    flex: 1 1 100%;
+  }
+
+  .cookie-banner-compact .cookie-actions {
+    width: 100%;
+  }
+
+  .cookie-banner-compact button {
+    flex: 1;
+    min-height: 36px;
+  }
+}
+
+@media (min-width: 900px) {
+  .cookie-banner-compact {
+    right: auto;
+    bottom: 16px;
+    left: 16px;
+    width: min(520px, calc(100% - 32px));
+    border: 1px solid #dbe1e7;
+    border-radius: 16px;
+  }
+}

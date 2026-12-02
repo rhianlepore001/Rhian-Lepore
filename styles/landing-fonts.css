@@ -7,6 +7,14 @@
 }
 
 @font-face {
+  font-family: 'Agendix Jakarta';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/landing/fonts/plus-jakarta-latin-variable.woff2') format('woff2');
+}
+
+@font-face {
   font-family: 'Agendix Inter';
   font-style: normal;
   font-weight: 100 900;

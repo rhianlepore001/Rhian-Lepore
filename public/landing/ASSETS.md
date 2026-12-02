@@ -1,8 +1,20 @@
 # Assets da landing v2
 
+## Telas do app — 1 Dez 2026
+
+Os arquivos `phone-{barber,beauty}-{booking,agenda,dashboard,finance,clientes,fila,commissions,performance}.webp` foram recapturados da simulação local (`/#/demo/...`) em viewport 330×672 CSS, `deviceScaleFactor` 3 (990×2016). A barra “Simulação” ficou oculta só no momento da captura. A agenda esconde o cartão de lembretes quando a consulta falha por falta de rede, para a grade do dia aparecer. O agendamento mostra a lista de serviços, com as fotos do espaço recolhidas. Comissões vêm de `financeiro?tab=commissions` e resultados por hora de `resultados-por-hora`. WebP qualidade 74. Não são métricas de um cliente real.
+
+Os vídeos `demo-book-barber.mp4` e `demo-book-beauty.mp4` são a demonstração real, mudos, cerca de 11,6 s, 390×794, H.264, sem faixa de áudio. O pôster é a própria tela de agendamento.
+
+A landing usa Chivo (`Agendix Chivo`) nos títulos e Plus Jakarta Sans (`Agendix Jakarta`) no texto. O arquivo `fonts/plus-jakarta-latin-variable.woff2` vem do Fontsource, licença em `fonts/PLUS-JAKARTA-LICENSE.txt`.
+
+`phone-barber-agenda-lcp.webp` é uma cópia menor da agenda da barbearia (400 px de largura), só para a primeira pintura. O HTML a pré-carrega e a esconde assim que a página real cobre a tela. Não é uma foto de pessoa.
+
+
+
 ## Prévias mobile com os temas do produto — 17 Nov 2026
 
-Os 12 arquivos `phone-{barber,beauty}-{agenda,booking,finance,performance,team,queue}.webp` foram capturados das telas reais da simulação em `/demo-preview#/demo/`. As imagens têm 390 × 640 px, WebP com qualidade 90 e dados fictícios. O tema Barber usa fundo escuro e dourado. O tema Beauty usa fundo claro e lilás. A moldura azul ardósia vem do CSS da landing e os pixels das telas mantêm as cores do aplicativo.
+As prévias antigas de 390 × 640 px (`phone-{barber,beauty}-{team,queue}.webp`) saíram em 1 Dez 2026. Nada no site apontava para elas, e as telas atuais são as recapturas de 990 × 2016.
 
 ## Cenas criadas para a landing — 17 Nov 2026
 

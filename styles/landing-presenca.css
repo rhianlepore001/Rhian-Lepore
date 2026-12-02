@@ -17,7 +17,7 @@
 
   position: relative;
   isolation: isolate;
-  padding-block: clamp(68px, 8vw, 120px) clamp(24px, 3vw, 36px);
+  padding-block: clamp(28px, 3vw, 40px) clamp(20px, 3vw, 32px);
   background: var(--pr-bg);
   color: var(--pr-ink);
   border-block: 1px solid var(--pr-line);
@@ -71,27 +71,33 @@
 
 .landing .landing-presenca .lp-pr-eyebrow {
   margin: 0 0 14px;
-  color: var(--pr-muted);
+  color: #202833;
   font-family: 'Agendix Chivo', sans-serif;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 
 .landing .landing-presenca .lp-pr-head h2 {
   color: var(--pr-ink);
-  max-width: 18ch;
+  max-width: 14ch;
+  font-size: clamp(1.875rem, 3vw, 2.4rem);
+  line-height: 1.05;
   text-wrap: balance;
 }
 
-.landing .landing-presenca .lp-pr-head h2 span {
-  display: block;
-  margin-top: 10px;
-  color: #475569;
-  font-family: 'Agendix Inter', sans-serif;
-  font-size: clamp(1rem, 1.3vw, 1.125rem);
+.lp-pr-deck {
+  margin-top: 8px;
+  max-width: 36ch;
+  color: var(--pr-muted);
+  font-family: 'Agendix Jakarta', sans-serif;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: 0;
   line-height: 1.45;
+}
+
+@media (min-width: 1024px) {
+  .lp-pr-deck { font-size: 18px; }
 }
 
 .landing .landing-presenca .lp-pr-lead {
@@ -109,7 +115,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
-  margin-top: clamp(32px, 4vw, 48px);
+  margin-top: 16px;
 }
 
 .lp-pr-toolbar .landing-business-selector {
@@ -171,7 +177,7 @@
 
 /* Palco físico do dispositivo */
 .lp-pr-stage-outer {
-  margin-top: 24px;
+  margin-top: 12px;
   display: flex;
   justify-content: center;
 }
@@ -1374,7 +1380,7 @@
   display: flex;
   flex-wrap: nowrap;
   gap: 0;
-  margin-top: 20px;
+  margin-top: 12px;
   overflow-x: auto;
   border-bottom: 1px solid var(--pr-line);
 }
@@ -1411,11 +1417,12 @@
 }
 
 .lp-pr-chapter-index {
-  font-size: 0.75rem;
+  color: #202833;
+  font-size: 0.875rem;
   font-weight: 650;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
-  opacity: 0.65;
+  opacity: 1;
 }
 
 .lp-pr-chapter-label {
@@ -1434,8 +1441,8 @@
 }
 
 .landing .landing-presenca .lp-pr-caption {
-  font-size: 0.8125rem;
-  color: var(--pr-muted);
+  font-size: 0.875rem;
+  color: #202833;
 }
 
 .lp-pr-stage-actions {
@@ -1601,16 +1608,29 @@
   }
 
   .lp-pr-chapters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 0;
+    overflow: visible;
   }
 
   .lp-pr-chapter-btn {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-width: 0;
     min-height: 48px;
     padding: 8px 10px;
+    gap: 2px;
   }
 
   .lp-pr-chapter-label {
     font-size: 0.875rem;
+    line-height: 1.2;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: normal;
+    word-break: normal;
   }
 
   .lp-pr-stage-actions {

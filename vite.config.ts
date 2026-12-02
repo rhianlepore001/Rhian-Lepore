@@ -1,9 +1,33 @@
+import fs from 'fs';
 import path from 'path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { publicBrowserDefines } from './scripts/publicBrowserEnv';
+
+const landingLucideIcons = new Set([
+  'arrow-right',
+  'arrow-up-right',
+  'calendar-days',
+  'check',
+  'chevron-down',
+  'clock',
+  'globe',
+  'layout-dashboard',
+  'lock',
+  'menu',
+  'message-circle',
+  'monitor',
+  'scissors',
+  'sliders-horizontal',
+  'smartphone',
+  'sparkles',
+  'star',
+  'users',
+  'wallet',
+  'x',
+]);
 
 /**
  * Identificador único de cada build. Vai para o código (`__APP_BUILD_ID__`) e para
@@ -14,6 +38,18 @@ function createBuildId(): string {
   if (process.env.APP_BUILD_ID) return process.env.APP_BUILD_ID;
   const commit = (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 8);
   return `${commit}-${Date.now().toString(36)}`;
+}
+
+function landingCriticalCssPlugin(): Plugin {
+  return {
+    name: 'landing-critical-css',
+    transformIndexHtml(html) {
+      const fonts = fs.readFileSync(path.resolve(__dirname, 'styles/landing-fonts.css'), 'utf8');
+      const sheet = fs.readFileSync(path.resolve(__dirname, 'styles/landing.css'), 'utf8')
+        .replace("@import './landing-fonts.css';\n", '');
+      return html.replace('</head>', `<style id="landing-critical">${fonts}${sheet}</style></head>`);
+    },
+  };
 }
 
 function versionFilePlugin(buildId: string): Plugin {
@@ -44,6 +80,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      landingCriticalCssPlugin(),
       versionFilePlugin(buildId),
       VitePWA({
         // 'prompt': o worker novo fica em espera até o usuário tocar em "Atualizar"
@@ -85,6 +122,23 @@ export default defineConfig(({ command, mode }) => {
     define: {
       __APP_BUILD_ID__: JSON.stringify(buildId),
       ...(runningTests ? {} : publicBrowserDefines(env))
+    },
+    build: {
+      modulePreload: false,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            const file = id.replaceAll('\\', '/');
+            if (file.includes('/node_modules/react/') || file.includes('/node_modules/react-dom/') || file.includes('/node_modules/scheduler/')) return 'react-vendor';
+            if (file.includes('/node_modules/@supabase/')) return 'supabase';
+            if (!file.includes('/lucide-react/')) return undefined;
+            if (file.includes('/createLucideIcon.js') || file.includes('/defaultAttributes.js') || /\/Icon\.js$/.test(file) || file.includes('/shared/')) return 'lucide-core';
+            const icon = file.match(/\/icons\/([a-z0-9-]+)\.js$/)?.[1];
+            if (icon && landingLucideIcons.has(icon)) return 'landing-icons';
+            return 'lucide-barrel';
+          },
+        },
+      },
     },
     resolve: {
       alias: {

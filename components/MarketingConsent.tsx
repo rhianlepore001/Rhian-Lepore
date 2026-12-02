@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { isMetaRoute, metaTracker, setMetaScope } from '../lib/metaTracking';
 import { readConsent, saveConsent, subscribeConsent, type ConsentChoice } from '../lib/marketingConsent';
 import { useMetaRegistrationStart } from '../hooks/useMetaEngagement';
+import '../styles/cookie-compact.css';
 
 export const MarketingConsent: React.FC = () => {
   const { pathname, search } = useLocation();
@@ -59,6 +60,28 @@ export const MarketingConsent: React.FC = () => {
   };
 
   if (!eligible && !legal) return null;
+
+  if (!compact && pathname === '/landing') {
+    return (
+      <section
+        ref={setBox}
+        aria-labelledby="cookie-consent-title"
+        aria-describedby="cookie-consent-description"
+        aria-label="Preferências de cookies"
+        className="cookie-banner-compact"
+      >
+        <h2 id="cookie-consent-title" className="sr-only">Cookies e privacidade</h2>
+        <p id="cookie-consent-description">
+          Cookies de medição só se você permitir.{' '}
+          <Link to="/privacidade">Política de Privacidade</Link>
+        </p>
+        <div className="cookie-actions">
+          <button type="button" onClick={() => choose('rejected')}>Recusar</button>
+          <button type="button" onClick={() => choose('accepted')}>Aceitar</button>
+        </div>
+      </section>
+    );
+  }
 
   if (compact) {
     return (

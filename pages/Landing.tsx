@@ -113,16 +113,7 @@ export const Landing = () => {
   const storyReveal = useInViewReveal<HTMLElement>(0.12);
 
   useEffect(() => {
-    const boot = document.getElementById('landing-boot');
-    const img = document.querySelector('.landing-hero .landing-phone img');
-    if (!boot || !(img instanceof HTMLImageElement)) return undefined;
-    const hide = () => boot.setAttribute('data-ready', '');
-    if (img.complete && img.naturalWidth > 0) {
-      hide();
-      return undefined;
-    }
-    img.addEventListener('load', hide, { once: true });
-    return () => img.removeEventListener('load', hide);
+    document.getElementById('landing-boot')?.setAttribute('hidden', '');
   }, []);
   useMetaLandingEngagement(trackingNiche);
   useMetaSectionViews(trackingNiche);
@@ -130,7 +121,9 @@ export const Landing = () => {
 
   useEffect(() => {
     const root = document.documentElement;
-    const previousSurface = root.dataset.surface;
+    const bootstrapped = root.hasAttribute('data-surface-boot');
+    root.removeAttribute('data-surface-boot');
+    const previousSurface = bootstrapped ? undefined : root.dataset.surface;
     const previousTitle = document.title;
     const themeColor = document.querySelector('meta[name="theme-color"]');
     const previousColor = themeColor?.getAttribute('content');

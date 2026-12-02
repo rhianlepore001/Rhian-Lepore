@@ -16,6 +16,20 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 
 const root = ReactDOM.createRoot(rootElement);
 const isSiteEntry = () => /^#\/site(?:\/|-demo\/|-preview(?:$|\?))/.test(window.location.hash) || (window.location.pathname.startsWith('/s/') && !window.location.hash);
+const isLandingEntry = () => {
+  const hash = window.location.hash;
+  return !hash || hash === '#' || hash.startsWith('#/landing');
+};
+const ensureAppFonts = () => {
+  if (isLandingEntry() || isSiteEntry() || document.getElementById('agendix-app-fonts')) return;
+  const link = document.createElement('link');
+  link.id = 'agendix-app-fonts';
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap';
+  document.head.appendChild(link);
+};
+ensureAppFonts();
+window.addEventListener('hashchange', ensureAppFonts);
 const isEstablishmentEntry = isSiteEntry();
 if (isEstablishmentEntry) {
   document.documentElement.dataset.establishment = 'dark';

@@ -285,7 +285,7 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
                         <div className="lp-scene-trust">
                           <strong>
                             <Star size={13} fill="currentColor" aria-hidden="true" />
-                            {(data.rating ?? 4.9).toFixed(1).replace('.', ',')} · {data.reviewCount} avaliações
+                            Nota de exemplo
                           </strong>
                           <span aria-hidden="true">|</span>
                           <span>

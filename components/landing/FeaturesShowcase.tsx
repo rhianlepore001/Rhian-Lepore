@@ -119,7 +119,7 @@ export function FeaturesShowcase({
   const managed = STEPS.filter(step => step.management);
   const current = STEPS.find(step => step.id === active) ?? STEPS[0];
   const currentManaged = managed.find(step => step.id === management) ?? managed[0];
-  const [desktop, setDesktop] = useState(false);
+  const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
     const query = window.matchMedia('(min-width: 1024px)');
     const apply = () => setDesktop(query.matches);

@@ -36,27 +36,46 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="AgendiX">
   <link rel="stylesheet" href="/design-system/tokens.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link id="agendix-app-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap"></noscript>
   <script>
     (function () {
       var hash = location.hash;
       var landing = !hash || hash === '#' || hash.indexOf('#/landing') === 0 || location.pathname === '/landing';
-      if (!landing) {
-        document.documentElement.setAttribute('data-app', '');
+      if (landing) {
+        var root = document.documentElement;
+        root.setAttribute('data-surface', 'marketing');
+        root.setAttribute('data-surface-boot', '');
+        root.style.backgroundColor = '#fff';
+        root.style.color = '#202833';
+        var theme = document.querySelector('meta[name="theme-color"]');
+        if (theme) theme.setAttribute('content', '#ffffff');
+        [['/landing/fonts/chivo-latin-variable.woff2', 'font'], ['/landing/fonts/plus-jakarta-latin-variable.woff2', 'font']].forEach(function (item) {
+          var link = document.createElement('link');
+          link.rel = 'preload';
+          link.href = item[0];
+          link.as = item[1];
+          if (item[1] === 'font') { link.type = 'font/woff2'; link.crossOrigin = 'anonymous'; }
+          document.head.appendChild(link);
+        });
+        var hideBoot = function () {
+          var boot = document.getElementById('landing-boot');
+          if (boot) boot.hidden = true;
+        };
+        requestAnimationFrame(function () { requestAnimationFrame(hideBoot); });
         return;
       }
-      [['/landing/fonts/chivo-latin-variable.woff2', 'font'], ['/landing/fonts/plus-jakarta-latin-variable.woff2', 'font']].forEach(function (item) {
+      document.documentElement.setAttribute('data-app', '');
+      ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].forEach(function (href) {
         var link = document.createElement('link');
-        link.rel = 'preload';
-        link.href = item[0];
-        link.as = item[1];
-        if (item[1] === 'font') { link.type = 'font/woff2'; link.crossOrigin = 'anonymous'; }
-        else link.setAttribute('fetchpriority', 'high');
+        link.rel = 'preconnect';
+        link.href = href;
+        if (href.indexOf('gstatic') !== -1) link.crossOrigin = 'anonymous';
         document.head.appendChild(link);
       });
+      var fonts = document.createElement('link');
+      fonts.id = 'agendix-app-fonts';
+      fonts.rel = 'stylesheet';
+      fonts.href = 'https://fonts.googleapis.com/css2?family=Chivo:wght@700;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap';
+      document.head.appendChild(fonts);
     })();
   </script>
   <style>
@@ -79,7 +98,25 @@
       margin-inline: auto;
       pointer-events: none;
     }
-    html[data-app] #landing-boot { display: none; }
+    html[data-app] #landing-boot,
+    #landing-boot[hidden] { display: none !important; }
+    html[data-surface="marketing"],
+    html[data-surface="marketing"] body {
+      background: #fff !important;
+      background-color: #fff !important;
+      color: #202833 !important;
+    }
+    html[data-surface="marketing"] #root > [role="status"] {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
     #landing-boot img {
       display: block;
       width: 100%;

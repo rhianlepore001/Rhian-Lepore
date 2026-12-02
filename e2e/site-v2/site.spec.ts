@@ -403,6 +403,123 @@ test('a landing bare cabe na tela, mostra o celular com cookies e não rola para
   expect(motion === 'none' || motion === 'missing' || motion === '').toBe(true);
 });
 
+test('o convite da landing tem contraste, fundo claro e capítulos inteiros', async ({ page }) => {
+  const fontRequests: string[] = [];
+  page.on('request', request => {
+    if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) fontRequests.push(request.url());
+  });
+
+  const contrastOf = (foreground: string, background: string) => {
+    const channel = (value: number) => {
+      const ratio = value / 255;
+      return ratio <= 0.04045 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
+    };
+    const parts = (color: string) => color.match(/\d+/g)!.slice(0, 3).map(Number);
+    const luminance = (color: string) => {
+      const [red, green, blue] = parts(color);
+      return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue);
+    };
+    const lighter = Math.max(luminance(foreground), luminance(background));
+    const darker = Math.min(luminance(foreground), luminance(background));
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/landing', { waitUntil: 'domcontentloaded' });
+  const firstFrame = await page.evaluate(() => {
+    const boot = document.getElementById('landing-boot');
+    return {
+      surface: document.documentElement.dataset.surface ?? '',
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      body: getComputedStyle(document.body).backgroundColor,
+      bootDisplay: boot ? getComputedStyle(boot).display : 'missing',
+    };
+  });
+  expect(firstFrame.surface).toBe('marketing');
+  expect(firstFrame.html).toBe('rgb(255, 255, 255)');
+  expect(firstFrame.body).toBe('rgb(255, 255, 255)');
+
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
+  expect(fontRequests, 'a landing não pede Google Fonts').toEqual([]);
+  const bootAfter = await page.evaluate(() => {
+    const boot = document.getElementById('landing-boot');
+    if (!boot) return 'gone';
+    const style = getComputedStyle(boot);
+    const rect = boot.getBoundingClientRect();
+    return `${style.display} ${style.visibility} ${boot.hidden} ${Math.round(rect.height)}`;
+  });
+  expect(bootAfter === 'gone' || bootAfter.startsWith('none') || bootAfter.includes('true')).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const bootAtFooter = await page.evaluate(() => {
+    const boot = document.getElementById('landing-boot');
+    if (!boot) return 0;
+    const style = getComputedStyle(boot);
+    if (style.display === 'none' || style.visibility === 'hidden') return 0;
+    const rect = boot.getBoundingClientRect();
+    return rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight ? rect.height : 0;
+  });
+  expect(bootAtFooter).toBe(0);
+
+  const readButtons = () => page.locator('a.landing-button').evaluateAll(nodes => nodes.map(node => {
+    const view = node as HTMLElement;
+    let background = getComputedStyle(view).backgroundColor;
+    let current: HTMLElement | null = view;
+    while (current && (background === 'rgba(0, 0, 0, 0)' || background === 'transparent')) {
+      current = current.parentElement;
+      background = current ? getComputedStyle(current).backgroundColor : background;
+    }
+    return { text: (view.textContent ?? '').replace(/\s+/g, ' ').trim(), color: getComputedStyle(view).color, background };
+  }));
+
+  for (const viewport of [{ width: 390, height: 844, minHeading: 24 }, { width: 1440, height: 900, minHeading: 28 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/#/landing');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const buttons = await readButtons();
+    expect(buttons.length).toBeGreaterThanOrEqual(4);
+    for (const button of buttons) {
+      expect(contrastOf(button.color, button.background), `${button.text} em ${viewport.width}`).toBeGreaterThanOrEqual(7);
+    }
+    const heading = await page.locator('#landing-close-title').evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    expect(heading, `H2 do fecho em ${viewport.width}`).toBeGreaterThanOrEqual(viewport.minHeading);
+    await page.locator('.landing-hero a.landing-button').evaluate(node => {
+      (node as HTMLElement).focus({ focusVisible: true } as FocusOptions);
+    });
+    const focus = await page.evaluate(() => {
+      const style = getComputedStyle(document.activeElement as HTMLElement);
+      return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), color: style.color, background: style.backgroundColor };
+    });
+    expect(focus.style).not.toBe('none');
+    expect(focus.width).toBeGreaterThanOrEqual(2);
+    expect(contrastOf(focus.color, focus.background), `foco em ${viewport.width}`).toBeGreaterThanOrEqual(7);
+  }
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/#/landing');
+    const chapters = page.locator('.lp-pr-chapters');
+    await chapters.scrollIntoViewIfNeeded();
+    const labels = await chapters.locator('.lp-pr-chapter-btn').evaluateAll(nodes => nodes.map(node => {
+      const label = node.querySelector('.lp-pr-chapter-label') as HTMLElement;
+      const button = node.getBoundingClientRect();
+      const box = label.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(label).lineHeight) || 18;
+      return {
+        text: label.textContent?.trim() ?? '',
+        lines: box.height / line,
+        cut: label.scrollWidth > label.clientWidth + 1 || (node as HTMLElement).scrollWidth > (node as HTMLElement).clientWidth + 1,
+        offscreen: button.left < -1 || button.right > window.innerWidth + 1,
+      };
+    }));
+    expect(labels.map(item => item.text)).toEqual(['Capa e oferta', 'Serviços', 'Antes e depois', 'Google e WhatsApp']);
+    for (const label of labels) {
+      expect(label.lines, `${label.text} em ${width}`).toBeLessThanOrEqual(2.05);
+      expect(label.cut, `${label.text} cortado em ${width}`).toBe(false);
+      expect(label.offscreen, `${label.text} fora da tela em ${width}`).toBe(false);
+    }
+  }
+});
+
 test('a demo abre o histórico da fila e a ficha do cliente dentro da simulação', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const verify = await isolate(page);

@@ -133,6 +133,12 @@ describe('site oficial', () => {
     expect(document.querySelector('[data-meta-section="feature_agenda"]')).not.toBeNull();
     expect(document.querySelector('[data-meta-section="feature_hora"]')).not.toBeNull();
   });
+  it('não apresenta a nota do site de exemplo como prova social', () => {
+    renderLanding();
+    expect(screen.queryByText(/avaliações/)).toBeNull();
+    expect(screen.queryByText('4,9')).toBeNull();
+    expect(screen.getByText('Nota de exemplo')).toBeInTheDocument();
+  });
   it('respeita movimento reduzido na folha da landing', () => {
     const css = readFileSync('styles/landing.css', 'utf8');
     expect(css).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)/);

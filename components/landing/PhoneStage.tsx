@@ -37,6 +37,17 @@ export function PhoneStage({
   }
 
   useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const drop = () => {
+      if (!media.matches) return;
+      setShot(value => (value.previous ? { ...value, previous: null } : value));
+    };
+    drop();
+    media.addEventListener('change', drop);
+    return () => media.removeEventListener('change', drop);
+  }, []);
+
+  useEffect(() => {
     if (!shot.previous) return undefined;
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {

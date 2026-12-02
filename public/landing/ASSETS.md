@@ -14,7 +14,7 @@ A landing usa Chivo (`Agendix Chivo`) nos títulos e Plus Jakarta Sans (`Agendix
 
 ## Prévias mobile com os temas do produto — 17 Nov 2026
 
-Os 12 arquivos `phone-{barber,beauty}-{agenda,booking,finance,performance,team,queue}.webp` foram capturados das telas reais da simulação em `/demo-preview#/demo/`. As imagens têm 390 × 640 px, WebP com qualidade 90 e dados fictícios. O tema Barber usa fundo escuro e dourado. O tema Beauty usa fundo claro e lilás. A moldura azul ardósia vem do CSS da landing e os pixels das telas mantêm as cores do aplicativo.
+As prévias antigas de 390 × 640 px (`phone-{barber,beauty}-{team,queue}.webp`) saíram em 1 Dez 2026. Nada no site apontava para elas, e as telas atuais são as recapturas de 990 × 2016.
 
 ## Cenas criadas para a landing — 17 Nov 2026
 

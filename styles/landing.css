@@ -126,8 +126,21 @@ html[data-surface=marketing] {
   font-size: 16px;
   font-weight: 650;
 }
+.landing a.landing-button { color: #fff; }
+.landing a.landing-button:hover,
+.landing a.landing-button:focus-visible { color: #fff; }
 .landing-button:hover { background: var(--lp-hover); }
 .landing-nav .landing-button { min-height: 40px; background: var(--lp-hover); }
+.landing a.landing-button.landing-button-light {
+  border: 1px solid var(--lp-rule);
+  background: #fff;
+  color: var(--lp-ink);
+}
+.landing a.landing-button.landing-button-light:hover,
+.landing a.landing-button.landing-button-light:focus-visible {
+  background: var(--lp-surface);
+  color: var(--lp-ink);
+}
 .landing-text-link {
   display: inline-flex;
   align-items: center;
@@ -316,6 +329,7 @@ html[data-surface=marketing] {
 
 .landing-story, .landing-faq { background: var(--lp-surface); }
 .landing-story, .landing-onboarding, .landing-faq { padding: 72px 0; border-bottom: 1px solid var(--lp-rule); }
+.landing-story { padding-bottom: 28px; }
 .landing-onboarding, .landing-faq { background: #fff; }
 .landing-founder { display: flex; align-items: center; gap: 16px; }
 .landing-monogram {
@@ -353,10 +367,11 @@ html[data-surface=marketing] {
 
 .landing-finale { background: var(--lp-ink); color: #fff; }
 .landing-close { padding: 72px 0 28px; }
-.landing-close h2, .landing-close p { color: #fff; }
+.landing-close h2 { color: #fff; font-size: clamp(1.5rem, 2.2vw + 0.6rem, 2rem); line-height: 1.1; }
 .landing-close p { margin-top: 10px; color: var(--lp-on-dark); font-size: 16px; }
-.landing-close .landing-button { background: #fff; color: var(--lp-ink); }
-.landing-close .landing-button:hover { background: var(--lp-surface); }
+.landing-close a.landing-button { background: #fff; color: var(--lp-ink); }
+.landing-close a.landing-button:hover,
+.landing-close a.landing-button:focus-visible { background: var(--lp-surface); color: var(--lp-ink); }
 .landing-footer { padding: 8px 0 calc(var(--cookie-space, 0px) + 28px); border-top: 1px solid rgba(255, 255, 255, .12); }
 .landing-footer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; color: var(--lp-on-dark); font-size: 16px; }
 .landing-footer nav { display: flex; flex-wrap: wrap; gap: 14px 18px; }

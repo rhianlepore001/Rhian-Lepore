@@ -16,6 +16,7 @@ import {
   reminderProgress,
 } from '@/utils/tomorrowReminders';
 import { markAppointmentWhatsAppReminderKeepalive, type TomorrowReminderRow } from '@/services/tomorrowReminders';
+import { isDemoMode } from '@/lib/demo/mode';
 import type { WhatsAppRegion, WhatsAppTheme } from '@/utils/whatsappTemplates';
 
 export interface TomorrowRemindersCardProps {
@@ -61,7 +62,7 @@ export const TomorrowRemindersCard: React.FC<TomorrowRemindersCardProps> = ({
   const { templates } = useWhatsAppTemplates();
   const { showToast } = useToast();
   const { data, isError, refetch, mark, rememberLocally, confirmSaved } = useTomorrowReminders();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => isDemoMode());
   const theme: WhatsAppTheme = userType === 'beauty' ? 'beauty' : 'barber';
   const whatsAppRegion: WhatsAppRegion = region === 'PT' ? 'PT' : 'BR';
   const disabled = templates.appointment_reminder?.enabled === false;

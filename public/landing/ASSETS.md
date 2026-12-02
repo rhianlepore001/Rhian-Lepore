@@ -1,14 +1,14 @@
 # Assets da landing v2
 
-## Telas do app — 1 Dez 2026
+## Telas do app — 2 Dez 2026
 
-Os arquivos `phone-{barber,beauty}-{booking,agenda,dashboard,finance,clientes,fila,commissions,performance}.webp` foram recapturados da simulação local (`/#/demo/...`) em viewport 330×672 CSS, `deviceScaleFactor` 3 (990×2016). A barra “Simulação” ficou oculta só no momento da captura. A agenda esconde o cartão de lembretes quando a consulta falha por falta de rede, para a grade do dia aparecer. O agendamento mostra a lista de serviços, com as fotos do espaço recolhidas. Comissões vêm de `financeiro?tab=commissions` e resultados por hora de `resultados-por-hora`. WebP qualidade 74. Não são métricas de um cliente real.
+O hero e a primeira pintura usam o Início (`phone-{barber,beauty}-dashboard.webp` e a variante `-lcp` de 400×814). Clientes (`phone-{barber,beauty}-clientes.webp`) mostra o filtro Inativo, com a última visita há mais de 35 dias. As demais telas `phone-{barber,beauty}-{booking,agenda,finance,fila,commissions,performance}.webp` continuam as de 1 Dez 2026. Capturas novas em viewport 390×794 CSS, mesma proporção 990×2016, WebP qualidade 74, pela rota `/demo-preview` (sem a barra “Simulação”), relógio fixo em 11:30 de Brasília. Não são métricas de um cliente real.
 
-Os vídeos `demo-book-barber.mp4` e `demo-book-beauty.mp4` são a demonstração real, mudos, cerca de 11,6 s, 390×794, H.264, sem faixa de áudio. O pôster é a própria tela de agendamento.
+Os vídeos `demo-site-barber.mp4` e `demo-site-beauty.mp4` percorrem o site Presença de demonstração (`/#/site/demo-corte-fino` e `/#/site/demo-studio-aurora`): capa, serviços, equipe e avaliações, com o botão de agendar. Cerca de 13,5 s, 390×794, H.264, sem faixa de áudio. O pôster é `phone-{barber,beauty}-site.webp`, a capa do site. Quem prefere menos movimento vê só o pôster. Os vídeos antigos do agendamento (`demo-book-*`) saíram.
 
 A landing usa Chivo (`Agendix Chivo`) nos títulos e Plus Jakarta Sans (`Agendix Jakarta`) no texto. O arquivo `fonts/plus-jakarta-latin-variable.woff2` vem do Fontsource, licença em `fonts/PLUS-JAKARTA-LICENSE.txt`.
 
-`phone-barber-agenda-lcp.webp` é uma cópia menor da agenda da barbearia (400 px de largura), só para a primeira pintura. O HTML a pré-carrega e a esconde assim que a página real cobre a tela. Não é uma foto de pessoa.
+`phone-barber-dashboard-lcp.webp` e `phone-beauty-dashboard-lcp.webp` são a cópia menor do Início (400 px de largura), só para a primeira pintura. O HTML pré-carrega a da barbearia. Não é uma foto de pessoa.
 
 
 

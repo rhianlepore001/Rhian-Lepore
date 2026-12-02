@@ -72,6 +72,7 @@ async function openList() {
 
 describe('TomorrowRemindersCard', () => {
   beforeEach(() => {
+    window.location.hash = '';
     showToast.mockReset();
     openWhatsApp.mockReset();
     openWhatsApp.mockReturnValue(true);
@@ -104,6 +105,23 @@ describe('TomorrowRemindersCard', () => {
     renderCard();
     expect(await screen.findByTestId('tomorrow-reminders-empty')).toHaveTextContent('Nenhum atendimento amanhã');
     expect(screen.queryByRole('button', { name: 'Ver lista' })).not.toBeInTheDocument();
+  });
+
+  it('na simulação abre os exemplos, com horário, serviço e status do lembrete', async () => {
+    window.location.hash = '#/demo/beauty/agenda';
+    api.listTomorrowAppointmentReminders.mockResolvedValue([
+      { ...marina, client_name: 'Camila Santos', service: 'Mechas / Luzes', reminded_at: '2026-12-02T15:00:00.000Z', reminded_by_name: 'Marina Costa' },
+      { ...marina, appointment_id: 'apt-helena', client_name: 'Helena Lima', service: 'Hidratação', appointment_time: '2026-12-03T17:00:00.000Z' },
+      { ...marina, appointment_id: 'apt-renata', client_name: 'Renata Araújo', service: 'Escova', appointment_time: '2026-12-03T13:00:00.000Z' },
+    ]);
+    renderCard();
+    expect(await screen.findByRole('button', { name: 'Ocultar lista' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Camila Santos')).toBeInTheDocument();
+    expect(screen.getByText(/Mechas \/ Luzes/)).toBeInTheDocument();
+    expect(screen.getByText(/Lembrado às/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lembrar Helena Lima no WhatsApp' })).toBeInTheDocument();
+    expect(screen.queryByText('Não foi possível carregar os lembretes')).not.toBeInTheDocument();
+    window.location.hash = '';
   });
 
   it('começa recolhido e a lista abre pelo atalho', async () => {

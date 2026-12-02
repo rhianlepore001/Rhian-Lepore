@@ -359,6 +359,100 @@ export function createDemoClient() {
       case 'get_monthly_finance_history': data = []; break;
       case 'log_error': case 'generate_commission_reminders_v1': data = null; break;
       case 'fetch_queue_settings': data = { queueMode: 'shared', allowLeave: true, lateMinutes: 5 }; break;
+      case 'get_dashboard_stats': {
+        const zone = 'America/Sao_Paulo';
+        const today = getDateStringInTimeZone(new Date(), zone);
+        const shift = (isoDay: string, days: number) => {
+          const date = new Date(`${isoDay}T12:00:00-03:00`);
+          date.setUTCDate(date.getUTCDate() + days);
+          return getDateStringInTimeZone(date, zone);
+        };
+        const revenueBetween = (from: string, to: string) => t.finance_records
+          .filter(row => row.type === 'revenue')
+          .filter(row => {
+            const day = getDateStringInTimeZone(row.created_at, zone);
+            return day >= from && day <= to;
+          })
+          .reduce((sum, row) => sum + Number(row.revenue || 0), 0);
+        const recent = revenueBetween(shift(today, -6), today);
+        const previous = revenueBetween(shift(today, -13), shift(today, -7));
+        const month = today.slice(0, 7);
+        const monthRevenue = revenueBetween(`${month}-01`, today);
+        const completed = t.appointments.filter(row => row.status === 'Completed');
+        data = {
+          total_profit: monthRevenue,
+          current_month_revenue: monthRevenue,
+          weekly_growth: previous > 0 ? Math.round(((recent - previous) / previous) * 100) : 8,
+          appointments_total: t.appointments.length,
+          appointments_this_month: t.appointments.filter(row => getDateStringInTimeZone(row.appointment_time, zone).startsWith(month)).length,
+          completed_this_month: completed.filter(row => getDateStringInTimeZone(row.completed_at || row.appointment_time, zone).startsWith(month)).length,
+          has_public_bookings: t.public_bookings.length > 0,
+          account_days_old: 120,
+          avg_ticket: completed.length ? Math.round(completed.reduce((sum, row) => sum + Number(row.price || 0), 0) / completed.length) : 0,
+          top_service: t.services[0]?.name ?? '',
+          repeat_client_rate: 62,
+        };
+        break;
+      }
+      case 'list_tomorrow_appointment_reminders': {
+        const zone = 'America/Sao_Paulo';
+        const today = getDateStringInTimeZone(new Date(), zone);
+        const tomorrowDate = new Date(`${today}T12:00:00-03:00`);
+        tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+        const tomorrow = getDateStringInTimeZone(tomorrowDate, zone);
+        const upcoming = t.appointments
+          .filter(row => row.status === 'Confirmed' && getDateStringInTimeZone(row.appointment_time, zone) === tomorrow)
+          .sort((a, b) => String(a.appointment_time).localeCompare(String(b.appointment_time)))
+          .slice(0, 3);
+        data = upcoming.map((row, index) => {
+          if (!row.demo_reminder_ready) {
+            row.demo_reminder_ready = true;
+            if (index === 0) {
+              const remindedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+              row.reminded_at = remindedAt;
+              row.reminded_by = demoCompanyId();
+              row.reminded_by_name = t.team_members[0]?.name ?? null;
+              row.last_sent_at = remindedAt;
+            }
+          }
+          const professional = t.team_members.find(person => person.id === row.professional_id);
+          const client = row.clients ?? t.clients.find((person: DemoRow) => person.id === row.client_id);
+          return {
+            appointment_id: row.id,
+            appointment_time: row.appointment_time,
+            status: row.status,
+            client_name: client?.name ?? 'Cliente',
+            client_phone: client?.phone ?? null,
+            dependent_id: null,
+            attendee_name: null,
+            service: row.service ?? null,
+            professional_id: row.professional_id ?? null,
+            professional_name: professional?.name ?? null,
+            reminded_at: row.reminded_at ?? null,
+            reminded_by: row.reminded_by ?? null,
+            reminded_by_name: row.reminded_by_name ?? null,
+            last_sent_at: row.last_sent_at ?? null,
+          };
+        });
+        break;
+      }
+      case 'mark_appointment_whatsapp_reminder': {
+        const row = t.appointments.find(item => item.id === args.p_appointment_id);
+        if (!row) return Promise.resolve({ data: null, error: { message: 'reminder_not_saved' } });
+        const now = new Date().toISOString();
+        row.reminded_at = now;
+        row.reminded_by = demoCompanyId();
+        row.last_sent_at = now;
+        row.reminded_by_name = row.reminded_by_name ?? t.team_members[0]?.name ?? null;
+        data = {
+          appointment_id: row.id,
+          reminded_at: now,
+          reminded_by: row.reminded_by,
+          last_sent_at: now,
+          last_sent_by: row.reminded_by,
+        };
+        break;
+      }
       default: return unsupported(`RPC ${name}`);
     }
     return Promise.resolve(ok(data));

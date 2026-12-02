@@ -17,7 +17,7 @@ interface Step {
   eyebrow: string;
   title: string;
   description: string;
-  screen: 'booking' | 'fila' | 'clientes' | 'agenda' | 'finance' | 'commissions' | 'performance';
+  screen: 'site' | 'booking' | 'fila' | 'clientes' | 'finance' | 'commissions' | 'performance';
   route: string;
   management?: boolean;
 }
@@ -30,7 +30,7 @@ const STEPS: Step[] = [
     eyebrow: 'Site',
     title: 'Seu site, com o agendamento incluído.',
     description: 'Serviços, preços, horários, equipe e endereço viram o site da casa. O cliente escolhe o horário sozinho, pelo seu link.',
-    screen: 'booking',
+    screen: 'site',
     route: 'book/simulacao',
   },
   {
@@ -54,13 +54,13 @@ const STEPS: Step[] = [
     route: 'clientes?filter=Inativo',
   },
   {
-    id: 'agenda',
-    meta: 'feature_agenda',
-    eyebrow: 'Agenda',
-    title: 'A equipe inteira, num só lugar.',
-    description: 'Aceite ou recuse pedidos feitos pelo link e veja os horários de cada profissional.',
-    screen: 'agenda',
-    route: 'agenda',
+    id: 'hora',
+    meta: 'feature_hora',
+    eyebrow: 'Resultados por hora',
+    title: 'Quanto rende cada hora de cadeira.',
+    description: 'O faturamento do dia, as horas livres e onde ainda cabe mais um horário.',
+    screen: 'performance',
+    route: 'resultados-por-hora',
     management: true,
   },
   {
@@ -83,16 +83,6 @@ const STEPS: Step[] = [
     route: 'financeiro?tab=commissions',
     management: true,
   },
-  {
-    id: 'hora',
-    meta: 'feature_hora',
-    eyebrow: 'Resultados por hora',
-    title: 'Quanto rende cada hora de cadeira.',
-    description: 'O faturamento do dia, as horas livres e onde ainda cabe mais um horário.',
-    screen: 'performance',
-    route: 'resultados-por-hora',
-    management: true,
-  },
 ];
 
 const screenFile = (niche: Niche, screen: Step['screen']) => `/landing/phone-${niche}-${screen}.webp`;
@@ -113,7 +103,7 @@ export function FeaturesShowcase({
   onOpen: (route: string) => (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const [active, setActive] = useState('booking');
-  const [management, setManagement] = useState('agenda');
+  const [management, setManagement] = useState('hora');
   const refs = useRef<Record<string, HTMLElement | null>>({});
   const primary = STEPS.filter(step => !step.management);
   const managed = STEPS.filter(step => step.management);
@@ -147,7 +137,7 @@ export function FeaturesShowcase({
       mode={phoneMode}
       src={screenFile(niche, step.screen)}
       alt={`${step.eyebrow} do AgendiX com dados fictícios de ${businessName}`}
-      videoSrc={video ? `/landing/demo-book-${niche}.mp4` : undefined}
+      videoSrc={video ? `/landing/demo-site-${niche}.mp4` : undefined}
     />
   );
 

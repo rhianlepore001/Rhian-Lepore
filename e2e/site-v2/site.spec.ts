@@ -295,6 +295,10 @@ for (const width of [320, 390, 768, 1440]) {
     await expect(page.locator('.landing-hero .landing-button').first()).toBeInViewport();
     await expect(page.locator('.landing-hero .landing-phone')).toBeInViewport();
     await expect(page.locator('.landing-demo-poster img')).toHaveAttribute('src', '/landing/phone-barber-booking.webp');
+    const siteVideo = page.locator('#produto video').first();
+    await expect(siteVideo).toHaveAttribute('poster', /\/landing\/phone-barber-site\.webp$/);
+    await expect(siteVideo).not.toHaveAttribute('autoplay');
+    expect(await siteVideo.evaluate(node => node.getAttribute('src'))).toBeNull();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await page.locator('meta[name="viewport"]').getAttribute('content')).not.toContain('user-scalable=no');
 
@@ -349,6 +353,25 @@ for (const width of [320, 390, 768, 1440]) {
       await expect(page.locator('.landing-hero .landing-button')).toHaveAttribute('href', '/#/register?type=beauty');
     }
     expect(runtimeErrors).toEqual([]);
+  });
+}
+
+for (const width of [360, 412]) {
+  test(`landing sem rolagem horizontal em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/#/landing');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.locator('#gestao').scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Ver tela de Financeiro' }).click();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.getByRole('button', { name: 'Ver tela de Comissões' }).click();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.locator('#clientes').scrollIntoViewIfNeeded();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.getByRole('group', { name: 'Seu tipo de negócio' }).getByRole('button', { name: 'Salão de beleza', exact: true }).click();
+    expect(await overflow()).toBeLessThanOrEqual(1);
   });
 }
 
@@ -538,7 +561,7 @@ test('o convite da landing tem contraste, fundo claro e capítulos inteiros', as
   expect(firstFrame.html).toBe('rgb(255, 255, 255)');
   expect(firstFrame.body).toBe('rgb(255, 255, 255)');
   expect(firstFrame.title).toContain('Faça a sua barbearia crescer.');
-  expect(firstFrame.image).toContain('phone-barber-agenda-lcp.webp');
+    expect(firstFrame.image).toContain('phone-barber-dashboard-lcp.webp');
   expect(firstFrame.imageHeight).toBeGreaterThan(40);
 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
@@ -674,7 +697,7 @@ test('a dobra estática não baixa o app e não desloca o hero', async ({ page }
   expect(before.title).toContain('Faça a sua barbearia crescer.');
   expect(before.lede).toBe(true);
   expect(before.cta).toBe(true);
-  expect(before.image).toContain('phone-barber-agenda-lcp.webp');
+  expect(before.image).toContain('phone-barber-dashboard-lcp.webp');
   expect(before.html).toBe('rgb(255, 255, 255)');
   expect(before.loading).toBe(false);
   expect(before.h1 && before.ctaBox && before.phone).toBeTruthy();

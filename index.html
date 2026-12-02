@@ -6,7 +6,7 @@
   <meta charset="UTF-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <link rel="preload" as="image" href="/landing/phone-barber-agenda-lcp.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="/landing/phone-barber-dashboard-lcp.webp" fetchpriority="high">
   <title>AgendiX — Agenda e gestão para barbearias e salões</title>
   <meta name="description" content="Agenda, agendamento online, financeiro e equipe para barbearias e salões. Conheça o AgendiX em uma simulação interativa e crie sua conta grátis.">
   <meta name="theme-color" content="#121212">
@@ -911,7 +911,7 @@
             </div>
           </div>
           <div class="landing-hero-product">
-            <p class="landing-fictitious">Agenda de exemplo · Dados fictícios</p>
+            <p class="landing-fictitious">Início de exemplo · Dados fictícios</p>
             <div class="landing-phone-slot">
               <div class="landing-toast" role="status">
                 <p>Novo agendamento · exemplo</p>
@@ -922,7 +922,7 @@
                 <span class="landing-phone-island" aria-hidden="true"></span>
                 <div class="landing-phone-screen">
                   <div class="landing-phone-current">
-                    <img id="landing-lcp" src="/landing/phone-barber-agenda-lcp.webp" alt="Agenda do AgendiX com dados fictícios de Barbearia Corte Fino" width="400" height="814" data-capture-width="330" fetchpriority="high" decoding="sync">
+                    <img id="landing-lcp" src="/landing/phone-barber-dashboard-lcp.webp" alt="Início do AgendiX com dados fictícios de Barbearia Corte Fino" width="400" height="814" data-capture-width="330" fetchpriority="high" decoding="sync">
                   </div>
                 </div>
               </div>
@@ -970,12 +970,12 @@
         if (spans[0]) spans[0].textContent = beauty ? 'Faça o seu' : 'Faça a sua';
         if (spans[1]) spans[1].textContent = beauty ? 'salão crescer.' : 'barbearia crescer.';
         var image = document.getElementById('landing-lcp');
-        var nextSrc = beauty ? '/landing/phone-beauty-agenda.webp' : '/landing/phone-barber-agenda-lcp.webp';
+        var nextSrc = beauty ? '/landing/phone-beauty-dashboard-lcp.webp' : '/landing/phone-barber-dashboard-lcp.webp';
         if (image && image.getAttribute('src').indexOf(nextSrc) === -1) {
           image.src = nextSrc;
           image.alt = beauty
-            ? 'Agenda do AgendiX com dados fictícios de Studio Aurora'
-            : 'Agenda do AgendiX com dados fictícios de Barbearia Corte Fino';
+            ? 'Início do AgendiX com dados fictícios de Studio Aurora'
+            : 'Início do AgendiX com dados fictícios de Barbearia Corte Fino';
         }
         shell.querySelector('.landing-hero').setAttribute('data-niche', beauty ? 'beauty' : 'barber');
         shell.querySelectorAll('[data-shell-niche]').forEach(function (button) {

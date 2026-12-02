@@ -75,6 +75,7 @@ export function PhoneStage({
   }, [videoSrc]);
 
   const animating = Boolean(shot.previous) && !videoSrc;
+  const allowMotion = !reducedMotion();
 
   return (
     <div className="landing-phone" data-mode={mode}>
@@ -87,6 +88,7 @@ export function PhoneStage({
                 videoRef.current = node;
                 node?.setAttribute('muted', '');
               }}
+              autoPlay={allowMotion}
               muted
               playsInline
               loop

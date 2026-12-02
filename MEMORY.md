@@ -9,6 +9,10 @@
 
 ---
 
+## Landing — mídia e lembretes da simulação (2 Dez 2026, rascunho)
+
+Branch `cursor/landing-midia-demo-b387`, PR em rascunho contra `main`, sem merge e sem deploy. O hero e a primeira pintura passam a ser o Início (próximo atendimento e resumo do dia), nos dois nichos, com variante leve de 400 px. O passo “Seu site, com o agendamento incluído.” mostra um vídeo mudo do site Presença de demonstração (capa, serviços, equipe, avaliações e o botão de agendar); com menos movimento, fica o pôster. No bloco da equipe, a primeira tela é Resultados por hora; a Agenda saiu desse carrossel. Clientes mostra o filtro Inativo. Na simulação, os lembretes de amanhã e a dica do Início usam dados locais e não chamam o backend; quem está logado continua igual. Login, cadastro, onboarding, Stripe, `api/`, banco, migrations e RLS intocados. `graphify` não está instalado neste ambiente.
+
 ## Presença — redesign r3 no site público (2 Dez 2026, rascunho)
 
 Branch `cursor/presenca-redesign-r3-a493`, PR #271 em rascunho contra `main`, sem merge e sem deploy. O site público (`SiteView` + `styles/establishment.css`) ganha carrossel de serviços com foto grande e botão que abre o agendamento já com o serviço, carrossel de avaliações, fileira compacta da equipe e mosaico com lightbox em tela cheia. Movimento só com `transform`/`opacity`; `prefers-reduced-motion` volta para rolagem nativa. Selos de demonstração, barra «Agendar agora» e fotos/logos que já estavam no repo ficam. Serviço sem foto começa pelo nome, sem a faixa de 192 px. A «Barba» da demo usa a foto da navalha (`galeria-05.webp`); o retrato fica só no André. No celular, a seção de avaliações reserva 69 px acima da barra fixa. Login, cadastro, onboarding, Stripe, `api/`, banco, migrations e RLS intocados. `graphify` não está instalado neste ambiente.

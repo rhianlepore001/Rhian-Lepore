@@ -171,6 +171,16 @@ export function createDemoSeed(niche: 'barber' | 'beauty'): DemoTables {
     const client = clients[clientIndex];
     appointments.push({ ...common, id: id(niche, sequence++), client_id: client.id, clients: client, professional_id: team[memberIndex].id, service: service.name, price: service.price, duration_minutes: service.duration_minutes, appointment_time: time, completed_at: null, status: 'Confirmed', origin: hour % 2 ? 'public' : 'internal', notes: '', payment_method: null, public_booking_id: null });
   }
+  // O relógio do celular pode passar do último horário planejado. O Início da simulação continua com quem vem a seguir.
+  const stillAhead = appointments.filter(row => row.status === 'Confirmed' && dayString(new Date(row.appointment_time)) === today && new Date(row.appointment_time).getTime() >= now.getTime() - 20 * 60_000).length;
+  for (let extra = stillAhead; extra < 2; extra++) {
+    const client = clients[extra === 0 ? 3 : 4];
+    const member = team[extra % team.length];
+    const service = services[(extra + 1) % services.length];
+    const candidate = new Date(now.getTime() + (35 + extra * 50) * 60_000);
+    const appointmentTime = dayString(candidate) === today ? candidate.toISOString() : at(today, 23, extra === 0 ? 10 : 40);
+    appointments.push({ ...common, id: id(niche, sequence++), client_id: client.id, clients: client, professional_id: member.id, service: service.name, price: service.price, duration_minutes: service.duration_minutes, appointment_time: appointmentTime, completed_at: null, status: 'Confirmed', origin: 'internal', notes: '', payment_method: null, public_booking_id: null });
+  }
 
   // Mês anterior proporcional (~85% do faturamento do mês atual) para comparação sempre positiva e realista.
   const currentMonthRevenue = finance

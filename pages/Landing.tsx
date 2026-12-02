@@ -297,7 +297,7 @@ export const Landing = () => {
               </div>
             </div>
             <div className="landing-hero-product">
-              <p className="landing-fictitious">Agenda de exemplo · Dados fictícios</p>
+              <p className="landing-fictitious">Início de exemplo · Dados fictícios</p>
               <div className="landing-phone-slot">
                 <div className={noticeOn ? 'landing-toast agx-ios-notif-in' : 'landing-toast'} role="status">
                   <p>{scene.notice[0]}</p>
@@ -307,8 +307,8 @@ export const Landing = () => {
                 <PhoneStage
                   mode={phoneMode}
                   eager
-                  src={screenSrc(niche, 'agenda')}
-                  alt={`Agenda do AgendiX com dados fictícios de ${businesses[niche]}`}
+                  src={screenSrc(niche, 'dashboard')}
+                  alt={`Início do AgendiX com dados fictícios de ${businesses[niche]}`}
                 />
               </div>
             </div>

@@ -74,9 +74,7 @@ interface LandingShellBridgeProps {
   onScroll: (id: string) => void;
 }
 
-const heroSrc = (niche: Niche) => niche === 'barber'
-  ? '/landing/phone-barber-agenda-lcp.webp'
-  : '/landing/phone-beauty-agenda.webp';
+const heroSrc = (niche: Niche) => `/landing/phone-${niche}-dashboard-lcp.webp`;
 
 export function LandingShellBridge({
   shell, niche, line1, line2, signupHref, bookingDemoHref, phoneMode, menu, setMenu, notice, businessName, onNiche, onCta, onDemo, onWhatsApp, onScroll,
@@ -90,7 +88,7 @@ export function LandingShellBridge({
     const image = shell.querySelector<HTMLImageElement>('#landing-lcp');
     const src = heroSrc(niche);
     if (image && !image.src.endsWith(src)) image.src = src;
-    if (image) image.alt = `Agenda do AgendiX com dados fictícios de ${businessName}`;
+    if (image) image.alt = `Início do AgendiX com dados fictícios de ${businessName}`;
     shell.querySelectorAll<HTMLAnchorElement>('[data-shell-signup]').forEach(link => {
       if (link.getAttribute('href') !== signupHref) link.setAttribute('href', signupHref);
     });

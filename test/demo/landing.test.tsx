@@ -35,7 +35,11 @@ describe('site oficial', () => {
     expect(html).toContain('barbearia crescer.');
     expect(html).toContain('Agenda online no seu site. O cliente marca pelo link.');
     expect(html).toContain('Crie sua conta grátis');
-    expect(html).toContain('/landing/phone-barber-agenda-lcp.webp');
+    expect(html).toContain('/landing/phone-barber-dashboard-lcp.webp');
+    expect(html).toContain('Início de exemplo · Dados fictícios');
+    expect(html).toContain('Início do AgendiX com dados fictícios de Barbearia Corte Fino');
+    expect(html).not.toContain('phone-barber-agenda-lcp.webp');
+    expect(html).not.toContain('Agenda de exemplo');
     expect(html).not.toContain('fonts.googleapis');
     expect(html).not.toContain('fonts.gstatic');
     expect(entry).toContain("import('./entries/mountLanding')");
@@ -86,8 +90,19 @@ describe('site oficial', () => {
     expect(video).toHaveAttribute('muted');
     expect(video).toHaveAttribute('playsinline');
     expect(video).toHaveAttribute('loop');
-    expect(video?.getAttribute('poster')).toMatch(/phone-barber-booking\.webp$/);
+    expect(video?.getAttribute('poster')).toMatch(/phone-barber-site\.webp$/);
+    expect(video).toHaveAttribute('autoplay');
     expect(video).toHaveAttribute('preload', 'none');
+    expect(readFileSync('components/landing/FeaturesShowcase.tsx', 'utf8')).toContain('/landing/demo-site-${niche}.mp4');
+    expect(readFileSync('components/landing/FeaturesShowcase.tsx', 'utf8')).not.toContain('demo-book-');
+    expect(screen.queryByRole('button', { name: 'Ver tela de Agenda' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ver tela de Resultados por hora' })).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('performance'));
+    expect(within(screen.getByRole('group', { name: 'Telas de gestão' })).getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Ver tela de Resultados por hora',
+      'Ver tela de Financeiro',
+      'Ver tela de Comissões',
+    ]);
     await userEvent.click(screen.getByRole('button', { name: 'Ver tela de Comissões' }));
     expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('commissions'));
     await userEvent.click(screen.getByRole('button', { name: 'Ver tela de Resultados por hora' }));
@@ -112,7 +127,9 @@ describe('site oficial', () => {
     expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register');
     expect(hero?.querySelector('.landing-hero-atmosphere')).toBeNull();
     expect(hero?.querySelector('.landing-phone')).toHaveAttribute('data-mode', 'bare');
-    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-barber-agenda.webp');
+    expect(hero).toHaveTextContent('Início de exemplo · Dados fictícios');
+    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-barber-dashboard.webp');
+    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('alt', 'Início do AgendiX com dados fictícios de Barbearia Corte Fino');
     expect(hero?.querySelector('.landing-phone-island, .landing-phone-homebar, .landing-phone-btn-power')).toBeNull();
     expect(container.querySelector('#demonstracao .landing-business-selector')).toHaveAttribute('aria-label', 'Negócio da demonstração');
     const produto = container.querySelector('#produto');
@@ -121,7 +138,8 @@ describe('site oficial', () => {
     await userEvent.click(within(hero).getByRole('button', { name: 'Salão de beleza' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Faça o seu salão crescer.');
     expect(hero?.querySelector('.landing-hero-atmosphere')).toBeNull();
-    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-beauty-agenda.webp');
+    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-beauty-dashboard.webp');
+    expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('alt', 'Início do AgendiX com dados fictícios de Studio Aurora');
     expect(produto?.querySelector('.landing-team-photo')).toHaveAttribute('src', '/landing/craft-1600.webp');
     expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register?type=beauty');
     expect(hero?.querySelector('.landing-phone')).not.toBeNull();
@@ -132,7 +150,7 @@ describe('site oficial', () => {
     expect(container.querySelector('[data-meta-section="faq"]')).not.toBeNull();
     expect(container.querySelector('[data-meta-section="cta_final"]')).not.toBeNull();
     expect(container.querySelector('[data-meta-section="feature_booking"]')).not.toBeNull();
-    expect(container.querySelector('[data-meta-section="feature_agenda"]')).not.toBeNull();
+    expect(container.querySelector('[data-meta-section="feature_agenda"]')).toBeNull();
     expect(container.querySelector('[data-meta-section="feature_financeiro"]')).not.toBeNull();
     expect(container.querySelector('[data-meta-section="feature_clientes"]')).not.toBeNull();
     expect(container.querySelector('[data-meta-section="feature_comissoes"]')).not.toBeNull();
@@ -150,13 +168,15 @@ describe('site oficial', () => {
   });
   it('abre a aba da demonstração quando a linha do produto tem uma tela correspondente', async () => {
     renderLanding();
-    const agenda = screen.getByRole('link', { name: /A equipe inteira/ });
-    expect(agenda).toHaveAttribute('href', expect.stringContaining('tela=agenda'));
-    await userEvent.click(agenda);
-    expect(screen.getByRole('button', { name: /^Agenda$/ })).toHaveAttribute('aria-pressed', 'true');
+    const finance = screen.getByRole('link', { name: /O que entra, o que sai/ });
+    expect(finance).toHaveAttribute('href', expect.stringContaining('tela=finance'));
+    await userEvent.click(finance);
+    expect(screen.getByRole('button', { name: /^Financeiro$/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('link', { name: /^Resultados por hora/ })).toHaveAttribute('href', '/#/demo/barber/resultados-por-hora');
-    expect(document.querySelector('[data-meta-section="feature_agenda"]')).not.toBeNull();
+    expect(screen.getByRole('link', { name: /Quem sumiu, você chama de volta/ })).toHaveAttribute('href', expect.stringContaining('tela=clientes'));
+    expect(document.querySelector('#gestao [data-meta-section="feature_agenda"]')).toBeNull();
     expect(document.querySelector('[data-meta-section="feature_hora"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Agenda$/ })).toBeInTheDocument();
   });
   it('não apresenta a nota do site de exemplo como prova social', () => {
     renderLanding();

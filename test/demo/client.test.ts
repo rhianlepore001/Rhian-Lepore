@@ -68,6 +68,62 @@ it('encerra conexões reais ao entrar na demo por pushState', async () => {
   expect(real.auth.startAutoRefresh).toHaveBeenCalledOnce();
 });
 
+describe('início da simulação', () => {
+  it('mantém o próximo atendimento de hoje mesmo no fim da tarde', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-02T23:05:00.000Z'));
+    const { createDemoSeed } = await import('../../lib/demo/seed');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    for (const niche of ['barber', 'beauty'] as const) {
+      const soon = createDemoSeed(niche).appointments.filter(row => (
+        row.status === 'Confirmed'
+        && new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(row.appointment_time)) === today
+        && new Date(row.appointment_time).getTime() >= Date.now() - 20 * 60_000
+      ));
+      expect(soon.length, niche).toBeGreaterThanOrEqual(2);
+      expect(soon.every(row => row.clients?.name && row.service)).toBe(true);
+    }
+    vi.useRealTimers();
+  });
+});
+
+describe('dica do início na simulação', () => {
+  it('calcula a variação da semana sem chamar o backend', async () => {
+    vi.mocked(createClient).mockClear();
+    const client = createDemoClient();
+    const { data, error } = await client.rpc('get_dashboard_stats', { p_user_id: 'demo' });
+    expect(error).toBeNull();
+    expect(typeof data.weekly_growth).toBe('number');
+    expect(Number.isFinite(data.weekly_growth)).toBe(true);
+    const { dailyTipText } = await import('../../components/dashboard/DailyTipCard');
+    expect(dailyTipText(data.weekly_growth)).toEqual(expect.stringMatching(/agenda|horários/i));
+    expect(createClient).not.toHaveBeenCalled();
+  });
+});
+
+describe('lembretes de amanhã na simulação', () => {
+  it('mostra 3 clientes de amanhã do nicho, com horário, serviço e status, sem rede', async () => {
+    vi.mocked(createClient).mockClear();
+    window.location.hash = '#/demo/barber/agenda';
+    const { listTomorrowAppointmentReminders } = await import('../../services/tomorrowReminders');
+    const barber = await listTomorrowAppointmentReminders();
+    expect(createClient).not.toHaveBeenCalled();
+    expect(barber).toHaveLength(3);
+    expect(barber?.map(row => row.client_name)).toEqual(['Bruno Santos', 'Leonardo Dias', 'Felipe Lima']);
+    expect(barber?.map(row => row.service)).toEqual(['Sobrancelha', 'VIP (Corte + Barba + Sobrancelha)', 'Pigmentação']);
+    expect(barber?.every(row => row.appointment_time && row.professional_name)).toBe(true);
+    expect(barber?.filter(row => row.reminded_at).map(row => row.client_name)).toEqual(['Bruno Santos']);
+    expect(barber?.filter(row => !row.reminded_at)).toHaveLength(2);
+
+    window.location.hash = '#/demo/beauty/agenda';
+    const beauty = await listTomorrowAppointmentReminders();
+    expect(beauty?.map(row => row.client_name)).toEqual(['Camila Santos', 'Sofia Dias', 'Helena Lima']);
+    expect(beauty?.map(row => row.service)).toEqual(['Mechas / Luzes', 'Escova', 'Hidratação']);
+    expect(beauty?.filter(row => row.reminded_at)).toHaveLength(1);
+    expect(createClient).not.toHaveBeenCalled();
+  });
+});
+
 describe('vitrine de produtos na demonstração', () => {
   it('retorna apenas produtos ativos e com estoque sem expor custo nem estoque exato', async () => {
     const client = createDemoClient();

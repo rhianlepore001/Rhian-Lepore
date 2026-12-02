@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { Clients } from '../../pages/Clients';
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -112,3 +112,22 @@ it('permite recuperar uma busca vazia e acessar a ficha sem aninhar o botão do 
   fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
   expect(screen.getByRole('link', { name: 'Fernanda Carvalho' })).toBeInTheDocument();
 });
+
+it('sincroniza o filtro selecionado quando ?filter= muda na URL', async () => {
+  render(
+    <MemoryRouter initialEntries={['/clientes']}>
+      <Link to="/clientes?filter=Inativo">Ver inativos</Link>
+      <Clients />
+    </MemoryRouter>,
+  );
+
+  await screen.findByRole('heading', { name: 'Fernanda Carvalho' });
+  expect(screen.getByRole('tab', { name: 'Todos' })).toHaveAttribute('aria-selected', 'true');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Ver inativos' }));
+
+  await waitFor(() => {
+    expect(screen.getByRole('tab', { name: 'Inativo' })).toHaveAttribute('aria-selected', 'true');
+  });
+});
+

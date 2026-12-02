@@ -270,7 +270,8 @@ for (const width of [1440, 390]) {
     await prepareLandingCapture(page);
     mkdirSync(path.join(artifactsDir, 'landing-shots'), { recursive: true });
     await page.screenshot({ path: path.join(artifactsDir, `landing-shots/landing-${width}.png`), fullPage: true });
-    const resultsLink = page.locator('#produto').getByRole('link', { name: /^Resultados por hora/ });
+    const resultsLink = page.locator('#produto').getByRole('link', { name: /^Hora de cadeira/ });
+    const beautyResultsLink = page.locator('#produto').getByRole('link', { name: /^Hora de atendimento/ });
     const resultsTitle = page.getByRole('heading', { name: 'Resultados por hora', level: 1 });
     await resultsLink.click();
     await expect(page).toHaveURL('/#/demo/barber/resultados-por-hora');
@@ -279,7 +280,7 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL('/#/demo/beauty/resultados-por-hora');
     await expect(resultsTitle).toBeInViewport();
     await page.getByRole('link', { name: 'Voltar ao site do AgendiX' }).click();
-    await resultsLink.click();
+    await beautyResultsLink.click();
     await expect(resultsTitle).toBeInViewport();
   });
 }
@@ -538,7 +539,7 @@ test('o convite da landing tem contraste, fundo claro e capítulos inteiros', as
   expect(firstFrame.html).toBe('rgb(255, 255, 255)');
   expect(firstFrame.body).toBe('rgb(255, 255, 255)');
   expect(firstFrame.title).toContain('Faça a sua barbearia crescer.');
-  expect(firstFrame.image).toContain('phone-barber-agenda-lcp.webp');
+  expect(firstFrame.image).toContain('phone-barber-dashboard-lcp.webp');
   expect(firstFrame.imageHeight).toBeGreaterThan(40);
 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
@@ -674,7 +675,7 @@ test('a dobra estática não baixa o app e não desloca o hero', async ({ page }
   expect(before.title).toContain('Faça a sua barbearia crescer.');
   expect(before.lede).toBe(true);
   expect(before.cta).toBe(true);
-  expect(before.image).toContain('phone-barber-agenda-lcp.webp');
+  expect(before.image).toContain('phone-barber-dashboard-lcp.webp');
   expect(before.html).toBe('rgb(255, 255, 255)');
   expect(before.loading).toBe(false);
   expect(before.h1 && before.ctaBox && before.phone).toBeTruthy();

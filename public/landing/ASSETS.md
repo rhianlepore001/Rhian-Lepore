@@ -1,14 +1,20 @@
 # Assets da landing v2
 
+## Atualização da dobra, telas 390×794, clientes inativos e vídeos do site demo — 2 Dez 2026
+
+- **Telas do app (`phone-{barber,beauty}-{dashboard,agenda,booking,clientes,fila,finance,commissions,performance}.webp`)**: recapturadas da simulação local (`/demo-preview#/demo/{barber,beauty}/...`, relógio fixo em 18 Dez 2026 às 12:40 BRT, viewport `390×794` CSS @3x redimensionado para `990×2016`, WebP qualidade 76). O Início exibe o cartão “Próximo atendimento” preenchido, os horários seguintes lado a lado em “Depois” e os 4 KPIs do dia nos dois segmentos; Clientes exibe a aba `Inativo` ativa (>35 dias sem visita); Financeiro mostra movimento acumulado do mês (01/12 – 18/12) com saldo positivo; Comissões enquadra o bloco “Pagamento de comissão” com período, valores a pagar e equipe; Resultados por hora enquadra o card completo, dica e ocupação da equipe sem cortes.
+- **LCP do Hero (`phone-barber-dashboard-lcp.webp`)**: cópia de `600×1222` (~28 KB, WebP qualidade 74) usada no preload e `srcset` junto de `phone-barber-dashboard.webp` (`990w`), substituindo `phone-barber-agenda-lcp.webp`.
+- **Site público da demo (`phone-barber-site.webp`, `phone-beauty-site.webp`, `demo-site-barber.mp4`, `demo-site-beauty.mp4`)**: capturados diretamente de `/#/site/demo-corte-fino` e `/#/site/demo-studio-aurora` em `390×794` CSS. Na capa (pôster e abertura do vídeo), a barra fixa inferior fica oculta para não duplicar o CTA principal e surge suavemente após rolar para Serviços. Os vídeos têm 12 s, 25 fps, H.264 Main `yuv420p`, sem faixa de áudio, `-movflags +faststart`, percorrendo capa, serviços (com avanço no carrossel), antes e depois, equipe/avaliações e retorno suave ao topo; substituem `demo-book-{barber,beauty}.mp4` no bloco “Seu site, com o agendamento incluído.”. As capturas `phone-{barber,beauty}-booking.webp` permanecem para a aba “Agendamento online” da seção “Teste sem criar conta.”.
+
 ## Telas do app — 1 Dez 2026
 
 Os arquivos `phone-{barber,beauty}-{booking,agenda,dashboard,finance,clientes,fila,commissions,performance}.webp` foram recapturados da simulação local (`/#/demo/...`) em viewport 330×672 CSS, `deviceScaleFactor` 3 (990×2016). A barra “Simulação” ficou oculta só no momento da captura. A agenda esconde o cartão de lembretes quando a consulta falha por falta de rede, para a grade do dia aparecer. O agendamento mostra a lista de serviços, com as fotos do espaço recolhidas. Comissões vêm de `financeiro?tab=commissions` e resultados por hora de `resultados-por-hora`. WebP qualidade 74. Não são métricas de um cliente real.
 
-Os vídeos `demo-book-barber.mp4` e `demo-book-beauty.mp4` são a demonstração real, mudos, cerca de 11,6 s, 390×794, H.264, sem faixa de áudio. O pôster é a própria tela de agendamento.
+Os vídeos `demo-book-barber.mp4` e `demo-book-beauty.mp4` foram substituídos em 2 Dez 2026 por `demo-site-barber.mp4` e `demo-site-beauty.mp4`.
 
 A landing usa Chivo (`Agendix Chivo`) nos títulos e Plus Jakarta Sans (`Agendix Jakarta`) no texto. O arquivo `fonts/plus-jakarta-latin-variable.woff2` vem do Fontsource, licença em `fonts/PLUS-JAKARTA-LICENSE.txt`.
 
-`phone-barber-agenda-lcp.webp` é uma cópia menor da agenda da barbearia (400 px de largura), só para a primeira pintura. O HTML a pré-carrega e a esconde assim que a página real cobre a tela. Não é uma foto de pessoa.
+`phone-barber-agenda-lcp.webp` foi substituído em 2 Dez 2026 por `phone-barber-dashboard-lcp.webp` (600 px de largura). Não é uma foto de pessoa.
 
 
 

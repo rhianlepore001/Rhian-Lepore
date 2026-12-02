@@ -1831,7 +1831,7 @@
   letter-spacing:-0.01em;max-width:none;
 }
 .establishment .es-section-reviews .es-reviews figcaption{
-  display:flex;flex-wrap:wrap;align-items:baseline;gap:0;
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;
   font-size:.875rem;line-height:1.4;color:var(--es-ink);
 }
 .establishment .es-review-seal{font-weight:650;color:var(--es-ink);opacity:1}

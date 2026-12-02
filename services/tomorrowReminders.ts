@@ -44,6 +44,7 @@ export async function listTomorrowAppointmentReminders(): Promise<TomorrowRemind
     if (isMissingRpcError(error)) return null;
     throw error;
   }
+  if (data === null) return null;
   return rowsFrom(data);
 }
 

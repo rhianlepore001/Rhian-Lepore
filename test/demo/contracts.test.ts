@@ -5,6 +5,8 @@ import { fetchAvailableSlots } from '../../services/publicBooking';
 import { demoCompanyId } from '../../lib/demo/mode';
 import { createAppointment } from '../../services/scheduling';
 import { staffPerformanceResultSchema } from '../../types/staffPerformance';
+import { pickNextAppointment, pickUpcomingAfter } from '../../utils/dashboardCockpit';
+import type { DashboardAppointment } from '../../types/dashboard';
 
 beforeEach(() => { window.location.hash = '#/demo/barber'; });
 it('oferece horários no contrato usado pelo agendamento público real', async () => {
@@ -126,3 +128,45 @@ describe('comparação mensal e fila concluída ao longo do mês', () => {
     }
   });
 });
+
+describe('próximos atendimentos preenchidos no cockpit mesmo à noite', () => {
+  it('mantém próximo atendimento e ao menos 2 próximos em barber e beauty às 22:00 BRT', () => {
+    vi.useFakeTimers();
+    try {
+      const lateNightBrt = new Date('2026-08-15T01:00:00Z');
+      vi.setSystemTime(lateNightBrt);
+      const dayKey = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
+      const todayBrt = dayKey(lateNightBrt.toISOString());
+
+      for (const niche of ['barber', 'beauty'] as const) {
+        const seed = createDemoSeed(niche);
+        const todayRows: DashboardAppointment[] = seed.appointments
+          .filter(apt => dayKey(apt.appointment_time) === todayBrt)
+          .map(apt => ({
+            id: apt.id,
+            clientName: apt.clients?.name ?? 'Cliente',
+            service: apt.service,
+            time: apt.appointment_time.slice(11, 16),
+            date: todayBrt,
+            rawDate: todayBrt,
+            status: apt.status,
+            price: Number(apt.price) || 0,
+            appointment_time: apt.appointment_time,
+            professional_id: apt.professional_id ?? null,
+          }));
+
+        const completedToday = todayRows.filter(apt => apt.status === 'Completed');
+        expect(completedToday.length, `${niche} concluídos hoje`).toBeGreaterThanOrEqual(3);
+
+        const next = pickNextAppointment(todayRows, lateNightBrt);
+        expect(next, `${niche} próximo atendimento às 22h BRT`).not.toBeNull();
+
+        const upcoming = pickUpcomingAfter(todayRows, next!.id, 2);
+        expect(upcoming.length, `${niche} próximos após o próximo às 22h BRT`).toBeGreaterThanOrEqual(2);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+

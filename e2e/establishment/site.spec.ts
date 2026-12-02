@@ -113,11 +113,11 @@ for (const [niche, slug, heading, preset] of [
   ['barber', 'demo-corte-fino', /Corte preciso, barba na navalha/i, 'urban'],
   ['beauty', 'demo-studio-aurora', /Cor natural, corte com movimento/i, 'salon'],
 ] as const) {
-  test(`${niche}: público, marca própria sem AgendiX, logo, SEO e screenshots`, async ({ page }, testInfo) => {
+  test(`${niche}: público, marca própria sem AgendiX, logo, SEO e screenshots`, async ({ page }) => {
     const requests: string[] = [];
     page.on('request', request => { if (request.url().includes('.supabase.co/')) requests.push(request.url()); });
     await page.goto(`/#/site/${slug}`);
-    await expect(page.locator('h1')).toContainText(heading);
+    await expect(page.locator('.establishment h1')).toContainText(heading);
     await expect(page.locator('.establishment')).toHaveAttribute('data-preset', preset);
     await expect(page.locator('.es-demo')).toContainText('fictícios');
     await expect(page.locator('body')).not.toContainText(/agendix/i);
@@ -131,13 +131,14 @@ for (const [niche, slug, heading, preset] of [
     const width = page.viewportSize()!.width;
     const height = page.viewportSize()!.height;
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if (testInfo.project.name.startsWith('mobile')) {
+    if (width < 768) {
       await expect(page.locator('.es-hero-media')).toBeInViewport();
       await expect(page.locator('.es-sticky')).toBeVisible();
       await expect(page.locator('.es-header-cta .es-button')).toBeHidden();
       const services = await page.locator('#services h2').boundingBox();
       expect(services, 'a dobra precisa mostrar um indício da seção Serviços').toBeTruthy();
       expect(services!.y).toBeLessThan(height - 70);
+      await expect(page.locator('.es-sticky .es-button')).toBeInViewport();
     } else {
       await expect(page.locator('.es-sticky')).toBeHidden();
       await expect(page.locator('.es-header-nav')).toBeVisible();
@@ -147,9 +148,8 @@ for (const [niche, slug, heading, preset] of [
       const servicesX = (await page.locator('#services h2').boundingBox())!.x;
       expect(Math.abs(heroX - headerX)).toBeLessThan(3);
       expect(Math.abs(servicesX - headerX)).toBeLessThan(3);
+      await expect(page.locator('.es-hero-actions .es-button')).toBeInViewport();
     }
-    if (testInfo.project.name.startsWith('desktop')) await expect(page.locator('.es-hero-actions .es-button')).toBeInViewport();
-    else await expect(page.locator('.es-sticky .es-button')).toBeInViewport();
     await expect(page.locator('.es-wordmark')).toContainText(niche === 'barber' ? 'Corte Fino' : 'Studio Aurora');
     await expect(page.locator('.es-offer')).not.toContainText(/oferta na primeira visita/i);
     if (niche === 'beauty') await expect(page.locator('.es-offer')).toContainText('Hidratação de presente');
@@ -191,7 +191,7 @@ for (const [niche, slug, heading, preset] of [
 
     // Página de serviço
     await page.locator('.es-service-more').first().click();
-    await expect(page.locator('h1')).toContainText(niche === 'barber' ? 'Corte masculino' : 'Corte feminino');
+    await expect(page.locator('.establishment h1')).toContainText(niche === 'barber' ? 'Corte masculino' : 'Corte feminino');
     await expect(page.getByRole('heading', { name: 'O que inclui' })).toBeVisible();
     await expect(page.locator('body')).not.toContainText(/agendix/i);
     const crumbBox = await page.locator('.es-breadcrumb a').boundingBox();
@@ -229,11 +229,15 @@ test('oferta e profissional conservam contexto sem aplicar desconto fictício', 
 
 test('cadastro mínimo e fotos de celular continuam um site, não um app', async ({ page }, testInfo) => {
   await page.goto('/#/site/demo-barbearia-do-bairro');
-  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('.establishment h1')).toBeVisible();
   await expect(page.locator('.es-demo')).toContainText('fictícios');
   await expect(page.locator('#team')).toHaveCount(0);
   await expect(page.locator('#gallery')).toHaveCount(0);
   await expect(page.locator('#reviews')).toHaveCount(0);
+  const barba = page.locator('.es-section-services article').filter({ hasText: 'Barba' });
+  await expect(barba.locator('.es-service-shot')).toHaveCount(0);
+  await expect(barba.getByRole('heading', { name: 'Barba' })).toBeVisible();
+  await expect(page.locator('.es-section-services article').filter({ hasText: 'Corte' }).locator('.es-service-shot')).toHaveCount(1);
   const width = page.viewportSize()!.width;
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await capture(page, `minimal-${width}-fold`);
@@ -245,14 +249,14 @@ test('320–430px e 768px: sem rolagem horizontal nos estilos e com logo', async
     for (const width of [320, 360, 390, 430, 768]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/#/site/${slug}`);
-      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.locator('.establishment h1')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (width === 320 || width === 768) await capture(page, `${slug}-${width}-fold`);
     }
   }
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/#/site/demo-studio-aurora/servico/d0000000-0000-4000-8002-000000000023');
-  await expect(page.locator('h1')).toContainText('Mechas e luzes');
+  await expect(page.locator('.establishment h1')).toContainText('Mechas e luzes');
   await expect(page.locator('.es-sticky')).toContainText('A partir de');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await capture(page, 'beauty-320-service');
@@ -261,7 +265,7 @@ test('320–430px e 768px: sem rolagem horizontal nos estilos e com logo', async
 test('RPCs públicas: publicação, sanitização, equipe vigente, mini mapa seguro e seções vazias', async ({ page }) => {
   const calls = await mockPublic(page);
   await page.goto('/#/site/mock-house');
-  await expect(page.locator('h1')).toHaveText('Barbearia em Pinheiros');
+  await expect(page.locator('.establishment h1')).toHaveText('Barbearia em Pinheiros');
   await expect(page).toHaveTitle(config.seoTitle);
   await expect(page.locator('#gallery')).toHaveCount(0);
   await expect(page.locator('#faq')).toHaveCount(0);
@@ -325,7 +329,7 @@ test('preset editorial clássico: identidade pergaminho, Fraunces e zero overflo
   });
   await page.goto('/#/site/mock-house');
   await expect(page.locator('.establishment')).toHaveAttribute('data-preset', 'editorial');
-  await expect(page.locator('h1')).toContainText('Barbearia clássica em Pinheiros');
+  await expect(page.locator('.establishment h1')).toContainText('Barbearia clássica em Pinheiros');
   const width = page.viewportSize()!.width;
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await capture(page, `editorial-${width}-fold`);
@@ -358,7 +362,7 @@ test('editor: prévia ao vivo, passos para leigos, localização, autosave e ras
   await page.goto('/#/site-demo/editor/barber');
   await expect(page.getByRole('heading', { name: 'Meu site', exact: true })).toBeVisible();
   const preview = page.frameLocator('iframe[title="Prévia ao vivo do meu site"]');
-  await expect(preview.locator('h1')).toBeVisible();
+  await expect(preview.locator('.establishment h1')).toBeVisible();
   if (testInfo.project.name.startsWith('mobile')) {
     const dock = await page.locator('.se-preview-stage').boundingBox();
     expect(dock?.height ?? 0).toBeGreaterThanOrEqual(300);
@@ -369,7 +373,7 @@ test('editor: prévia ao vivo, passos para leigos, localização, autosave e ras
   await page.getByRole('tab', { name: '2. Textos' }).click();
   await expect(page.getByLabel(/^Frase principal/)).toBeVisible();
   await page.getByLabel(/^Frase principal/).fill('Um corte com a sua cara.');
-  await expect(preview.locator('h1')).toHaveText('Um corte com a sua cara.');
+  await expect(preview.locator('.establishment h1')).toHaveText('Um corte com a sua cara.');
   await expect(page.locator('.se-autosave-pill')).toContainText('Salvo automaticamente');
   await capture(page, `editor-${page.viewportSize()!.width}-preview`);
 
@@ -384,7 +388,7 @@ test('editor: prévia ao vivo, passos para leigos, localização, autosave e ras
   if (testInfo.project.name.startsWith('mobile')) {
     await page.getByRole('button', { name: 'Ver em tela cheia' }).click();
     await expect(page.getByRole('button', { name: 'Voltar ao editor' })).toBeVisible();
-    await expect(preview.locator('h1')).toHaveText('Um corte com a sua cara.');
+    await expect(preview.locator('.establishment h1')).toHaveText('Um corte com a sua cara.');
     const full = await page.locator('.se-preview-stage').boundingBox();
     expect(full?.height ?? 0).toBeGreaterThanOrEqual(500);
     await capture(page, `editor-${page.viewportSize()!.width}-fullscreen`, false, true);
@@ -402,7 +406,7 @@ test('editor: prévia ao vivo, passos para leigos, localização, autosave e ras
   await scrollControlsTo(page, page.locator('.se-logo-picker'));
   await capture(page, `editor-${page.viewportSize()!.width}-logo`, false, true);
   await page.getByRole('radio', { name: 'Editorial clássico' }).click({ force: true });
-  await expect(preview.locator('h1')).toHaveText('Um corte com a sua cara.');
+  await expect(preview.locator('.establishment h1')).toHaveText('Um corte com a sua cara.');
   await expect(preview.locator('.establishment')).toHaveAttribute('data-style', 'light');
   await page.getByRole('radio', { name: 'Salão luminoso' }).evaluate(el => (el as HTMLButtonElement).click());
   await expect(preview.locator('.establishment')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
@@ -419,8 +423,8 @@ test('editor: prévia ao vivo, passos para leigos, localização, autosave e ras
   await openEditorSection(page, 'Seções e ordem da página');
   await page.getByLabel('Galeria', { exact: true }).evaluate(el => (el as HTMLInputElement).click());
   await page.getByRole('tab', { name: '4. Divulgar' }).click();
-  await expect(preview.locator('h1')).toBeVisible();
-  await expect(preview.locator('h1')).toHaveText('Um corte com a sua cara.');
+  await expect(preview.locator('.establishment h1')).toBeVisible();
+  await expect(preview.locator('.establishment h1')).toHaveText('Um corte com a sua cara.');
   await expect(preview.locator('.establishment')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(page.getByLabel('Prévia do resultado no Google')).toBeVisible();
   await expect(page.getByLabel('Prévia do resultado no Google')).toContainText('agendixstudio.com/s/demo-corte-fino');
@@ -449,7 +453,7 @@ test('painel autenticado: autosave isolado por company_id e Passo 4 acionável q
   expect(calls).toContain('establishment_sites');
   const storage = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('agendix:presence:')));
   expect(storage).toContain(`agendix:presence:draft:v1:${owner}`);
-  await expect(page.frameLocator('iframe[title="Prévia ao vivo do meu site"]').locator('h1')).toHaveText('Casa fictícia em Pinheiros.');
+  await expect(page.frameLocator('iframe[title="Prévia ao vivo do meu site"]').locator('.establishment h1')).toHaveText('Casa fictícia em Pinheiros.');
   await capture(page, `owner-editor-${page.viewportSize()!.width}-preview`, false, true);
 
   await page.getByRole('tab', { name: '4. Divulgar' }).click();

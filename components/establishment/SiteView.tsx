@@ -852,14 +852,8 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
     const hasDetails = item.includes.length > 0 || Boolean(item.audience) || Boolean(item.priceNote);
     const bookLabel = `${data.region === 'PT' ? 'Marcar' : 'Agendar'} ${item.name.trim().charAt(0).toLocaleLowerCase(data.region === 'PT' ? 'pt-PT' : 'pt-BR')}${item.name.trim().slice(1)}`;
     return (
-      <article className="es-service" data-featured={isFeatured || undefined} data-open={detailsOpen || undefined} key={item.id}>
-        {item.image ? (
-          photo(item.image, item.name, { className: 'es-service-shot', width: 640, height: 400 })
-        ) : (
-          <div className="es-photo es-service-shot es-service-shot-empty" aria-hidden="true">
-            <span>{item.category || item.name}</span>
-          </div>
-        )}
+      <article className="es-service" data-featured={isFeatured || undefined} data-open={detailsOpen || undefined} data-photo={item.image ? 'true' : 'false'} key={item.id}>
+        {item.image && photo(item.image, item.name, { className: 'es-service-shot', width: 640, height: 400 })}
         <div className="es-service-body">
           <div className="es-service-title-row">
             <h3>

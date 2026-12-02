@@ -11,7 +11,7 @@
 
 ## Presença — redesign r3 no site público (2 Dez 2026, rascunho)
 
-Branch `cursor/presenca-redesign-r3-a493`, PR em rascunho contra `main`, sem merge e sem deploy. O site público (`SiteView` + `styles/establishment.css`) ganha carrossel de serviços com foto grande e botão que abre o agendamento já com o serviço, carrossel de avaliações, fileira compacta da equipe e mosaico com lightbox em tela cheia. Movimento só com `transform`/`opacity`; `prefers-reduced-motion` volta para rolagem nativa. Selos de demonstração, barra «Agendar agora» e fotos/logos que já estavam no repo ficam. A foto de barba da demo é o mesmo arquivo do retrato do André. Login, cadastro, onboarding, Stripe, `api/`, banco, migrations e RLS intocados. `graphify` não está instalado neste ambiente.
+Branch `cursor/presenca-redesign-r3-a493`, PR #271 em rascunho contra `main`, sem merge e sem deploy. O site público (`SiteView` + `styles/establishment.css`) ganha carrossel de serviços com foto grande e botão que abre o agendamento já com o serviço, carrossel de avaliações, fileira compacta da equipe e mosaico com lightbox em tela cheia. Movimento só com `transform`/`opacity`; `prefers-reduced-motion` volta para rolagem nativa. Selos de demonstração, barra «Agendar agora» e fotos/logos que já estavam no repo ficam. Serviço sem foto começa pelo nome, sem a faixa de 192 px. A «Barba» da demo usa a foto da navalha (`galeria-05.webp`); o retrato fica só no André. No celular, a seção de avaliações reserva 69 px acima da barra fixa. Login, cadastro, onboarding, Stripe, `api/`, banco, migrations e RLS intocados. `graphify` não está instalado neste ambiente.
 
 ## Landing no ar e corte da Presença no celular (2 Dez 2026)
 

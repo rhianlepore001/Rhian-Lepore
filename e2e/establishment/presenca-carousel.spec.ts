@@ -85,6 +85,17 @@ for (const demo of demos) {
         await expect(page.locator('.es-sticky')).toBeVisible();
         const sticky = await page.locator('.es-sticky .es-button').boundingBox();
         expect(sticky!.height).toBeGreaterThanOrEqual(44);
+        expect(await page.locator('.es-section-reviews').evaluate(el => getComputedStyle(el).paddingBottom)).toBe('69px');
+        const more = page.locator('.es-section-services .es-service-more').first();
+        expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        if (demo.slug === 'demo-corte-fino') {
+          await expect(page.getByRole('img', { name: 'Barba', exact: true })).toHaveAttribute('src', /galeria-05\.webp$/);
+          await expect(page.locator('#team article').filter({ hasText: 'André Lima' }).locator('img')).toHaveAttribute('src', /servico-barba\.webp$/);
+        }
+      }
+
+      if (width >= 768) {
+        expect(await page.locator('.es-section-reviews').evaluate(el => getComputedStyle(el).paddingBottom)).not.toBe('69px');
       }
 
       await expect(page.locator('.es-header .es-brand-logo')).toHaveAttribute('src', /\.svg$/);

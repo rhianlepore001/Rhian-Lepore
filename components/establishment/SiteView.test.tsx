@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SiteView } from './SiteView';
 import { defaultConfig, type SiteConfig, type SiteData } from '../../lib/establishment/model';
+import { getDemoSite } from '../../lib/establishment/demos';
 
 const baseData: SiteData = {
   id: 'est-1',
@@ -395,6 +396,54 @@ describe('SiteView public site', () => {
 
     await new Promise(resolve => setTimeout(resolve, 220));
     expect(screen.getByText('Não foi possível carregar esta imagem.')).toBeInTheDocument();
+  });
+
+  it('serviço sem foto começa pelo nome, e um ou muitos serviços não ganham faixa vazia', () => {
+    const { container, rerender } = render(<SiteView data={baseData} config={defaultConfig(baseData)} />);
+    const cards = () => [...container.querySelectorAll('.es-section-services article')];
+
+    const withoutPhoto = cards().find(card => card.textContent?.includes('Barba completa'));
+    expect(withoutPhoto?.querySelector('.es-service-shot')).toBeNull();
+    expect(withoutPhoto).toHaveAttribute('data-photo', 'false');
+    expect(within(withoutPhoto as HTMLElement).getByRole('heading', { name: 'Barba completa' })).toBeInTheDocument();
+    expect(withoutPhoto).toHaveTextContent('30 min');
+    expect(within(withoutPhoto as HTMLElement).getByRole('button', { name: 'Agendar barba completa' })).toBeInTheDocument();
+    expect(container.querySelectorAll('.es-section-services .es-service-shot')).toHaveLength(1);
+
+    const bare = {
+      ...baseData,
+      services: baseData.services.map(service => ({ ...service, image: undefined })),
+    };
+    rerender(<SiteView data={bare} config={defaultConfig(bare)} />);
+    expect(cards()).toHaveLength(2);
+    expect(container.querySelectorAll('.es-section-services .es-service-shot')).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'Corte masculino' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Barba completa' })).toBeInTheDocument();
+
+    rerender(<SiteView data={{ ...bare, services: [bare.services[1]] }} config={defaultConfig(bare)} />);
+    expect(cards()).toHaveLength(1);
+    expect(container.querySelector('.es-section-services .es-service-shot')).toBeNull();
+    expect(screen.queryByRole('tablist', { name: 'Serviços disponíveis' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Agendar barba completa' })).toBeInTheDocument();
+
+    const many = {
+      ...baseData,
+      services: [
+        ...baseData.services,
+        { id: 'srv-3', name: 'Sobrancelha', category: 'Barba', description: 'Alinhamento.', includes: [], duration: 15, price: 20 },
+      ],
+    };
+    rerender(<SiteView data={many} config={defaultConfig(many)} />);
+    expect(cards()).toHaveLength(3);
+    expect(container.querySelectorAll('.es-section-services .es-service-shot')).toHaveLength(1);
+    expect(screen.getByRole('tablist', { name: 'Serviços disponíveis' })).toBeInTheDocument();
+
+    const demo = getDemoSite('demo-corte-fino');
+    const barba = demo?.data.services.find(service => service.name === 'Barba');
+    const andre = demo?.data.team.find(member => member.name === 'André Lima');
+    expect(barba?.image).toBe('/demo/barbearia/galeria-05.webp');
+    expect(andre?.image).toBe('/demo/barbearia/servico-barba.webp');
+    expect(barba?.image).not.toBe(andre?.image);
   });
 
   it('abre o agendamento com o serviço do cartão já escolhido', async () => {

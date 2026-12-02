@@ -27,6 +27,22 @@ vi.mock('../../lib/metaTracking', () => ({
 const renderLanding = () => render(<MemoryRouter><Landing /></MemoryRouter>);
 
 describe('site oficial', () => {
+  it('entrega a dobra no HTML e separa o chunk da landing do app', () => {
+    const html = readFileSync('index.html', 'utf8');
+    const entry = readFileSync('index.tsx', 'utf8');
+    expect(html).toContain('id="landing-shell"');
+    expect(html).toContain('Faça a sua');
+    expect(html).toContain('barbearia crescer.');
+    expect(html).toContain('Agenda online no seu site. O cliente marca pelo link.');
+    expect(html).toContain('Crie sua conta grátis');
+    expect(html).toContain('/landing/phone-barber-agenda-lcp.webp');
+    expect(html).not.toContain('fonts.googleapis');
+    expect(html).not.toContain('fonts.gstatic');
+    expect(entry).toContain("import('./entries/mountLanding')");
+    expect(entry).toContain("import('./entries/mountApp')");
+    expect(entry).not.toMatch(/from '\.\/App'/);
+  });
+
   beforeEach(() => vi.mocked(trackLandingCta).mockClear());
 
   it('dispara os seis pontos de cadastro e aponta a demonstração real', async () => {

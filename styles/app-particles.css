@@ -1,0 +1,37 @@
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -2;
+  box-shadow:
+    15vw 25vh 1px var(--particle-color),
+    85vw 15vh 1px var(--particle-color),
+    45vw 65vh 1px var(--particle-color),
+    70vw 80vh 1px var(--particle-color),
+    10vw 85vh 1px var(--particle-color),
+    90vw 50vh 1px var(--particle-color),
+    30vw 30vh 1px var(--particle-color),
+    60vw 20vh 1px var(--particle-color),
+    25vw 75vh 1px var(--particle-color),
+    80vw 90vh 1px var(--particle-color),
+    50vw 10vh 1px var(--particle-color),
+    95vw 35vh 1px var(--particle-color),
+    5vw 55vh 1px var(--particle-color),
+    40vw 95vh 1px var(--particle-color),
+    75vw 45vh 1px var(--particle-color);
+  animation: floatParticles 25s ease-in-out infinite alternate;
+}
+
+@keyframes floatParticles {
+  0% { transform: translateY(0) translateX(0); }
+  100% { transform: translateY(-30px) translateX(10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none !important; }
+}

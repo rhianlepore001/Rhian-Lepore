@@ -11,6 +11,7 @@ import {
   useMetaSectionViews,
 } from '../hooks/useMetaEngagement';
 import { LandingPresencaShowcase } from '../components/landing/LandingPresencaShowcase';
+import { LandingShellBridge } from '../components/landing/LandingShellBridge';
 import { FeaturesShowcase } from '../components/landing/FeaturesShowcase';
 import { PhoneStage, type PhoneMode } from '../components/landing/PhoneStage';
 import { useInViewReveal } from '../components/landing/useInViewReveal';
@@ -81,6 +82,11 @@ const BusinessSelector = ({ niche, label, onChange }: { niche: Niche; label: str
   </div>
 );
 
+function Fold({ shell, children }: { shell: HTMLElement | null; children: React.ReactNode }) {
+  if (shell) return <div style={{ display: 'contents' }}>{children}</div>;
+  return <main id="landing-main" tabIndex={-1}>{children}</main>;
+}
+
 export const Landing = () => {
   const [menu, setMenu] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -112,9 +118,6 @@ export const Landing = () => {
   const offerReveal = useInViewReveal<HTMLElement>(0.12);
   const storyReveal = useInViewReveal<HTMLElement>(0.12);
 
-  useEffect(() => {
-    document.getElementById('landing-boot')?.setAttribute('hidden', '');
-  }, []);
   useMetaLandingEngagement(trackingNiche);
   useMetaSectionViews(trackingNiche);
   useMetaDemoBridge(trackingNiche, interactive);
@@ -126,8 +129,7 @@ export const Landing = () => {
     const previousSurface = bootstrapped ? undefined : root.dataset.surface;
     const previousTitle = document.title;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    const previousColor = themeColor?.getAttribute('content');
-    themeColor?.setAttribute('content', '#202833');
+    themeColor?.setAttribute('content', '#ffffff');
     root.dataset.surface = 'marketing';
     const viewport = document.querySelector('meta[name="viewport"]');
     const previous = viewport?.getAttribute('content');
@@ -138,13 +140,21 @@ export const Landing = () => {
       else delete root.dataset.surface;
       if (viewport && previous !== null && previous !== undefined) viewport.setAttribute('content', previous);
       else viewport?.removeAttribute('content');
-      if (previousColor != null) themeColor?.setAttribute('content', previousColor);
+      const stillLanding = !window.location.hash || window.location.hash === '#' || window.location.hash.startsWith('#/landing');
+      if (!stillLanding) {
+        root.style.removeProperty('background-color');
+        root.style.removeProperty('color');
+        delete root.dataset.surface;
+        themeColor?.setAttribute('content', '#121212');
+      }
       document.title = previousTitle;
     };
   }, [niche]);
 
+  const shell = typeof document !== 'undefined' ? document.getElementById('landing-shell') : null;
+
   useEffect(() => {
-    if (!menu) return undefined;
+    if (shell || !menu) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenu(false);
@@ -161,7 +171,7 @@ export const Landing = () => {
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [menu]);
+  }, [menu, shell]);
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -190,9 +200,17 @@ export const Landing = () => {
     target?.focus({ preventScroll: true });
   }, [returningFromDemo]);
 
+  const choiceRef = useRef(params);
+  choiceRef.current = params;
   const updateChoice = (key: 'tipo' | 'tela', value: string) => {
-    const next = new URLSearchParams(params);
+    const hash = window.location.hash;
+    const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+    const next = new URLSearchParams(choiceRef.current);
+    new URLSearchParams(query).forEach((entry, name) => {
+      if (!next.has(name)) next.set(name, entry);
+    });
     next.set(key, value);
+    choiceRef.current = next;
     setParams(next, { replace: true });
   };
   const chooseNiche = (next: Niche) => {
@@ -219,9 +237,29 @@ export const Landing = () => {
   const onWhatsApp = () => { metaTracker.whatsAppClick(trackingNiche); };
 
   return (
-    <div className="landing" data-phone={phoneMode}>
-      <a className="landing-skip" href="#landing-main" onClick={event => { event.preventDefault(); scrollTo('landing-main'); }}>Pular para o conteúdo</a>
-      <header className="landing-nav" ref={header}>
+    <div className="landing" data-phone={phoneMode} style={shell ? { display: 'contents' } : undefined}>
+      {shell ? (
+        <LandingShellBridge
+          shell={shell}
+          niche={niche}
+          line1={scene.line1}
+          line2={scene.line2}
+          signupHref={signupHref}
+          bookingDemoHref={bookingDemoHref}
+          phoneMode={phoneMode}
+          menu={menu}
+          setMenu={setMenu}
+          notice={scene.notice}
+          businessName={businesses[niche]}
+          onNiche={chooseNiche}
+          onCta={(id, position) => trackLandingCta(id, id === 'free_trial_salon' ? 'beauty' : trackingNiche, position)}
+          onDemo={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('booking', trackingNiche); }}
+          onWhatsApp={onWhatsApp}
+          onScroll={scrollTo}
+        />
+      ) : null}
+      {!shell && <a className="landing-skip" href="#landing-main" onClick={event => { event.preventDefault(); scrollTo('landing-main'); }}>Pular para o conteúdo</a>}
+      {!shell && <header className="landing-nav" ref={header}>
         <div className="landing-wrap landing-nav-row">
           <a href="/#/landing" className="landing-brand" aria-label="AgendiX, início" onClick={() => window.scrollTo(0, 0)}>
             <img src="/landing/agendix-logo-header.webp" width="640" height="215" alt="AgendiX" decoding="async" />
@@ -243,10 +281,10 @@ export const Landing = () => {
             {menu ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
         </div>
-      </header>
+      </header>}
 
-      <main id="landing-main" tabIndex={-1}>
-        <section className="landing-hero" data-meta-section="hero" data-niche={niche} aria-labelledby="landing-title">
+      <Fold shell={shell}>
+        {!shell && <section className="landing-hero" data-meta-section="hero" data-niche={niche} aria-labelledby="landing-title">
           <div className="landing-wrap landing-hero-layout">
             <div className="landing-hero-copy">
               <h1 id="landing-title"><span>{scene.line1}</span> <span>{scene.line2}</span></h1>
@@ -276,7 +314,7 @@ export const Landing = () => {
             </div>
             <p className="landing-no-card" id="landing-trial-terms"><Check size={15} aria-hidden="true" /> {trialTerms}</p>
           </div>
-        </section>
+        </section>}
 
         <FeaturesShowcase
           niche={niche}
@@ -408,13 +446,13 @@ export const Landing = () => {
                 <a href="/#/termos">Termos de uso</a>
                 <a href="/#/privacidade">Privacidade</a>
               </nav>
-              <a href={supportHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}>Suporte no WhatsApp <ArrowRight size={16} aria-hidden="true" /></a>
+              <a href={supportHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}>Suporte no <span className="landing-keep">WhatsApp <ArrowRight size={16} aria-hidden="true" /></span></a>
               <small>© {new Date().getFullYear()} AgendiX</small>
               <small>Imagens de ambiente geradas. Telas reais do AgendiX, com dados fictícios.</small>
             </div>
           </footer>
         </div>
-      </main>
+      </Fold>
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -14,6 +15,18 @@ function createBuildId(): string {
   if (process.env.APP_BUILD_ID) return process.env.APP_BUILD_ID;
   const commit = (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 8);
   return `${commit}-${Date.now().toString(36)}`;
+}
+
+function landingCriticalCssPlugin(): Plugin {
+  return {
+    name: 'landing-critical-css',
+    transformIndexHtml(html) {
+      const fonts = fs.readFileSync(path.resolve(__dirname, 'styles/landing-fonts.css'), 'utf8');
+      const sheet = fs.readFileSync(path.resolve(__dirname, 'styles/landing.css'), 'utf8')
+        .replace("@import './landing-fonts.css';\n", '');
+      return html.replace('</head>', `<style id="landing-critical">${fonts}${sheet}</style></head>`);
+    },
+  };
 }
 
 function versionFilePlugin(buildId: string): Plugin {
@@ -44,6 +57,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      landingCriticalCssPlugin(),
       versionFilePlugin(buildId),
       VitePWA({
         // 'prompt': o worker novo fica em espera até o usuário tocar em "Atualizar"
@@ -85,6 +99,9 @@ export default defineConfig(({ command, mode }) => {
     define: {
       __APP_BUILD_ID__: JSON.stringify(buildId),
       ...(runningTests ? {} : publicBrowserDefines(env))
+    },
+    build: {
+      modulePreload: false,
     },
     resolve: {
       alias: {

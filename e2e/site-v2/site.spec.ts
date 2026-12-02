@@ -41,6 +41,7 @@ for (const width of [1280, 1440]) {
   test(`o hero usa a mesma coluna da seção seguinte em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#/landing');
+    await expect(page.locator('#landing-demo-title')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
     const box = await page.evaluate(() => {
       const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
@@ -354,8 +355,9 @@ test('a landing bare cabe na tela, mostra o celular com cookies e não rola para
   }
 
   const folds = [
+    { width: 320, height: 568, min: 0.3 },
     { width: 320, height: 640, min: 0.3 },
-    { width: 360, height: 740, min: 0.3 },
+    { width: 360, height: 740, min: 0.4 },
     { width: 390, height: 844, min: 0.4 },
   ];
   for (const fold of folds) {
@@ -427,38 +429,32 @@ test('o convite da landing tem contraste, fundo claro e capítulos inteiros', as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#/landing', { waitUntil: 'domcontentloaded' });
   const firstFrame = await page.evaluate(() => {
-    const boot = document.getElementById('landing-boot');
+    const image = document.getElementById('landing-lcp') as HTMLImageElement | null;
+    const shell = document.getElementById('landing-shell');
     return {
       surface: document.documentElement.dataset.surface ?? '',
       html: getComputedStyle(document.documentElement).backgroundColor,
       body: getComputedStyle(document.body).backgroundColor,
-      bootDisplay: boot ? getComputedStyle(boot).display : 'missing',
+      title: shell?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      image: image?.getAttribute('src') ?? '',
+      imageHeight: image ? Math.round(image.getBoundingClientRect().height) : 0,
     };
   });
   expect(firstFrame.surface).toBe('marketing');
   expect(firstFrame.html).toBe('rgb(255, 255, 255)');
   expect(firstFrame.body).toBe('rgb(255, 255, 255)');
+  expect(firstFrame.title).toContain('Faça a sua barbearia crescer.');
+  expect(firstFrame.image).toContain('phone-barber-agenda-lcp.webp');
+  expect(firstFrame.imageHeight).toBeGreaterThan(40);
 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Faça a sua barbearia crescer.');
   expect(fontRequests, 'a landing não pede Google Fonts').toEqual([]);
-  const bootAfter = await page.evaluate(() => {
-    const boot = document.getElementById('landing-boot');
-    if (!boot) return 'gone';
-    const style = getComputedStyle(boot);
-    const rect = boot.getBoundingClientRect();
-    return `${style.display} ${style.visibility} ${boot.hidden} ${Math.round(rect.height)}`;
+  const lcpAfter = await page.locator('#landing-lcp').evaluate(node => {
+    const style = getComputedStyle(node);
+    return { display: style.display, height: Math.round(node.getBoundingClientRect().height) };
   });
-  expect(bootAfter === 'gone' || bootAfter.startsWith('none') || bootAfter.includes('true')).toBe(true);
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const bootAtFooter = await page.evaluate(() => {
-    const boot = document.getElementById('landing-boot');
-    if (!boot) return 0;
-    const style = getComputedStyle(boot);
-    if (style.display === 'none' || style.visibility === 'hidden') return 0;
-    const rect = boot.getBoundingClientRect();
-    return rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight ? rect.height : 0;
-  });
-  expect(bootAtFooter).toBe(0);
+  expect(lcpAfter.display).not.toBe('none');
+  expect(lcpAfter.height).toBeGreaterThan(40);
 
   const readButtons = () => page.locator('a.landing-button').evaluateAll(nodes => nodes.map(node => {
     const view = node as HTMLElement;
@@ -539,4 +535,156 @@ test('a demo abre o histórico da fila e a ficha do cliente dentro da simulaçã
   await expect(page).toHaveURL(/#\/demo\/beauty\/clientes$/);
   await expect(page.getByRole('heading', { name: 'Beatriz Souza', exact: true })).toBeVisible();
   verify();
+});
+
+test('a dobra estática não baixa o app e não desloca o hero', async ({ page }) => {
+  test.setTimeout(90_000);
+  const scripts: string[] = [];
+  const fonts: string[] = [];
+  page.on('request', request => {
+    const url = request.url();
+    if (request.resourceType() === 'script') scripts.push(url);
+    if (/fonts\.(googleapis|gstatic)\.com/.test(url)) fonts.push(url);
+  });
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/index.tsx*', async route => {
+    await gate;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/landing', { waitUntil: 'commit' });
+  await page.waitForSelector('#landing-title');
+  await page.evaluate(() => document.fonts.ready);
+  const before = await page.evaluate(() => {
+    const box = (selector: string) => {
+      const node = document.querySelector(selector);
+      if (!node) return null;
+      const rect = node.getBoundingClientRect();
+      return { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) };
+    };
+    const status = document.querySelector('[role="status"]');
+    const statusBox = status ? (status as HTMLElement).getBoundingClientRect() : null;
+    return {
+      title: document.querySelector('#landing-shell h1')?.textContent?.replace(/\s+/g, ' ').trim(),
+      lede: document.body.innerText.includes('Agenda online no seu site. O cliente marca pelo link.'),
+      cta: document.querySelector('#landing-shell .landing-hero a.landing-button')?.textContent?.includes('Crie sua conta grátis'),
+      image: (document.getElementById('landing-lcp') as HTMLImageElement | null)?.getAttribute('src'),
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      loading: statusBox ? statusBox.width > 20 && statusBox.height > 20 : false,
+      h1: box('#landing-title'),
+      ctaBox: box('#landing-shell .landing-hero a.landing-button'),
+      phone: box('#landing-shell .landing-phone'),
+    };
+  });
+  expect(before.title).toContain('Faça a sua barbearia crescer.');
+  expect(before.lede).toBe(true);
+  expect(before.cta).toBe(true);
+  expect(before.image).toContain('phone-barber-agenda-lcp.webp');
+  expect(before.html).toBe('rgb(255, 255, 255)');
+  expect(before.loading).toBe(false);
+  expect(before.h1 && before.ctaBox && before.phone).toBeTruthy();
+  release();
+  await expect(page.getByRole('heading', { name: 'Seu site, com o agendamento incluído.' })).toBeVisible();
+  const after = await page.evaluate(() => {
+    const box = (selector: string) => {
+      const node = document.querySelector(selector)!;
+      const rect = node.getBoundingClientRect();
+      return { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) };
+    };
+    return { h1: box('#landing-title'), ctaBox: box('#landing-shell .landing-hero a.landing-button'), phone: box('#landing-shell .landing-phone') };
+  });
+  for (const key of ['h1', 'ctaBox', 'phone'] as const) {
+    expect(Math.abs(after[key].x - before[key].x), key).toBeLessThanOrEqual(1);
+    expect(Math.abs(after[key].y - before[key].y), key).toBeLessThanOrEqual(1);
+    expect(Math.abs(after[key].w - before[key].w), key).toBeLessThanOrEqual(2);
+    expect(Math.abs(after[key].h - before[key].h), key).toBeLessThanOrEqual(1);
+  }
+  expect(scripts.some(url => /\/App\.tsx|\/pages\/(?:Login|Dashboard|Agenda)\.tsx|mountApp/.test(url))).toBe(false);
+  expect(scripts.some(url => /mountLanding|\/pages\/Landing\.tsx/.test(url))).toBe(true);
+  expect(fonts).toEqual([]);
+});
+
+test('a landing fecha hierarquia, duas linhas, tema, seta e honestidade', async ({ page }) => {
+  const lineCount = async (width: number, height: number, niche: 'barber' | 'beauty') => {
+    await page.setViewportSize({ width, height });
+    await page.goto(niche === 'beauty' ? '/#/landing?tipo=beauty' : '/#/landing');
+    await expect(page.locator('#landing-title')).toBeVisible();
+    return page.locator('#landing-title').evaluate(node => {
+      const spans = [...node.querySelectorAll('span')];
+      return {
+        lines: spans.reduce((sum, span) => sum + span.getClientRects().length, 0),
+        overflow: spans.some(span => span.scrollWidth - span.clientWidth > 1),
+      };
+    });
+  };
+  for (const niche of ['barber', 'beauty'] as const) {
+    for (const [width, height] of [[320, 640], [360, 740], [390, 844], [768, 1024], [1440, 900], [1920, 1080]] as const) {
+      const measured = await lineCount(width, height, niche);
+      expect(measured.lines, `${niche} ${width}`).toBeLessThanOrEqual(2);
+      expect(measured.overflow, `${niche} ${width}`).toBe(false);
+    }
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/landing');
+  const type = await page.evaluate(() => ({
+    offer: getComputedStyle(document.querySelector('#landing-product-title')!).fontSize,
+    presenca: getComputedStyle(document.querySelector('#landing-presenca-title')!).fontSize,
+    deck: document.querySelector('.lp-pr-deck')?.textContent,
+  }));
+  expect(type.presenca).toBe(type.offer);
+  expect(type.deck).toBe('Capa, serviços, antes e depois, Google.');
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const desktopType = await page.evaluate(() => getComputedStyle(document.querySelector('#landing-presenca-title')!).fontSize);
+  expect(Number.parseFloat(desktopType)).toBeGreaterThanOrEqual(38);
+  expect(Number.parseFloat(desktopType)).toBeLessThanOrEqual(42);
+
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/#/landing');
+    const arrow = await page.locator('a', { hasText: 'Suporte no' }).evaluate(node => {
+      const keep = node.querySelector('.landing-keep')!;
+      return { rects: keep.getClientRects().length, text: keep.textContent ?? '' };
+    });
+    expect(arrow.rects, `seta em ${width}`).toBe(1);
+    expect(arrow.text).toContain('WhatsApp');
+  }
+
+  const proof = await page.evaluate(() => {
+    const root = document.querySelector('#landing-shell')!.cloneNode(true) as HTMLElement;
+    root.querySelectorAll('.lp-site-canvas, img, video, iframe, .landing-phone').forEach(node => node.remove());
+    return root.textContent ?? '';
+  });
+  expect(proof).not.toMatch(/4,9|214|avaliações/);
+  expect(proof).toContain('Dados fictícios');
+  expect(proof).toContain('Imagens de ambiente geradas. Telas reais do AgendiX, com dados fictícios.');
+
+  const particles = await page.evaluate(() => {
+    const found: string[] = [];
+    for (const sheet of document.styleSheets) {
+      let rules: CSSRule[] = [];
+      try { rules = [...sheet.cssRules]; } catch { continue; }
+      for (const rule of rules) if (/floatParticles/.test(rule.cssText)) found.push(rule.cssText.slice(0, 40));
+    }
+    return found;
+  });
+  expect(particles).toEqual([]);
+
+  const bootPaint = (style: string) => /#fff(?:fff)?|rgb\(255,\s*255,\s*255\)|#202833|rgb\(32,\s*40,\s*51\)/i.test(style);
+  await page.getByRole('link', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/#\/login/);
+  await expect.poll(() => page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'))).toBe('#121212');
+  expect(bootPaint(await page.evaluate(() => document.documentElement.getAttribute('style') || ''))).toBe(false);
+
+  await page.goto('/#/landing');
+  await expect(page.locator('#landing-title')).toBeVisible();
+  await page.evaluate(() => { window.location.hash = '#/demo/barber/book/simulacao'; });
+  await expect.poll(() => page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'))).toBe('#121212');
+  expect(bootPaint(await page.evaluate(() => document.documentElement.getAttribute('style') || ''))).toBe(false);
+
+  await page.goto('/#/login');
+  await expect.poll(() => page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'))).toBe('#121212');
+  expect(bootPaint(await page.evaluate(() => document.documentElement.getAttribute('style') || ''))).toBe(false);
 });

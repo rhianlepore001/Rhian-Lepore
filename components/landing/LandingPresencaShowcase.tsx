@@ -147,10 +147,8 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
       <div className="landing-wrap wrap">
         <div className="lp-pr-head">
           <div>
-            <h2 id="landing-presenca-title">
-              O site, aberto.
-              <span>Capa, serviços, antes e depois, Google.</span>
-            </h2>
+            <h2 id="landing-presenca-title">O site, aberto.</h2>
+            <p className="lp-pr-deck">Capa, serviços, antes e depois, Google.</p>
           </div>
           <p className="lp-pr-lead">
             É o mesmo cadastro. Clique e veja o que o seu cliente vê — e onde ele marca o horário.

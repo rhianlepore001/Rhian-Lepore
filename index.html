@@ -906,7 +906,7 @@
             </div>
             <div class="landing-hero-actions">
               <a href="/#/register" class="landing-button" data-cta="free_trial_hero" data-shell-signup aria-describedby="landing-trial-terms">Crie sua conta grátis <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-              <a class="landing-button-secondary landing-demo-jump" href="/#/demo/barber/book/simulacao">Testar demonstração <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <a class="landing-button-secondary landing-demo-jump" href="/#/demo/barber">Testar demonstração <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
             <p class="landing-no-card" id="landing-trial-terms"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Teste sem cartão. Depois, você decide se quer assinar.</p>
           </div>
@@ -989,6 +989,8 @@
         var nicheValue = beauty ? 'beauty' : 'barber';
         shell.setAttribute('data-niche', nicheValue);
         shell.querySelector('.landing-hero').setAttribute('data-niche', nicheValue);
+        var demoJump = shell.querySelector('.landing-demo-jump');
+        if (demoJump) demoJump.setAttribute('href', '/#/demo/' + nicheValue);
         shell.querySelectorAll('[data-shell-niche]').forEach(function (button) {
           button.setAttribute('aria-pressed', button.getAttribute('data-shell-niche') === nicheValue ? 'true' : 'false');
         });

@@ -28,12 +28,12 @@ const questions = [
 ] as const;
 
 const demoViews = [
-  { id: 'booking', label: 'Agendamento online', icon: Smartphone, route: 'book/simulacao', section: 'feature_booking', task: 'Veja como seu cliente escolhe o serviço, o profissional e pede um horário pelo link.', benefit: 'O cliente escolhe o horário sozinho, pelo seu link.' },
-  { id: 'agenda', label: 'Agenda', icon: CalendarDays, route: 'agenda', section: 'feature_agenda', task: 'Veja a agenda da equipe lado a lado, ache um horário livre e teste um encaixe.', benefit: 'A equipe inteira, num só lugar.' },
   { id: 'dashboard', label: 'Início', icon: LayoutDashboard, route: '', section: null, task: 'Bata o olho no próximo atendimento, no faturamento do dia e na fila em andamento.', benefit: null },
+  { id: 'agenda', label: 'Agenda', icon: CalendarDays, route: 'agenda', section: 'feature_agenda', task: 'Veja a agenda da equipe lado a lado, ache um horário livre e teste um encaixe.', benefit: 'A equipe inteira, num só lugar.' },
   { id: 'finance', label: 'Financeiro', icon: Wallet, route: 'financeiro', section: 'feature_financeiro', task: 'Acompanhe receitas, despesas e o lucro real no movimento ilustrativo do período.', benefit: 'O que entra, o que sai e o que sobra.' },
   { id: 'clientes', label: 'Clientes', icon: Users, route: 'clientes?filter=Inativo', section: 'feature_clientes', task: 'Descubra quem não volta há mais de 35 dias e abra o histórico para puxar conversa.', benefit: 'Quem sumiu há mais de 35 dias, para chamar de volta.' },
   { id: 'fila', label: 'Fila', icon: Clock, route: 'fila', section: null, task: 'Organize quem chega sem hora marcada e acompanhe os atendimentos em andamento.', benefit: null },
+  { id: 'booking', label: 'Agendamento online', icon: Smartphone, route: 'book/simulacao', section: 'feature_booking', task: 'Veja como seu cliente escolhe o serviço, o profissional e pede um horário pelo link.', benefit: 'O cliente escolhe o horário sozinho, pelo seu link.' },
 ] as const;
 
 const setupSteps = [
@@ -105,7 +105,7 @@ export const Landing = () => {
   const view = activeView.id;
   const signupHref = nicheChosen ? `/#/register?type=${niche}` : '/#/register';
   const demoHref = demoLink(niche, activeView.route);
-  const bookingDemoHref = demoLink(niche, 'book/simulacao');
+  const demoStartHref = demoLink(niche);
   const productHref = (route: string) => {
     const tab = demoTabFor(route);
     if (!tab) return demoLink(niche, route);
@@ -251,7 +251,7 @@ export const Landing = () => {
           line1={scene.line1}
           line2={scene.line2}
           signupHref={signupHref}
-          bookingDemoHref={bookingDemoHref}
+          demoStartHref={demoStartHref}
           phoneMode={phoneMode}
           menu={menu}
           setMenu={setMenu}
@@ -260,7 +260,7 @@ export const Landing = () => {
           businessName={businesses[niche]}
           onNiche={chooseNiche}
           onCta={(id, position) => trackLandingCta(id, id === 'free_trial_salon' ? 'beauty' : trackingNiche, position)}
-          onDemo={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('booking', trackingNiche); }}
+          onDemo={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('dashboard', trackingNiche); }}
           onWhatsApp={onWhatsApp}
           onScroll={scrollTo}
         />
@@ -299,7 +299,7 @@ export const Landing = () => {
               <BusinessSelector niche={niche} label="Seu tipo de negócio" onChange={chooseNiche} />
               <div className="landing-hero-actions">
                 <a href={signupHref} className="landing-button" data-cta="free_trial_hero" aria-describedby="landing-trial-terms" onClick={() => trackLandingCta('free_trial_hero', trackingNiche, 'hero')}>Crie sua conta grátis <ArrowRight size={17} aria-hidden="true" /></a>
-                <a className="landing-button-secondary landing-demo-jump" href={bookingDemoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('booking', trackingNiche); }}>Testar demonstração <ArrowRight size={15} aria-hidden="true" /></a>
+                <a className="landing-button-secondary landing-demo-jump" href={demoStartHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('dashboard', trackingNiche); }}>Testar demonstração <ArrowRight size={15} aria-hidden="true" /></a>
               </div>
               <p className="landing-no-card" id="landing-trial-terms"><Check size={14} aria-hidden="true" /> {trialTerms}</p>
             </div>

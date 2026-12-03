@@ -61,7 +61,7 @@ interface LandingShellBridgeProps {
   line1: string;
   line2: string;
   signupHref: string;
-  bookingDemoHref: string;
+  demoStartHref: string;
   phoneMode: PhoneMode;
   menu: boolean;
   setMenu: (value: boolean | ((current: boolean) => boolean)) => void;
@@ -82,7 +82,7 @@ const BARBER_HERO_SRCSET = '/landing/phone-barber-dashboard-lcp.webp 600w, /land
 const BARBER_HERO_SIZES = '(max-width: 480px) 81vw, 404px';
 
 export function LandingShellBridge({
-  shell, niche, line1, line2, signupHref, bookingDemoHref, phoneMode, menu, setMenu, notice, noticeOn, businessName, onNiche, onCta, onDemo, onWhatsApp, onScroll,
+  shell, niche, line1, line2, signupHref, demoStartHref, phoneMode, menu, setMenu, notice, noticeOn, businessName, onNiche, onCta, onDemo, onWhatsApp, onScroll,
 }: LandingShellBridgeProps) {
   useEffect(() => {
     shell.dataset.phone = phoneMode;
@@ -107,7 +107,7 @@ export function LandingShellBridge({
       if (link.getAttribute('href') !== signupHref) link.setAttribute('href', signupHref);
     });
     const demo = shell.querySelector<HTMLAnchorElement>('.landing-demo-jump');
-    if (demo && demo.getAttribute('href') !== bookingDemoHref) demo.setAttribute('href', bookingDemoHref);
+    if (demo && demo.getAttribute('href') !== demoStartHref) demo.setAttribute('href', demoStartHref);
     shell.querySelectorAll<HTMLButtonElement>('[data-shell-niche]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.shellNiche === niche));
     });
@@ -124,7 +124,7 @@ export function LandingShellBridge({
       trigger.setAttribute('aria-expanded', String(menu));
       trigger.setAttribute('aria-label', menu ? 'Fechar menu' : 'Abrir menu');
     }
-  }, [shell, niche, line1, line2, signupHref, bookingDemoHref, phoneMode, menu, notice, noticeOn, businessName]);
+  }, [shell, niche, line1, line2, signupHref, demoStartHref, phoneMode, menu, notice, noticeOn, businessName]);
 
   bindShellClicks(shell, { onNiche, onCta, onDemo, onWhatsApp, onScroll, setMenu });
 

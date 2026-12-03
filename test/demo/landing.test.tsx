@@ -109,7 +109,7 @@ describe('site oficial', () => {
 
   it('aponta para os fluxos reais de entrada e cadastro', () => {
     renderLanding();
-    expect(screen.getByRole('img', { name: 'AgendiX' })).toHaveAttribute('src', '/landing/agendix-logo-header.webp');
+    expect(screen.getByRole('img', { name: 'AgendiX' })).toHaveAttribute('src', '/img/logo-agendix-light-256.webp');
     expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/#/login');
     expect(screen.getAllByRole('link', { name: /Crie sua conta grátis/ })[0]).toHaveAttribute('href', '/#/register');
     expect(screen.getByText('Criar conta para salão')).toHaveAttribute('href', '/#/register?type=beauty');
@@ -242,16 +242,18 @@ describe('site oficial', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)/);
     expect(css).toMatch(/animation:\s*none\s*!important/);
   });
-  it('fica na paleta neutra e reserva o aviso de cookies sem esconder o convite', () => {
+  it('usa neutros aquecidos com Sora + Inter e reserva o aviso de cookies sem esconder o convite', () => {
     const css = `${readFileSync('styles/landing.css', 'utf8')}\n${readFileSync('styles/landing-presenca.css', 'utf8')}`;
     expect(css).not.toMatch(/#(?:d4b07a|14110e|e2c28d)|rgba\(212,\s*176,\s*122/i);
-    expect(css).toMatch(/#202833/);
-    expect(css).toMatch(/#475569/);
-    expect(css).toMatch(/#3c4b5d/);
-    expect(css).toMatch(/#f3f5f7/);
-    expect(css).toMatch(/#dbe1e7/);
-    expect(css).toMatch(/#d2dae4/);
-    expect(css).not.toMatch(/font-family:[^;]*Inter/);
+    expect(css).toMatch(/#141413/);
+    expect(css).toMatch(/#57534e/);
+    expect(css).toMatch(/#f6f4ef/);
+    expect(css).toMatch(/#e7e5e0/);
+    expect(css).toMatch(/#8b6914/);
+    expect(css).toMatch(/#6d28d9/);
+    expect(css).toMatch(/Agendix Sora/);
+    expect(css).toMatch(/Agendix Inter/);
+    expect(css).not.toMatch(/Agendix Chivo|Agendix Jakarta/);
     expect(css).toMatch(/agx-ios-push-in/);
     expect(css).toMatch(/--cookie-space/);
     expect(css).toMatch(/\.landing-demo-view-tabs\s*\{[^}]*flex-wrap:\s*nowrap/);

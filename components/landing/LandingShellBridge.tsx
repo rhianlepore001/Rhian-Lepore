@@ -86,6 +86,7 @@ export function LandingShellBridge({
 }: LandingShellBridgeProps) {
   useEffect(() => {
     shell.dataset.phone = phoneMode;
+    shell.dataset.niche = niche;
     shell.querySelector('.landing-hero')?.setAttribute('data-niche', niche);
     const spans = shell.querySelectorAll('#landing-title span');
     if (spans[0] && spans[0].textContent !== line1) spans[0].textContent = line1;

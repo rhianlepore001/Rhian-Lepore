@@ -767,7 +767,7 @@ test('a landing fecha hierarquia, duas linhas, tema, seta e honestidade', async 
   });
   expect(particles).toEqual([]);
 
-  const bootPaint = (style: string) => /#fff(?:fff)?|rgb\(255,\s*255,\s*255\)|#202833|rgb\(32,\s*40,\s*51\)/i.test(style);
+  const bootPaint = (style: string) => /#fff(?:fff)?|rgb\(255,\s*255,\s*255\)|#141413|rgb\(20,\s*20,\s*19\)/i.test(style);
   await page.getByRole('link', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/#\/login/);
   await expect.poll(() => page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'))).toBe('#121212');

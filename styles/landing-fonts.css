@@ -1,17 +1,9 @@
 @font-face {
-  font-family: 'Agendix Chivo';
+  font-family: 'Agendix Sora';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400 700;
   font-display: swap;
-  src: url('/landing/fonts/chivo-latin-variable.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Agendix Jakarta';
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('/landing/fonts/plus-jakarta-latin-variable.woff2') format('woff2');
+  src: url('/presenca/fonts/sora.woff2') format('woff2');
 }
 
 @font-face {

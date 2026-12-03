@@ -89,7 +89,7 @@ export const MarketingConsent: React.FC = () => {
         ref={setBox}
         type="button"
         onClick={() => setEditing(true)}
-        className="absolute bottom-3 left-3 md:fixed z-[var(--z-toast)] min-h-11 rounded-full border border-[var(--color-border)] bg-[var(--color-card)] px-4 text-xs text-[var(--color-text-secondary)] shadow-[var(--elevation-1)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
+        className="cookie-preferences-pill absolute bottom-3 left-3 md:fixed z-[var(--z-toast)] min-h-11 rounded-full border border-[var(--color-border)] bg-[var(--color-card)] px-4 text-xs text-[var(--color-text-secondary)] shadow-[var(--elevation-1)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
       >
         Preferências de cookies
       </button>

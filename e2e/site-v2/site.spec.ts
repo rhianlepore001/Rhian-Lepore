@@ -295,7 +295,8 @@ for (const width of [320, 390, 768, 1440]) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.locator('.landing-hero .landing-button').first()).toBeInViewport();
     await expect(page.locator('.landing-hero .landing-phone')).toBeInViewport();
-    await expect(page.locator('.landing-demo-poster img')).toHaveAttribute('src', '/landing/phone-barber-booking.webp');
+    await expect(page.locator('.landing-demo-jump')).toHaveAttribute('href', '/#/demo/barber');
+    await expect(page.locator('.landing-demo-poster img')).toHaveAttribute('src', '/landing/phone-barber-dashboard.webp');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await page.locator('meta[name="viewport"]').getAttribute('content')).not.toContain('user-scalable=no');
 
@@ -358,17 +359,24 @@ test('explora a demonstração embutida mantendo segmento e tarefa sem integraç
   await page.goto('/#/landing');
   const business = page.getByRole('group', { name: 'Seu tipo de negócio' });
   const views = page.getByRole('group', { name: 'Tela da demonstração' });
+  await expect(views.getByRole('button', { name: 'Início', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('link', { name: 'Testar demonstração' })).toHaveAttribute('href', '/#/demo/barber');
+  await expect(page.getByRole('link', { name: 'Abrir em tela cheia', exact: true })).toHaveAttribute('href', '/#/demo/barber');
   await business.getByRole('button', { name: 'Salão de beleza', exact: true }).click();
-  await views.getByRole('button', { name: 'Financeiro', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Testar demonstração' })).toHaveAttribute('href', '/#/demo/beauty');
+  await expect(page.getByRole('link', { name: 'Abrir em tela cheia', exact: true })).toHaveAttribute('href', '/#/demo/beauty');
   await expect(page.locator('.landing-demo-frame iframe')).toHaveCount(0);
   await page.getByRole('button', { name: 'Explorar a simulação', exact: true }).click();
   const iframe = page.locator('.landing-demo-frame iframe');
-  await expect(iframe).toHaveAttribute('src', '/demo-preview#/demo/beauty/financeiro');
+  await expect(iframe).toHaveAttribute('src', '/demo-preview#/demo/beauty');
   const frame = page.frameLocator('.landing-demo-frame iframe');
-  await expect(frame.getByRole('heading', { name: 'Financeiro', exact: true })).toBeVisible();
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'beauty');
   await expect(frame.locator('html')).toHaveAttribute('data-mode', 'light');
   await expect(frame.locator('.demo-content, main').first()).toBeVisible();
+  await expect(frame.getByText('Escolha seus serviços', { exact: true })).toHaveCount(0);
+  await views.getByRole('button', { name: 'Financeiro', exact: true }).click();
+  await expect(iframe).toHaveAttribute('src', '/demo-preview#/demo/beauty/financeiro');
+  await expect(frame.getByRole('heading', { name: 'Financeiro', exact: true })).toBeVisible();
   expect(await iframe.evaluate(element => element.clientWidth)).toBeLessThanOrEqual(390);
   await expect(frame.getByText('Lucro', { exact: true })).toBeVisible();
   await views.getByRole('button', { name: 'Agendamento online', exact: true }).click();

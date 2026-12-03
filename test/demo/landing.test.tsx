@@ -35,6 +35,7 @@ describe('site oficial', () => {
     expect(html).toContain('barbearia crescer.');
     expect(html).toContain('Agenda online no seu site. O cliente marca pelo link.');
     expect(html).toContain('Crie sua conta grátis');
+    expect(html).toContain('class="landing-button-secondary landing-demo-jump" href="/#/demo/barber"');
     expect(html).toContain('/landing/phone-barber-dashboard-lcp.webp');
     expect(html).toContain('srcset="/landing/phone-barber-dashboard-lcp.webp 600w, /landing/phone-barber-dashboard.webp 990w"');
     expect(html).toContain('width="600" height="1222" data-capture-width="390"');
@@ -85,7 +86,7 @@ describe('site oficial', () => {
     expect(container.querySelector('[data-cta="free_trial_demo"]')).toHaveAttribute('href', '/#/register');
     expect(container.querySelector('[data-cta="free_trial_final"]')).toHaveAttribute('href', '/#/register');
     expect(container.querySelector('[data-cta="free_trial_presenca"]')).toHaveAttribute('href', '/#/register');
-    expect(screen.getByRole('link', { name: 'Testar demonstração' })).toHaveAttribute('href', '/#/demo/barber/book/simulacao');
+    expect(screen.getByRole('link', { name: 'Testar demonstração' })).toHaveAttribute('href', '/#/demo/barber');
     expect(container.textContent).not.toMatch(/5511999999999|HashRoute|login de exemplo/i);
     const video = container.querySelector('#produto video');
     expect(video).not.toBeNull();
@@ -297,9 +298,12 @@ describe('site oficial', () => {
     const { container } = renderLanding();
     const heroChoices = screen.getByRole('group', { name: 'Seu tipo de negócio' });
     await userEvent.click(within(heroChoices).getByRole('button', { name: 'Salão de beleza' }));
-    expect(container.querySelector('.landing-demo-poster img')).toHaveAttribute('src', '/landing/phone-beauty-booking.webp');
+    expect(container.querySelector('.landing-demo-poster img')).toHaveAttribute('src', '/landing/phone-beauty-dashboard.webp');
+    expect(screen.getByRole('link', { name: 'Testar demonstração' })).toHaveAttribute('href', '/#/demo/beauty');
+    expect(screen.getByRole('link', { name: 'Abrir em tela cheia' })).toHaveAttribute('href', '/#/demo/beauty');
     expect(container.querySelector('.landing-demo-conversion a')).toHaveAttribute('href', '/#/register?type=beauty');
     const views = screen.getByRole('group', { name: 'Tela da demonstração' });
+    expect(within(views).getByRole('button', { name: 'Início' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(within(views).getByRole('button', { name: 'Financeiro' }));
     expect(container.querySelector('.landing-demo-task')).toHaveTextContent('movimento ilustrativo do período');
     expect(container.querySelector('.landing-demo-poster img')).toHaveAttribute('src', '/landing/phone-beauty-finance.webp');

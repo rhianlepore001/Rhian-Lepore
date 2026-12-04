@@ -50,6 +50,15 @@
   --color-textSecondary:#57534E;
   --color-textMuted:#605A56;
 }
+#booking-root[data-site-embed][data-font=modern],
+#booking-root[data-site-embed][data-font=editorial],
+#booking-root[data-site-embed][data-font=elegant],
+#booking-root[data-site-embed][data-font=classic]{
+  font-family:'Studio Sans',system-ui,sans-serif;
+}
+#booking-root[data-site-embed][data-font=soft]{
+  font-family:'Studio Soft',system-ui,sans-serif;
+}
 #booking-root[data-site-embed]>div.fixed.inset-0{display:none}
 #booking-root[data-site-embed] main{padding-top:16px}
 #booking-root[data-site-embed] h2{
@@ -60,9 +69,29 @@
   font-family:'Atelier Editorial',Georgia,serif;
   font-weight:500;font-size:1.6rem;
 }
-#booking-root[data-site-embed][data-preset=salon] h2{
+#booking-root[data-site-embed][data-preset=salon]:not([data-font]) h2{
   font-family:'Atelier Serif',Georgia,serif;
   font-style:italic;font-weight:500;font-size:1.85rem;letter-spacing:-.02em;
+}
+#booking-root[data-site-embed][data-font=modern] h2{
+  font-family:'Atelier Sans','Studio Sans',system-ui,sans-serif;
+  font-style:normal;font-weight:600;letter-spacing:-.025em;
+}
+#booking-root[data-site-embed][data-font=editorial] h2{
+  font-family:'Atelier Editorial',Georgia,'Times New Roman',serif;
+  font-style:normal;font-weight:500;font-size:1.6rem;letter-spacing:-.025em;
+}
+#booking-root[data-site-embed][data-font=elegant] h2{
+  font-family:'Atelier Serif',Georgia,'Times New Roman',serif;
+  font-style:italic;font-weight:500;font-size:1.85rem;letter-spacing:-.02em;
+}
+#booking-root[data-site-embed][data-font=classic] h2{
+  font-family:'Atelier Classic',Georgia,'Times New Roman',serif;
+  font-style:normal;font-weight:600;letter-spacing:-.02em;
+}
+#booking-root[data-site-embed][data-font=soft] h2{
+  font-family:'Studio Soft',system-ui,sans-serif;
+  font-style:normal;font-weight:600;letter-spacing:-.02em;
 }
 #booking-root[data-site-embed] ol{border-radius:12px}
 #booking-root[data-site-embed] .backdrop-blur-xl{

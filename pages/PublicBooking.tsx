@@ -1,6 +1,6 @@
 import { useBookingStatusLive } from '../hooks/useBookingStatusLive';
 import { isDemoMode } from '../lib/demo/mode';
-import { accessibleAccent } from '../lib/establishment/model';
+import { accessibleButton, defaultBackground, siteSurface, type SiteFontPairing } from '../lib/establishment/model';
 import '../styles/booking-embed.css';
 import { matchesServiceSearch } from '../utils/serviceSearch';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -123,7 +123,24 @@ export const PublicBooking: React.FC = () => {
     const embeddedSite = searchParams.get('embed') === 'site';
     const embeddedAppearance = searchParams.get('appearance') === 'light' ? 'light' : 'dark';
     const embeddedPreset = searchParams.get('preset');
-    const embeddedAccent = accessibleAccent(searchParams.get('brand') || '#C89B79', embeddedAppearance);
+    const fontParam = searchParams.get('font');
+    const embeddedFont: SiteFontPairing | undefined =
+        fontParam === 'modern' || fontParam === 'editorial' || fontParam === 'elegant' || fontParam === 'classic' || fontParam === 'soft'
+            ? fontParam
+            : undefined;
+    const bgParam = searchParams.get('bg');
+    const inkParam = searchParams.get('ink');
+    const brandParam = searchParams.get('brand');
+    const brandFgParam = searchParams.get('brandFg');
+    const embeddedSurface = embeddedSite && (bgParam || inkParam)
+        ? siteSurface(bgParam || defaultBackground(embeddedAppearance), embeddedAppearance, inkParam || undefined)
+        : null;
+    const embeddedBtn = accessibleButton(
+        brandParam || '#C89B79',
+        embeddedAppearance,
+        embeddedSurface?.background,
+        brandFgParam || undefined,
+    );
     const rebookParam = searchParams.get('rebook') || searchParams.get('service');
     const editParam = searchParams.get('edit');
     const rawOriginParam = (searchParams.get('origem') || '').trim().toLowerCase();
@@ -985,7 +1002,38 @@ export const PublicBooking: React.FC = () => {
     }
 
     return (
-        <div id="booking-root" data-site-embed={embeddedSite || undefined} data-appearance={embeddedAppearance} data-preset={embeddedSite ? embeddedPreset || undefined : undefined} style={embeddedSite ? { '--color-accent': embeddedAccent.background, '--color-on-accent': embeddedAccent.foreground } as React.CSSProperties : undefined} className={`min-h-screen ${colors.bg} ${colors.text} ${selectionClasses} font-sans relative overflow-x-hidden pb-40 transition-colors duration-700`}>
+        <div
+            id="booking-root"
+            data-site-embed={embeddedSite || undefined}
+            data-appearance={embeddedAppearance}
+            data-preset={embeddedSite ? embeddedPreset || undefined : undefined}
+            data-font={embeddedSite && embeddedFont ? embeddedFont : undefined}
+            style={
+                embeddedSite
+                    ? ({
+                        '--color-accent': embeddedBtn.background,
+                        '--color-on-accent': embeddedBtn.foreground,
+                        ...(embeddedSurface
+                            ? {
+                                '--color-bg': embeddedSurface.background,
+                                '--color-card': embeddedSurface.panel,
+                                '--color-surface': embeddedSurface.map,
+                                '--color-text': embeddedSurface.ink,
+                                '--color-text-secondary': embeddedSurface.body,
+                                '--color-text-muted': embeddedSurface.muted,
+                                '--color-border': embeddedSurface.line,
+                                '--color-divider': embeddedSurface.line,
+                                '--color-input-bg': embeddedSurface.background,
+                                '--color-input-border': embeddedSurface.line,
+                                '--color-textSecondary': embeddedSurface.body,
+                                '--color-textMuted': embeddedSurface.muted,
+                            }
+                            : {}),
+                    } as React.CSSProperties)
+                    : undefined
+            }
+            className={`min-h-screen ${colors.bg} ${colors.text} ${selectionClasses} font-sans relative overflow-x-hidden pb-40 transition-colors duration-700`}
+        >
             {/* Background Texture Overlay */}
             <div className="fixed inset-0 opacity-[0.03] pointer-events-none mix-blend-overlay bg-noise z-[1]" />
 

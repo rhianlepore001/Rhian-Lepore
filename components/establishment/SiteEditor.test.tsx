@@ -1,6 +1,6 @@
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SiteEditor } from './SiteEditor';
 import { defaultConfig, type SiteData } from '../../lib/establishment/model';
@@ -76,6 +76,10 @@ const data: SiteData = {
   toDataUrlMock.mockResolvedValue(
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('SiteEditor panel', () => {
@@ -625,4 +629,196 @@ describe('SiteEditor panel', () => {
     await waitFor(() => expect(saveOwnerSiteDraftMock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(window.location.hash).toBe('#/configuracoes/geral'));
   });
+
+  it('exibe e aplica em 1 clique a Sugestão do AgendiX a partir de imagem vermelha e alterna entre versão clara e escura', async () => {
+    const user = userEvent.setup();
+    const crimsonSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#B91C1C"/></svg>';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: new Headers({ 'content-type': 'image/svg+xml' }),
+        text: async () => crimsonSvg,
+      }),
+    );
+
+    const crimsonData: SiteData = {
+      ...data,
+      logo: 'https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/logos/crimson-ui-test/logo.svg',
+      cover: undefined,
+      gallery: [],
+    };
+
+    render(
+      <SiteEditor
+        data={crimsonData}
+        initial={defaultConfig(crimsonData)}
+        companyId="business-red"
+        demo
+        autosaveDelayMs={25}
+      />,
+    );
+
+    expect(await screen.findByText('Visual em tom vermelho carmim')).toBeInTheDocument();
+    expect(document.querySelectorAll('.se-swatch-badge')).toHaveLength(1);
+    expect(screen.getAllByText('Recomendada')).toHaveLength(1);
+
+    const applyBtn = screen.getByRole('button', { name: 'Aplicar no meu site' });
+    expect(applyBtn).toHaveAttribute('aria-pressed', 'false');
+    await user.click(applyBtn);
+
+    const appliedBtn = screen.getByRole('button', { name: 'Sugestão aplicada' });
+    expect(appliedBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await waitFor(() => expect(screen.getByText('Salvo automaticamente')).toBeInTheDocument());
+    const savedPrimary = JSON.parse(localStorage.getItem('agendix:presence:draft:v1:business-red') || '{}');
+    expect(savedPrimary.fontPairing).toBeTruthy();
+    expect(savedPrimary.buttonColor).toMatch(/^#[0-9A-F]{6}$/i);
+    expect(savedPrimary.textColor).toMatch(/^#[0-9A-F]{6}$/i);
+
+    const altBtn = screen.getByRole('button', { name: /Testar versão (clara|escura)/i });
+    const expectedAltStyle = altBtn.textContent?.includes('clara') ? 'light' : 'dark';
+    await user.click(altBtn);
+
+    expect(altBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Aplicar no meu site' })).toHaveAttribute('aria-pressed', 'false');
+
+    await waitFor(() => {
+      const savedAlt = JSON.parse(localStorage.getItem('agendix:presence:draft:v1:business-red') || '{}');
+      expect(savedAlt.style).toBe(expectedAltStyle);
+    });
+  });
+
+  it('permite selecionar estilo das letras no Passo 1 e atualiza amostra e rascunho', async () => {
+    const user = userEvent.setup();
+    render(<SiteEditor data={data} initial={defaultConfig(data)} companyId="business-fonts" demo autosaveDelayMs={25} />);
+
+    const fontGroup = screen.getByRole('radiogroup', { name: 'Estilo das letras' });
+    for (const label of ['Moderna', 'Editorial', 'Elegante', 'Clássica', 'Suave']) {
+      expect(within(fontGroup).getByRole('radio', { name: label })).toBeInTheDocument();
+    }
+
+    await user.click(within(fontGroup).getByRole('radio', { name: 'Editorial' }));
+    expect(within(fontGroup).getByRole('radio', { name: 'Editorial' })).toHaveAttribute('aria-checked', 'true');
+    expect(document.querySelector('.se-font-preview-line')).toHaveAttribute('data-font', 'editorial');
+    expect(document.querySelector('.se-font-preview-line')).toHaveTextContent('Navalha Fina');
+
+    await user.click(within(fontGroup).getByRole('radio', { name: 'Elegante' }));
+    expect(within(fontGroup).getByRole('radio', { name: 'Elegante' })).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(within(fontGroup).getByRole('radio', { name: 'Clássica' }));
+    expect(within(fontGroup).getByRole('radio', { name: 'Clássica' })).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(within(fontGroup).getByRole('radio', { name: 'Suave' }));
+    expect(within(fontGroup).getByRole('radio', { name: 'Suave' })).toHaveAttribute('aria-checked', 'true');
+
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem('agendix:presence:draft:v1:business-fonts') || '{}');
+      expect(saved.fontPairing).toBe('soft');
+    });
+  });
+
+  it('mantém a gaveta de cores das letras e botões fechada por padrão, exibe avisos de contraste e permite voltar para automática', async () => {
+    const user = userEvent.setup();
+    render(<SiteEditor data={data} initial={defaultConfig(data)} companyId="business-colors" demo autosaveDelayMs={25} />);
+
+    const drawer = document.querySelector('.se-fine-colors');
+    expect(drawer).not.toBeNull();
+    expect(drawer).not.toHaveAttribute('open');
+
+    await user.click(screen.getByRole('radio', { name: 'Salão luminoso' }));
+    await user.click(screen.getByText('Personalizar cores das letras e botões'));
+    expect(drawer).toHaveAttribute('open');
+
+    const textColorGroup = screen.getByRole('group', { name: 'Opções de cor das letras da página' });
+    await user.click(within(textColorGroup).getByRole('button', { name: 'Clara' }));
+    expect(await screen.findByText(/Ajustamos levemente o tom das letras para manter leitura clara neste fundo/i)).toBeInTheDocument();
+
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem('agendix:presence:draft:v1:business-colors') || '{}');
+      expect(saved.textColor).toBe('#F4F4F5');
+    });
+
+    await user.click(within(textColorGroup).getByRole('button', { name: 'Automática' }));
+    expect(within(textColorGroup).getByRole('button', { name: 'Automática' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/Ajustamos levemente o tom das letras para manter leitura clara neste fundo/i)).not.toBeInTheDocument();
+
+    const buttonBgGroup = screen.getByRole('group', { name: 'Opções de cor dos botões' });
+    await user.click(within(buttonBgGroup).getByRole('button', { name: 'Vermelho carmim' }));
+
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem('agendix:presence:draft:v1:business-colors') || '{}');
+      expect(saved.buttonColor).toBe('#9B2226');
+      expect(saved.accent).toBe('#9A5628');
+    });
+
+    fireEvent.change(screen.getByLabelText('Cor de fundo dos botões'), { target: { value: '#123456' } });
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem('agendix:presence:draft:v1:business-colors') || '{}');
+      expect(saved.buttonColor).toBe('#123456');
+    });
+
+    await user.click(within(buttonBgGroup).getByRole('button', { name: 'Preto elegante' }));
+    const buttonTextGroup = screen.getByRole('group', { name: 'Opções de cor da letra dos botões' });
+    await user.click(within(buttonTextGroup).getByRole('button', { name: 'Letra escura' }));
+    expect(await screen.findByText(/Ajustamos o tom da letra do botão para manter leitura clara/i)).toBeInTheDocument();
+
+    await user.click(within(buttonTextGroup).getByRole('button', { name: 'Automática' }));
+    expect(within(buttonTextGroup).getByRole('button', { name: 'Automática' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/Ajustamos o tom da letra do botão para manter leitura clara/i)).not.toBeInTheDocument();
+
+    await user.click(within(buttonBgGroup).getByRole('button', { name: 'Seguir cor da marca' }));
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem('agendix:presence:draft:v1:business-colors') || '{}');
+      expect(saved.buttonColor).toBeUndefined();
+      expect(saved.buttonTextColor).toBeUndefined();
+      expect(saved.textColor).toBeUndefined();
+    });
+  });
+
+  it('mantém Sugestão aplicada mesmo quando usuário aplica antes da análise das imagens concluir', async () => {
+    const user = userEvent.setup();
+    let resolveFetch: ((val: unknown) => void) | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(
+        () =>
+          new Promise(resolve => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+
+    const asyncRedData: SiteData = {
+      ...data,
+      kind: 'beauty',
+      name: 'Studio Rubi',
+      logo: 'https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/logos/async-red/logo.svg',
+      cover: undefined,
+      gallery: [],
+    };
+
+    render(
+      <SiteEditor
+        data={asyncRedData}
+        initial={defaultConfig(asyncRedData)}
+        companyId="business-async-red"
+        demo
+        autosaveDelayMs={25}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Aplicar no meu site' }));
+    expect(screen.getByRole('button', { name: 'Sugestão aplicada' })).toHaveAttribute('aria-pressed', 'true');
+
+    resolveFetch?.({
+      ok: true,
+      headers: new Headers({ 'content-type': 'image/svg+xml' }),
+      text: async () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#991B1B"/></svg>',
+    });
+
+    await waitFor(() => expect(screen.getByText(/Baseado nos tons de vermelho carmim das suas imagens/i)).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Sugestão aplicada' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });
+

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SiteView } from './SiteView';
-import { defaultConfig, type SiteConfig, type SiteData } from '../../lib/establishment/model';
+import { contrastRatio, defaultConfig, type SiteConfig, type SiteData } from '../../lib/establishment/model';
 import { getDemoSite } from '../../lib/establishment/demos';
 
 const baseData: SiteData = {
@@ -495,5 +495,171 @@ describe('SiteView public site', () => {
     );
     expect(screen.getAllByText('Depoimento fictício')).toHaveLength(2);
     expect(screen.getByRole('tablist', { name: 'Avaliações de clientes' })).toBeInTheDocument();
+  });
+
+  it('aplica data-font no elemento raiz conforme fontPairing ou padrão do estilo', () => {
+    const { container, rerender } = render(
+      <SiteView data={baseData} config={{ ...defaultConfig(baseData), preset: 'urban' }} />,
+    );
+    expect(container.querySelector('.establishment')).toHaveAttribute('data-font', 'modern');
+
+    rerender(
+      <SiteView data={baseData} config={{ ...defaultConfig(baseData), preset: 'salon', style: 'light' }} />,
+    );
+    expect(container.querySelector('.establishment')).toHaveAttribute('data-font', 'elegant');
+
+    rerender(
+      <SiteView data={baseData} config={{ ...defaultConfig(baseData), preset: 'salon', style: 'light', fontPairing: 'classic' }} />,
+    );
+    expect(container.querySelector('.establishment')).toHaveAttribute('data-font', 'classic');
+
+    rerender(
+      <SiteView data={baseData} config={{ ...defaultConfig(baseData), preset: 'urban', fontPairing: 'soft' }} />,
+    );
+    expect(container.querySelector('.establishment')).toHaveAttribute('data-font', 'soft');
+  });
+
+  it('aplica textColor personalizado em --es-ink e ajusta automaticamente contraste abaixo de 4.5:1', () => {
+    const { container, rerender } = render(
+      <SiteView
+        data={baseData}
+        config={{ ...defaultConfig(baseData), style: 'light', background: '#FFFFFF', textColor: '#2A1E17' }}
+      />,
+    );
+    const root = () => container.querySelector('.establishment') as HTMLElement;
+    expect(root().style.getPropertyValue('--es-ink').trim().toLowerCase()).toBe('#2a1e17');
+    expect(contrastRatio('#FFFFFF', root().style.getPropertyValue('--es-ink').trim())).toBeGreaterThanOrEqual(4.5);
+
+    rerender(
+      <SiteView
+        data={baseData}
+        config={{ ...defaultConfig(baseData), style: 'dark', background: '#09090B', textColor: '#1F1F23' }}
+      />,
+    );
+    const adjustedDarkInk = root().style.getPropertyValue('--es-ink').trim();
+    expect(adjustedDarkInk.toLowerCase()).not.toBe('#1f1f23');
+    expect(contrastRatio('#09090B', adjustedDarkInk)).toBeGreaterThanOrEqual(4.5);
+
+    rerender(
+      <SiteView
+        data={baseData}
+        config={{ ...defaultConfig(baseData), style: 'light', background: '#FBF7F0', textColor: '#EDE6DB' }}
+      />,
+    );
+    const adjustedLightInk = root().style.getPropertyValue('--es-ink').trim();
+    expect(adjustedLightInk.toLowerCase()).not.toBe('#ede6db');
+    expect(contrastRatio('#FBF7F0', adjustedLightInk)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('separa buttonColor e buttonTextColor de accent e preserva contraste em .es-close', () => {
+    const { container, rerender } = render(
+      <SiteView
+        data={baseData}
+        config={{
+          ...defaultConfig(baseData),
+          preset: 'salon',
+          style: 'light',
+          background: '#FFFFFF',
+          accent: '#3F4E41',
+          buttonColor: '#1E3A5F',
+          buttonTextColor: '#FAF7F2',
+        }}
+      />,
+    );
+    const root = container.querySelector('.establishment') as HTMLElement;
+    const accentBg = root.style.getPropertyValue('--es-accent').trim();
+    const buttonBg = root.style.getPropertyValue('--es-button-bg').trim();
+    const buttonFg = root.style.getPropertyValue('--es-button-fg').trim();
+
+    expect(accentBg.toLowerCase()).toBe('#3f4e41');
+    expect(buttonBg.toLowerCase()).toBe('#1e3a5f');
+    expect(buttonFg.toLowerCase()).toBe('#faf7f2');
+    expect(buttonBg.toLowerCase()).not.toBe(accentBg.toLowerCase());
+    expect(contrastRatio(buttonBg, buttonFg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#FFFFFF', buttonBg)).toBeGreaterThanOrEqual(4.5);
+
+    const closeSection = container.querySelector('.es-close') as HTMLElement;
+    expect(closeSection).not.toBeNull();
+    expect(closeSection.style.getPropertyValue('--es-accent')).toBe('');
+    expect(closeSection.style.getPropertyValue('--es-on-accent')).toBe('');
+
+    rerender(
+      <SiteView
+        data={baseData}
+        config={{
+          ...defaultConfig(baseData),
+          preset: 'editorial',
+          style: 'light',
+          background: '#FBF7F0',
+          accent: '#3F4E41',
+          buttonColor: '#F3D2B3',
+          buttonTextColor: '#FFFFFF',
+        }}
+      />,
+    );
+    const headerAccent = root.style.getPropertyValue('--es-header-accent').trim();
+    const headerFg = root.style.getPropertyValue('--es-on-header-accent').trim();
+    const adjustedButtonBg = root.style.getPropertyValue('--es-button-bg').trim();
+    const adjustedButtonFg = root.style.getPropertyValue('--es-button-fg').trim();
+    expect(contrastRatio(adjustedButtonBg, adjustedButtonFg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#1C1714', headerAccent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(headerAccent, headerFg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('repassa query string completa (brand, brandFg, bg, ink, font e appearance) para o iframe de agendamento', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <SiteView
+        data={baseData}
+        config={{
+          ...defaultConfig(baseData),
+          preset: 'salon',
+          style: 'light',
+          fontPairing: 'classic',
+          background: '#FBF7F0',
+          textColor: '#241C18',
+          accent: '#7A4B2A',
+          buttonColor: '#1E3A5F',
+          buttonTextColor: '#FFFFFF',
+        }}
+      />,
+    );
+
+    const stickyCta = document.querySelector('.es-sticky .es-button') as HTMLButtonElement;
+    await user.click(stickyCta);
+
+    const iframe = screen.getByTitle('Agendamento do estabelecimento');
+    const src = iframe.getAttribute('src') || '';
+    const query = new URLSearchParams(src.split('?')[1] || '');
+    expect(query.get('embed')).toBe('site');
+    expect(query.get('appearance')).toBe('light');
+    expect(query.get('preset')).toBe('salon');
+    expect(query.get('font')).toBe('classic');
+    expect(query.get('bg')?.toLowerCase()).toBe('#fbf7f0');
+    expect(query.get('ink')?.toLowerCase()).toBe('#241c18');
+    expect(query.get('brand')?.toLowerCase()).toBe('#1e3a5f');
+    expect(query.get('brandFg')?.toLowerCase()).toBe('#ffffff');
+
+    rerender(
+      <SiteView
+        data={baseData}
+        config={{
+          ...defaultConfig(baseData),
+          preset: 'urban',
+          style: 'dark',
+          fontPairing: 'soft',
+          background: '#FAF6F0',
+          accent: '#9A5628',
+          buttonColor: '#2A4D3E',
+          buttonTextColor: '#FFFFFF',
+        }}
+      />,
+    );
+    const updatedSrc = screen.getByTitle('Agendamento do estabelecimento').getAttribute('src') || '';
+    const updatedQuery = new URLSearchParams(updatedSrc.split('?')[1] || '');
+    expect(updatedQuery.get('appearance')).toBe('light');
+    expect(updatedQuery.get('font')).toBe('soft');
+    expect(updatedQuery.get('bg')?.toLowerCase()).toBe('#faf6f0');
+    expect(updatedQuery.get('brand')?.toLowerCase()).toBe('#2a4d3e');
   });
 });

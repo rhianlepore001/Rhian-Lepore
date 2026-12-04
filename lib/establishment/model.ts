@@ -3,6 +3,19 @@ import { buildGoogleMapsDirectionsUrl, normalizeCoordinates, sanitizeGoogleMapsU
 export type SiteKind = 'barber' | 'beauty' | 'studio';
 export type SiteStyle = 'dark' | 'light';
 export type SitePreset = 'urban' | 'editorial' | 'salon';
+export type SiteFontPairing = 'modern' | 'editorial' | 'elegant' | 'classic' | 'soft';
+
+export const SITE_FONT_PAIRINGS: ReadonlyArray<{
+  id: SiteFontPairing;
+  label: string;
+  hint: string;
+}> = [
+  { id: 'modern', label: 'Moderna', hint: 'Firme e atual' },
+  { id: 'editorial', label: 'Editorial', hint: 'Marcante nos títulos' },
+  { id: 'elegant', label: 'Elegante', hint: 'Fina e delicada' },
+  { id: 'classic', label: 'Clássica', hint: 'Tradicional e acolhedora' },
+  { id: 'soft', label: 'Suave', hint: 'Leve e arredondada' },
+];
 export type LogoDisplayMode = 'both' | 'logo';
 export type OfferKind = 'first_visit' | 'featured' | 'combo' | 'club';
 export type SectionId = 'services' | 'differences' | 'gallery' | 'beforeAfter' | 'team' | 'reviews' | 'club' | 'faq' | 'location';
@@ -140,11 +153,27 @@ export function resolvedPreset(config: Pick<SiteConfig, 'style' | 'preset'>, kin
   return kind === 'beauty' ? 'salon' : 'editorial';
 }
 
+function isSiteFontPairing(value: unknown): value is SiteFontPairing {
+  return value === 'modern' || value === 'editorial' || value === 'elegant' || value === 'classic' || value === 'soft';
+}
+
+export function resolvedFontPairing(config: Pick<SiteConfig, 'style' | 'preset' | 'fontPairing'>, kind: SiteKind): SiteFontPairing {
+  if (isSiteFontPairing(config.fontPairing)) return config.fontPairing;
+  const preset = resolvedPreset(config, kind);
+  if (preset === 'editorial') return 'editorial';
+  if (preset === 'salon') return 'elegant';
+  return 'modern';
+}
+
 export interface SiteConfig {
   style: SiteStyle;
   preset?: SitePreset;
+  fontPairing?: SiteFontPairing;
   accent: string;
   background: string;
+  textColor?: string;
+  buttonColor?: string;
+  buttonTextColor?: string;
   headline: string;
   about: string;
   ctaLabel?: string;
@@ -290,9 +319,11 @@ export interface SiteSurface {
   map: string;
   adjusted: boolean;
   warning?: string;
+  textAdjusted?: boolean;
+  textWarning?: string;
 }
 
-export function siteSurface(background: string, style: SiteStyle): SiteSurface {
+export function siteSurface(background: string, style: SiteStyle, customTextColor?: string): SiteSurface {
   const chosen = hexColor(background) ?? defaultBackground(style);
   const styleInk = style === 'dark' ? '#F4F4F5' : '#1C1714';
   const pickInk = (color: string) => {
@@ -305,6 +336,37 @@ export function siteSurface(background: string, style: SiteStyle): SiteSurface {
     page = nudgeHex(page, luminance(page) > 0.18 ? 0 : 255);
     ink = pickInk(page);
   }
+
+  const chosenText = hexColor(customTextColor);
+  if (chosenText) {
+    let customInk = chosenText;
+    const toward = luminance(page) > 0.18 ? 0 : 255;
+    for (let step = 0; contrastRatio(page, customInk) < 4.5 && step < 40; step += 1) {
+      customInk = nudgeHex(customInk, toward);
+    }
+    if (contrastRatio(page, customInk) < 4.5) {
+      customInk = contrastRatio(page, '#000000') >= contrastRatio(page, '#FFFFFF') ? '#000000' : '#FFFFFF';
+    }
+    const textAdjusted = customInk.toLowerCase() !== chosenText.toLowerCase();
+    const bgAdjusted = page.toLowerCase() !== chosen.toLowerCase();
+    const bodyCandidate = mixHex(customInk, page, 0.18);
+    const body = contrastRatio(page, bodyCandidate) >= 4.5 ? bodyCandidate : customInk;
+    const mutedCandidate = mixHex(customInk, page, 0.28);
+    const muted = contrastRatio(page, mutedCandidate) >= 4.5 ? mutedCandidate : (contrastRatio(page, body) >= 4.5 ? body : customInk);
+    return {
+      background: page,
+      ink: customInk,
+      body,
+      muted,
+      line: mixHex(page, customInk, 0.16),
+      panel: mixHex(page, customInk, 0.06),
+      map: mixHex(page, customInk, 0.1),
+      adjusted: bgAdjusted,
+      ...(bgAdjusted ? { warning: 'Ajustamos o texto para manter a leitura nesta cor de fundo.' } : {}),
+      ...(textAdjusted ? { textAdjusted: true, textWarning: 'Ajustamos levemente o tom das letras para manter leitura clara neste fundo.' } : {}),
+    };
+  }
+
   const adjusted = page.toLowerCase() !== chosen.toLowerCase() || ink.toLowerCase() !== styleInk.toLowerCase() || contrastRatio(chosen, styleInk) < 4.5;
   const body = mixHex(ink, page, 0.18);
   const mutedCandidate = mixHex(ink, page, 0.28);
@@ -322,20 +384,56 @@ export function siteSurface(background: string, style: SiteStyle): SiteSurface {
   };
 }
 
-export function accessibleAccent(hex: string, style: SiteStyle, pageBackground?: string): { background: string; foreground: string } {
+function resolveSurfaceAccent(
+  hex: string,
+  style: SiteStyle,
+  pageBackground: string | undefined,
+  minRatio: number,
+  surfaceMixes: readonly number[],
+): { background: string; foreground: string } {
   let background = hexColor(hex) ?? (style === 'dark' ? '#9A5628' : '#3F4E41');
   const page = hexColor(pageBackground);
+  const contrastTarget = page && contrastRatio(page, '#000000') >= contrastRatio(page, '#FFFFFF') ? '#000000' : '#FFFFFF';
   const surfaces = page
-    ? [page, mixHex(page, contrastRatio(page, '#000000') >= contrastRatio(page, '#FFFFFF') ? '#000000' : '#FFFFFF', 0.08), mixHex(page, contrastRatio(page, '#000000') >= contrastRatio(page, '#FFFFFF') ? '#000000' : '#FFFFFF', 0.14)]
+    ? [page, ...surfaceMixes.map(amount => mixHex(page, contrastTarget, amount))]
     : style === 'dark' ? ['#09090B', '#18181B', '#27272A'] : ['#FBF7F0', '#FDFBF7', '#FFFFFF'];
   const toward = luminance(surfaces[0]) > 0.4 ? 0 : 255;
   const weakest = (color: string) => Math.min(...surfaces.map(surface => contrastRatio(color, surface)));
-  for (let step = 0; weakest(background) < 4.5 && step < 36; step += 1) {
+  for (let step = 0; weakest(background) < minRatio && step < 36; step += 1) {
     background = nudgeHex(background, toward);
   }
   const darkContrast = contrastRatio(background, '#000000');
   const lightContrast = contrastRatio(background, '#FFFFFF');
-  return { background, foreground: darkContrast >= lightContrast ? '#000000' : '#FFFFFF' };
+  return { background, foreground: lightContrast >= 4.5 && lightContrast >= darkContrast - 0.5 ? '#FFFFFF' : darkContrast >= lightContrast ? '#000000' : '#FFFFFF' };
+}
+
+export function accessibleAccent(hex: string, style: SiteStyle, pageBackground?: string): { background: string; foreground: string } {
+  return resolveSurfaceAccent(hex, style, pageBackground, 4.5, [0.08, 0.14]);
+}
+
+export function accessibleButton(
+  buttonHex: string,
+  style: SiteStyle,
+  pageBackground?: string,
+  customTextHex?: string,
+): { background: string; foreground: string; backgroundAdjusted: boolean; foregroundAdjusted: boolean } {
+  const base = resolveSurfaceAccent(buttonHex, style, pageBackground, 3.0, [0.06]);
+  const chosenBtn = hexColor(buttonHex);
+  const backgroundAdjusted = Boolean(chosenBtn) && base.background.toLowerCase() !== chosenBtn!.toLowerCase();
+  const chosenFg = hexColor(customTextHex);
+  if (chosenFg) {
+    let fg = chosenFg;
+    const fgToward = luminance(base.background) > 0.18 ? 0 : 255;
+    for (let step = 0; contrastRatio(base.background, fg) < 4.5 && step < 40; step += 1) {
+      fg = nudgeHex(fg, fgToward);
+    }
+    if (contrastRatio(base.background, fg) < 4.5) {
+      fg = base.foreground;
+    }
+    const foregroundAdjusted = fg.toLowerCase() !== chosenFg.toLowerCase();
+    return { background: base.background, foreground: fg, backgroundAdjusted, foregroundAdjusted };
+  }
+  return { background: base.background, foreground: base.foreground, backgroundAdjusted, foregroundAdjusted: false };
 }
 
 export function formatPrice(value: number, region: SiteData['region']): string {
@@ -498,13 +596,21 @@ export function normalizeSiteConfig(input: unknown, fallback: SiteConfig): SiteC
   const offer = row(source.offer);
   const sections = rows(source.sections).filter(section => sectionIds.includes(section.id as SectionId) && typeof section.enabled === 'boolean').map(section => ({ id: section.id as SectionId, enabled: section.enabled as boolean }));
   const preset: SitePreset | undefined = source.preset === 'urban' || source.preset === 'editorial' || source.preset === 'salon' ? source.preset : fallback.preset;
+  const fontPairing: SiteFontPairing | undefined = isSiteFontPairing(source.fontPairing) ? source.fontPairing : fallback.fontPairing;
   const style: SiteStyle = source.style === 'dark' || source.style === 'light' ? source.style : fallback.style;
   const offerKind: OfferKind | undefined = offer.kind === 'first_visit' || offer.kind === 'featured' || offer.kind === 'combo' || offer.kind === 'club' ? offer.kind : fallback.offer.kind;
+  const textColor = hexColor(source.textColor) ?? hexColor(fallback.textColor);
+  const buttonColor = hexColor(source.buttonColor) ?? hexColor(fallback.buttonColor);
+  const buttonTextColor = hexColor(source.buttonTextColor) ?? hexColor(fallback.buttonTextColor);
   return {
     style,
     ...(preset ? { preset } : {}),
+    ...(fontPairing ? { fontPairing } : {}),
     accent: /^#[0-9a-f]{6}$/i.test(text(source.accent)) ? text(source.accent) : fallback.accent,
     background: hexColor(source.background) ?? fallback.background,
+    ...(textColor ? { textColor } : {}),
+    ...(buttonColor ? { buttonColor } : {}),
+    ...(buttonTextColor ? { buttonTextColor } : {}),
     headline: typeof source.headline === 'string' ? text(source.headline, 180) : fallback.headline,
     about: typeof source.about === 'string' ? text(source.about, 2000) : fallback.about,
     ...(typeof source.ctaLabel === 'string' && text(source.ctaLabel, 60) ? { ctaLabel: text(source.ctaLabel, 60) } : {}),

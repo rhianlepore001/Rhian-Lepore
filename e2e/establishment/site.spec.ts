@@ -499,3 +499,131 @@ test('painel autenticado (beauty claro): preserva contraste, logo, localização
   await scrollControlsTo(page, page.locator('.se-share-block .se-label-title'));
   await capture(page, `owner-beauty-light-${page.viewportSize()!.width}-share`, false, true);
 });
+
+test('sugestão do AgendiX por imagem vermelha, estilos de letras, cores finas e agendamento embutido', async ({ page }) => {
+  const redProfile = {
+    ...beautyProfile,
+    business_name: 'Atelier Rubi (fictício)',
+    logo_url: 'https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/logos/red-salon.svg',
+    cover_photo_url: 'https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/covers/red-cover.svg',
+  };
+  let savedDraft: Record<string, unknown> = {
+    style: 'light',
+    preset: 'salon',
+    accent: '#3F4E41',
+    background: '#FFFFFF',
+    headline: 'Salão dedicado ao cuidado dos fios',
+    about: 'Atendimento individualizado com hora marcada.',
+    offer: { enabled: false, title: '', condition: '' },
+    differences: [],
+    faq: [],
+    sections: [
+      { id: 'services', enabled: true },
+      { id: 'location', enabled: true },
+    ],
+    seoTitle: '',
+    seoDescription: '',
+  };
+
+  await mockPublic(page, true, true, redProfile);
+  await page.route('https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/**', route =>
+    route.fulfill({
+      status: 200,
+      headers: {
+        'access-control-allow-origin': '*',
+        'content-type': 'image/svg+xml',
+      },
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#B91C1C"/><circle cx="40" cy="40" r="24" fill="#7F1D1D"/></svg>',
+    }),
+  );
+  await page.route('**/rest/v1/establishment_sites*', async route => {
+    const method = route.request().method();
+    if (method === 'GET') {
+      return json(route, {
+        company_id: owner,
+        draft_config: savedDraft,
+        published_config: savedDraft,
+        published: true,
+        presence_enabled: true,
+      });
+    }
+    const payload = route.request().postDataJSON() as Record<string, unknown> | Array<Record<string, unknown>> | null;
+    const item = Array.isArray(payload) ? payload[0] : payload;
+    if (item?.draft_config && typeof item.draft_config === 'object') {
+      savedDraft = item.draft_config as Record<string, unknown>;
+    }
+    return json(route, [{ company_id: owner, draft_config: savedDraft, published: true, presence_enabled: true }]);
+  });
+  await page.route('**/rest/v1/rpc/get_public_establishment_site*', route =>
+    json(route, { config: savedDraft }),
+  );
+
+  await page.goto('/#/configuracoes/meu-site');
+  await expect(page.locator('.site-editor h1')).toHaveText('Meu site');
+
+  const smartRec = page.locator('.se-smart-rec');
+  await expect(smartRec).toBeVisible();
+  await expect(smartRec).toContainText('Sugestão do AgendiX');
+  await expect(smartRec).toContainText(/vermelho carmim/i);
+
+  const preview = page.frameLocator('iframe[title="Prévia ao vivo do meu site"]');
+  await expect(preview.locator('.establishment h1')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Aplicar no meu site' }).click();
+  await expect(page.getByRole('button', { name: 'Sugestão aplicada' })).toHaveAttribute('aria-pressed', 'true');
+
+  const appliedVars = await preview.locator('.establishment').evaluate(el => {
+    const cs = window.getComputedStyle(el);
+    return {
+      buttonBg: cs.getPropertyValue('--es-button-bg').trim(),
+      bg: cs.getPropertyValue('--es-bg').trim(),
+      ink: cs.getPropertyValue('--es-ink').trim(),
+      buttonFg: cs.getPropertyValue('--es-button-fg').trim(),
+    };
+  });
+  expect(appliedVars.buttonBg).toMatch(/^#[0-9a-f]{6}$/i);
+  const parseHexRgb = (hex: string) => {
+    const clean = hex.replace('#', '');
+    return [0, 2, 4].map(i => parseInt(clean.slice(i, i + 2), 16));
+  };
+  const [btnR, btnG, btnB] = parseHexRgb(appliedVars.buttonBg);
+  expect(btnR).toBeGreaterThan(btnG + 35);
+  expect(btnR).toBeGreaterThan(btnB + 35);
+
+  const altButton = smartRec.getByRole('button', { name: /Testar versão (escura|clara)/i });
+  await altButton.click();
+  await expect(altButton).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Aplicar no meu site' }).click();
+
+  await scrollControlsTo(page, page.locator('.se-font-fieldset'));
+  await page.getByRole('radio', { name: /Clássica/i }).click();
+  await expect(preview.locator('.establishment')).toHaveAttribute('data-font', 'classic');
+
+  const fineColors = page.locator('details.se-fine-colors');
+  await fineColors.locator(':scope > summary').click();
+  await expect(fineColors).toHaveAttribute('open', '');
+  await fineColors.getByRole('button', { name: 'Vinho', exact: true }).click();
+  await fineColors.getByRole('button', { name: 'Vermelho carmim', exact: true }).click();
+  await fineColors.getByRole('button', { name: 'Letra clara', exact: true }).click();
+
+  await expect(page.locator('.se-autosave-pill')).toContainText('Salvo automaticamente', { timeout: 10000 });
+  const width = page.viewportSize()!.width;
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+  await page.goto('/#/site/mock-house');
+  await expect(page.locator('.establishment')).toHaveAttribute('data-font', 'classic');
+  await expect(page.locator('.establishment')).toHaveAttribute('data-preset', /salon|editorial|urban/);
+
+  await page.locator('.es-sticky .es-button, .es-header-cta .es-button').filter({ visible: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const bookingIframe = page.locator('iframe[title="Agendamento do estabelecimento"]');
+  await expect(bookingIframe).toHaveAttribute('src', /font=classic/);
+  await expect(bookingIframe).toHaveAttribute('src', /brand=/);
+  await expect(bookingIframe).toHaveAttribute('src', /bg=/);
+  await expect(bookingIframe).toHaveAttribute('src', /ink=/);
+
+  const bookingFrame = page.frameLocator('iframe[title="Agendamento do estabelecimento"]');
+  await expect(bookingFrame.locator('#booking-root')).toHaveAttribute('data-font', 'classic');
+});
+

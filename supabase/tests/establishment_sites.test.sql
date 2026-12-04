@@ -114,6 +114,85 @@ do $$ begin
   assert public.get_public_establishment_site('house-a')->'config'->'contact' ? 'lat', 'anon reads public coordinates';
 end $$;
 
+-- Testa tipografia (fontPairing) e cores customizadas (#RRGGBB) no snapshot público como role anon
+reset role;
+do $$
+declare
+  v_font text;
+  v_bad_font jsonb;
+  v_bad_color jsonb;
+  v_cfg jsonb;
+begin
+  update public.establishment_sites
+  set published_config = '{"headline":"Typo","fontPairing":"elegant","textColor":"#241315","buttonColor":"#881D2A","buttonTextColor":"#FFFFFF"}'
+  where company_id = 'owner-a';
+
+  set local role anon;
+  v_cfg := public.get_public_establishment_site('house-a')->'config';
+  assert v_cfg->>'fontPairing' = 'elegant', 'allowed fontPairing retained for anon';
+  assert v_cfg->>'textColor' = '#241315', 'valid textColor retained for anon';
+  assert v_cfg->>'buttonColor' = '#881D2A', 'valid buttonColor retained for anon';
+  assert v_cfg->>'buttonTextColor' = '#FFFFFF', 'valid buttonTextColor retained for anon';
+  reset role;
+
+  foreach v_font in array array['modern', 'editorial', 'elegant', 'classic', 'soft'] loop
+    update public.establishment_sites
+    set published_config = jsonb_build_object(
+      'fontPairing', v_font,
+      'textColor', '#a1b2c3',
+      'buttonColor', '#000000',
+      'buttonTextColor', '#ffeedd'
+    )
+    where company_id = 'owner-a';
+
+    set local role anon;
+    v_cfg := public.get_public_establishment_site('house-a')->'config';
+    assert v_cfg->>'fontPairing' = v_font, 'allowed fontPairing retained: ' || v_font;
+    assert v_cfg->>'textColor' = '#a1b2c3', 'lowercase hex textColor retained';
+    assert v_cfg->>'buttonColor' = '#000000', 'lowercase hex buttonColor retained';
+    assert v_cfg->>'buttonTextColor' = '#ffeedd', 'lowercase hex buttonTextColor retained';
+    reset role;
+  end loop;
+
+  foreach v_bad_font in array array['"comic-sans"'::jsonb, '123'::jsonb, 'true'::jsonb, 'null'::jsonb] loop
+    update public.establishment_sites
+    set published_config = jsonb_build_object('fontPairing', v_bad_font)
+    where company_id = 'owner-a';
+
+    set local role anon;
+    v_cfg := public.get_public_establishment_site('house-a')->'config';
+    assert not (v_cfg ? 'fontPairing'), 'disallowed fontPairing dropped: ' || v_bad_font::text;
+    reset role;
+  end loop;
+
+  foreach v_bad_color in array array[
+    '"red"'::jsonb,
+    '"#12345"'::jsonb,
+    '"#1234567"'::jsonb,
+    '"#GGGGGG"'::jsonb,
+    '"#FFFFFF;color:red"'::jsonb,
+    '"javascript:alert(1)"'::jsonb,
+    '"#FFFFFF\n"'::jsonb,
+    '123'::jsonb
+  ] loop
+    update public.establishment_sites
+    set published_config = jsonb_build_object(
+      'textColor', v_bad_color,
+      'buttonColor', v_bad_color,
+      'buttonTextColor', v_bad_color
+    )
+    where company_id = 'owner-a';
+
+    set local role anon;
+    v_cfg := public.get_public_establishment_site('house-a')->'config';
+    assert not (v_cfg ? 'textColor'), 'unsafe textColor dropped: ' || v_bad_color::text;
+    assert not (v_cfg ? 'buttonColor'), 'unsafe buttonColor dropped: ' || v_bad_color::text;
+    assert not (v_cfg ? 'buttonTextColor'), 'unsafe buttonTextColor dropped: ' || v_bad_color::text;
+    reset role;
+  end loop;
+end $$;
+set role anon;
+
 -- Testa registro de referral_source (?origem=) em public_bookings e appointments
 do $$
 declare
@@ -139,4 +218,4 @@ do $$ begin
   assert (select count(*) = 0 from public.list_published_site_slugs()), 'unpublished site removed from sitemap';
 end $$;
 reset role;
-select 'PASS: tenant isolation, owner permissions, entitlement, publication, reserved slugs, storage url allowlist, location allowlist and referral_source';
+select 'PASS: tenant isolation, owner permissions, entitlement, publication, reserved slugs, storage url allowlist, location allowlist, typography/colors allowlist and referral_source';

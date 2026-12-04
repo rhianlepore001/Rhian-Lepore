@@ -85,6 +85,12 @@
   --es-serif:'Atelier Serif',Georgia,'Times New Roman',serif;
 }
 
+.establishment[data-font=modern]{--es-serif:'Atelier Sans',system-ui,sans-serif;--es-sans:'Studio Sans',system-ui,sans-serif}
+.establishment[data-font=editorial]{--es-serif:'Atelier Editorial',Georgia,'Times New Roman',serif;--es-sans:'Studio Sans',system-ui,sans-serif}
+.establishment[data-font=elegant]{--es-serif:'Atelier Serif',Georgia,'Times New Roman',serif;--es-sans:'Studio Sans',system-ui,sans-serif}
+.establishment[data-font=classic]{--es-serif:'Atelier Classic',Georgia,'Times New Roman',serif;--es-sans:'Studio Sans',system-ui,sans-serif}
+.establishment[data-font=soft]{--es-serif:'Studio Soft',system-ui,sans-serif;--es-sans:'Studio Soft',system-ui,sans-serif}
+
 .establishment *,.establishment *::before,.establishment *::after{box-sizing:border-box}
 .establishment ::selection{background:var(--es-accent);color:var(--es-on-accent)}
 :where(.establishment) :where(h1,h2,h3,p,figure,blockquote,dl,dd,ol,ul){margin:0;padding:0}
@@ -118,15 +124,18 @@
   font-weight:500;
   letter-spacing:-0.025em;
 }
-.establishment[data-preset=salon] h1,
-.establishment[data-preset=salon] h2{
+.establishment[data-font=elegant] h1,
+.establishment[data-font=elegant] h2,
+.establishment[data-preset=salon]:not([data-font]) h1,
+.establishment[data-preset=salon]:not([data-font]) h2{
   font-family:'Atelier Serif',Georgia,serif;
   font-weight:500;
   font-style:italic;
   letter-spacing:-0.02em;
   line-height:1.04;
 }
-.establishment[data-preset=salon] h3{
+.establishment[data-font=elegant] h3,
+.establishment[data-preset=salon]:not([data-font]) h3{
   font-family:var(--es-sans);
   font-weight:600;
   letter-spacing:-0.02em;
@@ -189,8 +198,10 @@
   font-family:var(--es-serif);font-weight:600;font-size:1.28rem;
   letter-spacing:-0.035em;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.establishment[data-preset=editorial] .es-wordmark b{font-weight:500;letter-spacing:-0.025em}
-.establishment[data-preset=salon] .es-wordmark b{font-family:'Atelier Serif',Georgia,serif;font-style:italic;font-weight:500;font-size:1.52rem;letter-spacing:-0.02em}
+.establishment[data-font=editorial] .es-wordmark b,
+.establishment[data-preset=editorial]:not([data-font]) .es-wordmark b{font-weight:500;letter-spacing:-0.025em}
+.establishment[data-font=elegant] .es-wordmark b,
+.establishment[data-preset=salon]:not([data-font]) .es-wordmark b{font-family:'Atelier Serif',Georgia,serif;font-style:italic;font-weight:500;font-size:1.52rem;letter-spacing:-0.02em}
 
 .es-header-nav{display:none}
 .es-header-nav button{
@@ -229,15 +240,16 @@
   position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;
   min-height:48px;max-width:100%;padding:0 22px;
   border-radius:var(--es-radius-sm);
-  background:var(--es-accent)!important;
-  color:var(--es-on-accent)!important;
+  background:var(--es-button-bg,var(--es-accent))!important;
+  color:var(--es-button-fg,var(--es-on-accent))!important;
   font-family:var(--es-sans)!important;
   font-size:.92rem!important;font-weight:600!important;letter-spacing:-0.005em;
   white-space:nowrap;
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 22%,transparent);
   transition:transform 140ms var(--es-ease-out),filter 180ms var(--es-ease-out),background-color 180ms var(--es-ease-out);
 }
-.establishment[data-preset=urban] .es-button{font-family:'Atelier Sans',var(--es-sans)!important;font-size:.88rem!important;letter-spacing:-0.01em}
+.establishment[data-font=modern] .es-button,
+.establishment[data-preset=urban]:not([data-font]) .es-button{font-family:'Atelier Sans',var(--es-sans)!important;font-size:.88rem!important;letter-spacing:-0.01em}
 .establishment[data-preset=salon] .es-button{border-radius:999px;padding:0 24px}
 .es-button-block{width:100%}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accessibleAccent, applySiteConfig, buildSeo, contrastRatio, defaultBackground, defaultConfig, formatPrice, headerSurface, isDarkSurfaceColor, isRecommendedBackground, isReservedSiteSlug, neighborhoodFromAddress, normalizeSiteConfig, offerDisplay, photoObjectPosition, RECOMMENDED_BACKGROUNDS, resolvedBackground, sanitizePublicData, serializeJsonLd, siteSurface, visibleSections, type SiteData } from './model';
+import { accessibleAccent, accessibleButton, applySiteConfig, buildSeo, contrastRatio, defaultBackground, defaultConfig, formatPrice, headerSurface, isDarkSurfaceColor, isRecommendedBackground, isReservedSiteSlug, neighborhoodFromAddress, normalizeSiteConfig, offerDisplay, photoObjectPosition, RECOMMENDED_BACKGROUNDS, resolvedBackground, resolvedFontPairing, sanitizePublicData, serializeJsonLd, SITE_FONT_PAIRINGS, siteSurface, visibleSections, type SiteData } from './model';
 
 const site: SiteData = { id: 'business', slug: 'navalha-fina', name: 'Navalha Fina', kind: 'barber', region: 'BR', demo: false, address: 'Rua dos Pinheiros, 100', hours: [], services: [{ id: 'cut', name: 'Corte', includes: [], duration: 30, price: 65 }], team: [], gallery: [], reviews: [], reviewCount: 0 };
 
@@ -313,3 +313,128 @@ describe('logo, visual presets, categories, club and CTA customization', () => {
     expect(isReservedSiteSlug('barbearia-corte-fino')).toBe(false);
   });
 });
+
+describe('font pairings and custom text/button colors', () => {
+  it('exposes all five font pairings and resolves defaults from preset and kind', () => {
+    expect(SITE_FONT_PAIRINGS.map(item => item.id)).toEqual(['modern', 'editorial', 'elegant', 'classic', 'soft']);
+    expect(resolvedFontPairing({ style: 'dark', preset: 'urban' }, 'barber')).toBe('modern');
+    expect(resolvedFontPairing({ style: 'light', preset: 'editorial' }, 'barber')).toBe('editorial');
+    expect(resolvedFontPairing({ style: 'light', preset: 'salon' }, 'beauty')).toBe('elegant');
+    expect(resolvedFontPairing({ style: 'light', preset: 'urban', fontPairing: 'classic' }, 'barber')).toBe('classic');
+    expect(resolvedFontPairing({ style: 'dark' }, 'barber')).toBe('modern');
+    expect(resolvedFontPairing({ style: 'light' }, 'beauty')).toBe('elegant');
+  });
+
+  it('keeps siteSurface backward-compatible when customTextColor is absent or invalid', () => {
+    const base = siteSurface('#FBF7F0', 'light');
+    const withInvalid = siteSurface('#FBF7F0', 'light', 'not-a-color');
+    expect(withInvalid).toEqual(base);
+    expect(base.textAdjusted).toBeUndefined();
+    expect(base.textWarning).toBeUndefined();
+  });
+
+  it('keeps surface background untouched and guarantees readable ink, body and muted for customTextColor', () => {
+    const baseLight = siteSurface('#FBF7F0', 'light');
+    const validCustom = siteSurface('#FBF7F0', 'light', '#2B211B');
+    expect(validCustom.background).toBe(baseLight.background);
+    expect(validCustom.ink).toBe('#2B211B');
+    expect(validCustom.textAdjusted).toBeUndefined();
+    expect(validCustom.textWarning).toBeUndefined();
+    expect(contrastRatio(validCustom.background, validCustom.ink)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(validCustom.background, validCustom.body)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(validCustom.background, validCustom.muted)).toBeGreaterThanOrEqual(4.5);
+
+    const lowContrastLight = siteSurface('#FBF7F0', 'light', '#D8D2C8');
+    expect(lowContrastLight.background).toBe('#FBF7F0');
+    expect(lowContrastLight.textAdjusted).toBe(true);
+    expect(lowContrastLight.textWarning).toBe('Ajustamos levemente o tom das letras para manter leitura clara neste fundo.');
+    expect(contrastRatio(lowContrastLight.background, lowContrastLight.ink)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lowContrastLight.background, lowContrastLight.body)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lowContrastLight.background, lowContrastLight.muted)).toBeGreaterThanOrEqual(4.5);
+
+    const lowContrastDark = siteSurface('#09090B', 'dark', '#27272A');
+    expect(lowContrastDark.background).toBe('#09090B');
+    expect(lowContrastDark.textAdjusted).toBe(true);
+    expect(lowContrastDark.textWarning).toMatch(/leitura clara/i);
+    expect(contrastRatio(lowContrastDark.background, lowContrastDark.ink)).toBeGreaterThanOrEqual(4.5);
+
+    const yellowWithDarkText = siteSurface('#FFE14D', 'dark', '#1C1714');
+    expect(yellowWithDarkText.background).toBe('#FFE14D');
+    expect(yellowWithDarkText.ink).toBe('#1C1714');
+    expect(yellowWithDarkText.adjusted).toBe(false);
+    expect(yellowWithDarkText.textAdjusted).toBeUndefined();
+  });
+
+  it('calculates accessibleButton with optional custom button text and enforces WCAG AA contrast', () => {
+    const defaultBtn = accessibleButton('#9A5628', 'dark', '#09090B');
+    expect(defaultBtn.foregroundAdjusted).toBe(false);
+    expect(contrastRatio(defaultBtn.background, '#09090B')).toBeGreaterThanOrEqual(3.0);
+    expect(contrastRatio(defaultBtn.background, defaultBtn.foreground)).toBeGreaterThanOrEqual(4.5);
+
+    const rubyDarkBtn = accessibleButton('#B91C1C', 'dark', '#130908');
+    expect(contrastRatio(rubyDarkBtn.background, '#130908')).toBeGreaterThanOrEqual(3.0);
+    expect(contrastRatio(rubyDarkBtn.background, rubyDarkBtn.foreground)).toBeGreaterThanOrEqual(4.5);
+    expect(rubyDarkBtn.foreground).toBe('#FFFFFF');
+
+    const validTextBtn = accessibleButton('#1C1714', 'light', '#FBF7F0', '#FBF7F0');
+    expect(validTextBtn.background).toBe('#1C1714');
+    expect(validTextBtn.foreground).toBe('#FBF7F0');
+    expect(validTextBtn.backgroundAdjusted).toBe(false);
+    expect(validTextBtn.foregroundAdjusted).toBe(false);
+
+    const adjustedAllBtn = accessibleButton('#FFE14D', 'light', '#FFFFFF', '#333333');
+    expect(adjustedAllBtn.backgroundAdjusted).toBe(true);
+    expect(adjustedAllBtn.foregroundAdjusted).toBe(true);
+    expect(contrastRatio(adjustedAllBtn.background, '#FFFFFF')).toBeGreaterThanOrEqual(3.0);
+    expect(contrastRatio(adjustedAllBtn.background, adjustedAllBtn.foreground)).toBeGreaterThanOrEqual(4.5);
+
+    const invalidBtn = accessibleButton('invalid', 'dark', '#09090B', 'invalid');
+    expect(invalidBtn.backgroundAdjusted).toBe(false);
+    expect(invalidBtn.foregroundAdjusted).toBe(false);
+    expect(contrastRatio(invalidBtn.background, invalidBtn.foreground)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('normalizes fontPairing, textColor, buttonColor and buttonTextColor while omitting undefined values', () => {
+    const base = defaultConfig(site);
+    expect('fontPairing' in base).toBe(false);
+    expect('textColor' in base).toBe(false);
+
+    const normalized = normalizeSiteConfig(
+      {
+        fontPairing: 'classic',
+        textColor: '#1C1714',
+        buttonColor: '#991B1B',
+        buttonTextColor: '#FFFFFF',
+      },
+      base,
+    );
+    expect(normalized.fontPairing).toBe('classic');
+    expect(normalized.textColor).toBe('#1C1714');
+    expect(normalized.buttonColor).toBe('#991B1B');
+    expect(normalized.buttonTextColor).toBe('#FFFFFF');
+
+    const invalid = normalizeSiteConfig(
+      {
+        fontPairing: 'comic-sans',
+        textColor: 'red',
+        buttonColor: '#123',
+        buttonTextColor: 'javascript:alert(1)',
+      },
+      base,
+    );
+    expect('fontPairing' in invalid).toBe(false);
+    expect('textColor' in invalid).toBe(false);
+    expect('buttonColor' in invalid).toBe(false);
+    expect('buttonTextColor' in invalid).toBe(false);
+
+    const withFallback = normalizeSiteConfig(
+      { fontPairing: 'unknown', textColor: 'bad' },
+      { ...base, fontPairing: 'soft', textColor: '#112233', buttonColor: '#445566', buttonTextColor: '#FFFFFF' },
+    );
+    expect(withFallback.fontPairing).toBe('soft');
+    expect(withFallback.textColor).toBe('#112233');
+    expect(withFallback.buttonColor).toBe('#445566');
+    expect(withFallback.buttonTextColor).toBe('#FFFFFF');
+  });
+});
+

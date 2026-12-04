@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {
   accessibleAccent,
+  accessibleButton,
   buildSeo,
   defaultBackground,
   defaultConfig,
@@ -35,15 +36,27 @@ import {
   photoObjectPosition,
   recommendedPresetForKind,
   resolvedBackground,
+  resolvedFontPairing,
   resolvedPreset,
+  SITE_FONT_PAIRINGS,
   siteSurface,
   type OfferKind,
   type PhotoFocus,
   type SectionId,
   type SiteConfig,
   type SiteData,
+  type SiteFontPairing,
   type SiteKind,
+  type SitePreset,
 } from '../../lib/establishment/model';
+import {
+  analyzeSiteImages,
+  buildSiteRecommendation,
+  type ImagePaletteSignal,
+  type ImageSourceInput,
+  type SiteRecommendationResult,
+  type SiteThemePatch,
+} from '../../lib/establishment/recommendation';
 import {
   buildGoogleMapsDirectionsUrl,
   normalizeCoordinates,
@@ -89,7 +102,9 @@ const sectionLabels: Record<SectionId, string> = {
 };
 
 const ACCENT_PRESETS = [
+  { hex: '#9B2226', label: 'Carmim' },
   { hex: '#9A5628', label: 'Terracota' },
+  { hex: '#8B6914', label: 'Dourado' },
   { hex: '#3F4E41', label: 'Verde sálvia' },
   { hex: '#1E3A5F', label: 'Azul marinho' },
   { hex: '#7C2D12', label: 'Mogno' },
@@ -247,19 +262,109 @@ const STYLE_CHOICES: Array<{
   },
 ];
 
+function sameHex(a?: string, b?: string): boolean {
+  return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+}
+
+function isPatchApplied(config: SiteConfig, kind: SiteKind, patch: SiteThemePatch): boolean {
+  return (
+    resolvedPreset(config, kind) === patch.preset &&
+    config.style === patch.style &&
+    sameHex(resolvedBackground(config, kind), patch.background) &&
+    sameHex(config.accent, patch.accent) &&
+    resolvedFontPairing(config, kind) === patch.fontPairing &&
+    sameHex(config.textColor, patch.textColor) &&
+    sameHex(config.buttonColor, patch.buttonColor) &&
+    sameHex(config.buttonTextColor, patch.buttonTextColor)
+  );
+}
+
+function SmartRecommendationCard({
+  recommendation,
+  config,
+  kind,
+  onApply,
+}: {
+  recommendation: SiteRecommendationResult;
+  config: SiteConfig;
+  kind: SiteKind;
+  onApply: (patch: SiteThemePatch, variant: 'primary' | 'alternate') => void;
+}) {
+  const { primary, alternate } = recommendation;
+  const primaryApplied = isPatchApplied(config, kind, primary.patch);
+  const alternateApplied = isPatchApplied(config, kind, alternate.patch);
+
+  return (
+    <section className="se-smart-rec" aria-label="Sugestão do AgendiX">
+      <div className="se-smart-rec-head">
+        <span className="se-smart-rec-kicker">Sugestão do AgendiX</span>
+        <strong>{recommendation.toneLabel}</strong>
+        <p className="se-help se-help-tight">{recommendation.reason}</p>
+      </div>
+      <div className="se-smart-rec-preview">
+        <div className="se-smart-rec-swatches" aria-hidden="true">
+          <span
+            className="se-smart-rec-tile"
+            data-font={primary.patch.fontPairing}
+            style={{
+              background: primary.patch.background,
+              color: primary.patch.textColor,
+            }}
+          >
+            Aa
+          </span>
+          <span
+            className="se-smart-rec-btn-sample"
+            style={{
+              background: primary.patch.buttonColor,
+              color: primary.patch.buttonTextColor,
+            }}
+          >
+            Agendar
+          </span>
+        </div>
+        <span className="se-smart-rec-meta">
+          {primary.styleLabel} · {primary.fontLabel}
+        </span>
+      </div>
+      <div className="se-smart-rec-actions">
+        <button
+          type="button"
+          className="se-save se-smart-rec-apply"
+          aria-pressed={primaryApplied}
+          onClick={() => onApply(primary.patch, 'primary')}
+        >
+          {primaryApplied && <Check size={15} aria-hidden="true" />}
+          {primaryApplied ? 'Sugestão aplicada' : 'Aplicar no meu site'}
+        </button>
+        <button
+          type="button"
+          className="se-secondary se-smart-rec-alt"
+          aria-pressed={alternateApplied}
+          onClick={() => onApply(alternate.patch, 'alternate')}
+        >
+          {alternate.patch.style === 'dark' ? 'Testar versão escura' : 'Testar versão clara'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function StyleAndBackgroundField({
   config,
   kind,
+  recommendedPreset,
   onChange,
 }: {
   config: SiteConfig;
   kind: SiteKind;
+  recommendedPreset?: SitePreset;
   onChange: (patch: Partial<SiteConfig>) => void;
 }) {
   const current = resolvedBackground(config, kind);
   const currentPreset = resolvedPreset(config, kind);
   const isStandardBg = isRecommendedBackground(current);
-  const surface = siteSurface(current, config.style);
+  const surface = siteSurface(current, config.style, config.textColor);
   const [customHex, setCustomHex] = useState(current);
   const [pickingCustom, setPickingCustom] = useState(!isStandardBg);
 
@@ -275,7 +380,7 @@ function StyleAndBackgroundField({
   };
 
   const customOpen = pickingCustom || !isStandardBg;
-  const recommendedId = recommendedPresetForKind(kind);
+  const recommendedId = recommendedPreset ?? recommendedPresetForKind(kind);
 
   return (
     <fieldset className="se-bg se-style-fieldset">
@@ -295,7 +400,7 @@ function StyleAndBackgroundField({
               className={`se-style-card ${item.className}`}
               onClick={() => {
                 setPickingCustom(false);
-                onChange({ preset: item.id, style: item.style, background: item.hex });
+                onChange({ preset: item.id, style: item.style, background: item.hex, textColor: undefined });
               }}
             >
               <span className="se-style-sample">
@@ -340,6 +445,48 @@ function StyleAndBackgroundField({
           {surface.warning}
         </p>
       )}
+    </fieldset>
+  );
+}
+
+function FontPairingField({
+  currentFontPairing,
+  siteName,
+  onChange,
+}: {
+  currentFontPairing: SiteFontPairing;
+  siteName: string;
+  onChange: (fontPairing: SiteFontPairing) => void;
+}) {
+  return (
+    <fieldset className="se-font-fieldset">
+      <legend>Estilo das letras</legend>
+      <p className="se-help">Escolha o visual das letras para os títulos e textos da sua página.</p>
+      <div className="se-font-choices" role="radiogroup" aria-label="Estilo das letras">
+        {SITE_FONT_PAIRINGS.map(item => (
+          <button
+            key={item.id}
+            type="button"
+            role="radio"
+            aria-checked={currentFontPairing === item.id}
+            aria-label={item.label}
+            className={`se-font-card se-font-${item.id}`}
+            onClick={() => onChange(item.id)}
+          >
+            <span className="se-font-sample" aria-hidden="true">
+              Aa
+            </span>
+            <span className="se-font-copy">
+              <strong>{item.label}</strong>
+              <small>{item.hint}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="se-font-preview-line" data-font={currentFontPairing}>
+        <span>Amostra:</span>
+        <strong>{siteName || 'Seu espaço'}</strong>
+      </p>
     </fieldset>
   );
 }
@@ -389,6 +536,11 @@ export function SiteEditor({
   const [confirmReset, setConfirmReset] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [pendingLeave, setPendingLeave] = useState<PendingLeave | null>(null);
+  const [imageSignal, setImageSignal] = useState<ImagePaletteSignal | null>(null);
+  const [fineColorsOpen, setFineColorsOpen] = useState(false);
+  const [photoFocusOpen, setPhotoFocusOpen] = useState(false);
+  const appliedSuggestionVariantRef = useRef<'primary' | 'alternate' | null>(null);
+  const applyingSuggestionRef = useRef(false);
 
   const currentConfigJson = useMemo(() => JSON.stringify(config), [config]);
   const isDirty = currentConfigJson !== savedJson;
@@ -472,9 +624,19 @@ export function SiteEditor({
   };
 
   const update = (patch: Partial<SiteConfig>) => {
+    if (!applyingSuggestionRef.current) {
+      appliedSuggestionVariantRef.current = null;
+    }
     userEditedRef.current = true;
     setConfig(current => ({ ...current, ...patch }));
     setSaved('');
+  };
+
+  const applyRecommendedTheme = (patch: SiteThemePatch, variant: 'primary' | 'alternate') => {
+    applyingSuggestionRef.current = true;
+    appliedSuggestionVariantRef.current = variant;
+    update(patch);
+    applyingSuggestionRef.current = false;
   };
 
   const configRef = useRef(config);
@@ -1199,10 +1361,86 @@ export function SiteEditor({
 
   const effectiveLogo = config.logoRemoved ? '' : config.logo || data.logo || '';
   const activeCover = config.coverRemoved ? '' : config.cover || data.cover || '';
+  const coverFocus = config.photoPosition ?? FOCUS_PRESETS[config.photoFocus || 'center'];
+  const coverFocusX = coverFocus.x;
+  const coverFocusY = coverFocus.y;
+  const galleryImageKey = useMemo(() => {
+    const candidates =
+      galleryItems.length > 0
+        ? galleryItems.map(item => item.src)
+        : data.services.map(service => service.image).filter((src): src is string => Boolean(src));
+    const unique: string[] = [];
+    for (const url of candidates) {
+      const trimmed = url?.trim();
+      if (!trimmed || unique.includes(trimmed)) continue;
+      unique.push(trimmed);
+      if (unique.length >= 3) break;
+    }
+    return unique.join('\n');
+  }, [galleryItems, data.services]);
+
+  const imageSources = useMemo<ImageSourceInput[]>(() => {
+    const sources: ImageSourceInput[] = [];
+    if (effectiveLogo) {
+      sources.push({ url: effectiveLogo, weight: 3.0, source: 'logo' });
+    }
+    if (activeCover) {
+      sources.push({
+        url: activeCover,
+        weight: 2.2,
+        source: 'cover',
+        focus: { x: coverFocusX, y: coverFocusY },
+      });
+    }
+    if (galleryImageKey) {
+      for (const url of galleryImageKey.split('\n')) {
+        sources.push({ url, weight: 1.0, source: 'gallery' });
+      }
+    }
+    return sources;
+  }, [effectiveLogo, activeCover, coverFocusX, coverFocusY, galleryImageKey]);
+
+  useEffect(() => {
+    if (!imageSources.length) {
+      setImageSignal(null);
+      return;
+    }
+    const controller = new AbortController();
+    void analyzeSiteImages(imageSources, controller.signal)
+      .then(signal => {
+        if (!controller.signal.aborted) {
+          setImageSignal(signal);
+          const activeVariant = appliedSuggestionVariantRef.current;
+          if (activeVariant && signal) {
+            const currentCfg = configRef.current;
+            const currentData = dataRef.current;
+            const nextRec = buildSiteRecommendation(
+              { ...currentData, gallery: currentCfg.gallery ?? currentData.gallery },
+              currentCfg,
+              signal,
+            );
+            applyRecommendedTheme(nextRec[activeVariant].patch, activeVariant);
+          }
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setImageSignal(null);
+        }
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [imageSources]);
+
+  const recommendation = useMemo(
+    () => buildSiteRecommendation({ ...data, gallery: galleryItems }, config, imageSignal),
+    [data, galleryItems, config, imageSignal],
+  );
   const pageBackground = resolvedBackground(config, data.kind);
   const pageSurface = useMemo(
-    () => siteSurface(pageBackground, config.style),
-    [pageBackground, config.style],
+    () => siteSurface(pageBackground, config.style, config.textColor),
+    [pageBackground, config.style, config.textColor],
   );
   const currentPreset = resolvedPreset(config, data.kind);
   const headerPreview = useMemo(
@@ -1213,6 +1451,12 @@ export function SiteEditor({
     () => accessibleAccent(config.accent, config.style, pageBackground),
     [config.accent, config.style, pageBackground],
   );
+  const effectiveButtonHex = config.buttonColor || config.accent;
+  const safeButton = useMemo(
+    () => accessibleButton(effectiveButtonHex, config.style, pageBackground, config.buttonTextColor),
+    [effectiveButtonHex, config.style, pageBackground, config.buttonTextColor],
+  );
+  const currentFontPairing = resolvedFontPairing(config, data.kind);
   const completeness = useMemo(
     () => computeSiteCompleteness({ ...data, gallery: galleryItems }, config),
     [data, galleryItems, config],
@@ -1493,7 +1737,25 @@ export function SiteEditor({
 
           {step === 'brand' && (
             <>
-              <StyleAndBackgroundField config={config} kind={data.kind} onChange={update} />
+              <SmartRecommendationCard
+                recommendation={recommendation}
+                config={config}
+                kind={data.kind}
+                onApply={applyRecommendedTheme}
+              />
+
+              <StyleAndBackgroundField
+                config={config}
+                kind={data.kind}
+                recommendedPreset={recommendation.basedOnImages ? recommendation.primary.patch.preset : undefined}
+                onChange={update}
+              />
+
+              <FontPairingField
+                currentFontPairing={currentFontPairing}
+                siteName={data.name}
+                onChange={fontPairing => update({ fontPairing })}
+              />
 
               <details
                 ref={el => {
@@ -1526,8 +1788,13 @@ export function SiteEditor({
                       key={presetColor.hex}
                       type="button"
                       className="se-color-chip"
-                      aria-pressed={config.accent.toLowerCase() === presetColor.hex.toLowerCase()}
-                      onClick={() => update({ accent: presetColor.hex })}
+                      aria-pressed={sameHex(config.accent, presetColor.hex)}
+                      onClick={() =>
+                        update({
+                          accent: presetColor.hex,
+                          ...(sameHex(config.buttonColor, config.accent) ? { buttonColor: undefined } : {}),
+                        })
+                      }
                     >
                       <i aria-hidden="true" style={{ background: presetColor.hex }} />
                       {presetColor.label}
@@ -1536,12 +1803,180 @@ export function SiteEditor({
                 </div>
                 <label className="se-color">
                   <span>Cor da sua marca</span>
-                  <input type="color" value={config.accent} onChange={e => update({ accent: e.target.value })} />
+                  <input
+                    type="color"
+                    value={config.accent}
+                    onChange={e =>
+                      update({
+                        accent: e.target.value,
+                        ...(sameHex(config.buttonColor, config.accent) ? { buttonColor: undefined } : {}),
+                      })
+                    }
+                  />
                   <span className="se-color-hint">Toque para ajustar</span>
                 </label>
-                {safeAccent.background.toLowerCase() !== config.accent.toLowerCase() && (
+                {((config.buttonColor && !sameHex(config.buttonColor, config.accent))
+                  ? safeAccent.background.toLowerCase() !== config.accent.toLowerCase()
+                  : safeButton.backgroundAdjusted) && (
                   <p className="se-help">Ajustamos o tom no site para manter leitura confortável nos botões.</p>
                 )}
+
+                <details
+                  className="se-subdetail se-fine-colors"
+                  open={fineColorsOpen}
+                  onToggle={e => setFineColorsOpen(e.currentTarget.open)}
+                >
+                  <summary
+                    onClick={e => {
+                      e.preventDefault();
+                      setFineColorsOpen(prev => !prev);
+                    }}
+                  >
+                    Personalizar cores das letras e botões{' '}
+                    <small>
+                      {config.textColor || config.buttonColor || config.buttonTextColor ? 'Ajuste próprio' : 'Opcional'}
+                    </small>
+                  </summary>
+                  <div className="se-subdetail-body" hidden={!fineColorsOpen}>
+                    <div className="se-block-group">
+                      <span className="se-label-title">Cor das letras da página</span>
+                      <p className="se-help se-help-tight">
+                        Deixe automático para combinar com o fundo ou escolha uma cor de leitura.
+                      </p>
+                      <div className="se-chip-row" role="group" aria-label="Opções de cor das letras da página">
+                        <button
+                          type="button"
+                          className="se-chip"
+                          aria-pressed={!config.textColor}
+                          onClick={() => update({ textColor: undefined })}
+                        >
+                          Automática
+                        </button>
+                        {[
+                          { hex: '#1C1714', label: 'Preta suave' },
+                          { hex: '#F4F4F5', label: 'Clara' },
+                          { hex: '#3B231A', label: 'Café' },
+                          { hex: '#4A1219', label: 'Vinho' },
+                        ].map(item => (
+                          <button
+                            key={item.hex}
+                            type="button"
+                            className="se-color-chip"
+                            aria-pressed={sameHex(config.textColor, item.hex)}
+                            onClick={() => update({ textColor: item.hex })}
+                          >
+                            <i aria-hidden="true" style={{ background: item.hex }} />
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="se-color">
+                        <span>Outra cor das letras</span>
+                        <input
+                          type="color"
+                          aria-label="Cor das letras da página"
+                          value={config.textColor || pageSurface.ink}
+                          onChange={e => update({ textColor: e.target.value })}
+                        />
+                        <span className="se-color-hint">{config.textColor ? 'Personalizada' : 'Automática'}</span>
+                      </label>
+                      {fineColorsOpen && pageSurface.textWarning && (
+                        <p role="status" className="se-contrast">
+                          {pageSurface.textWarning}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="se-block-group">
+                      <span className="se-label-title">Cor dos botões</span>
+                      <div className="se-chip-row" role="group" aria-label="Opções de cor dos botões">
+                        <button
+                          type="button"
+                          className="se-chip"
+                          aria-pressed={!config.buttonColor}
+                          onClick={() => update({ buttonColor: undefined })}
+                        >
+                          Seguir cor da marca
+                        </button>
+                        {[
+                          { hex: '#9B2226', label: 'Vermelho carmim' },
+                          { hex: '#1C1714', label: 'Preto elegante' },
+                          { hex: '#3F4E41', label: 'Verde sálvia' },
+                        ].map(item => (
+                          <button
+                            key={item.hex}
+                            type="button"
+                            className="se-color-chip"
+                            aria-pressed={sameHex(config.buttonColor, item.hex)}
+                            onClick={() => update({ buttonColor: item.hex })}
+                          >
+                            <i aria-hidden="true" style={{ background: item.hex }} />
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="se-color">
+                        <span>Outra cor dos botões</span>
+                        <input
+                          type="color"
+                          aria-label="Cor de fundo dos botões"
+                          value={config.buttonColor || config.accent}
+                          onChange={e => update({ buttonColor: e.target.value })}
+                        />
+                        <span className="se-color-hint">{config.buttonColor ? 'Separada da marca' : 'Igual à marca'}</span>
+                      </label>
+                      {fineColorsOpen && safeButton.backgroundAdjusted && (
+                        <p role="status" className="se-contrast">
+                          Ajustamos o tom do botão para ele se destacar bem do fundo.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="se-block-group">
+                      <span className="se-label-title">Cor da letra dentro dos botões</span>
+                      <div className="se-chip-row" role="group" aria-label="Opções de cor da letra dos botões">
+                        <button
+                          type="button"
+                          className="se-chip"
+                          aria-pressed={!config.buttonTextColor}
+                          onClick={() => update({ buttonTextColor: undefined })}
+                        >
+                          Automática
+                        </button>
+                        {[
+                          { hex: '#FFFFFF', label: 'Letra clara' },
+                          { hex: '#141413', label: 'Letra escura' },
+                        ].map(item => (
+                          <button
+                            key={item.hex}
+                            type="button"
+                            className="se-color-chip"
+                            aria-pressed={sameHex(config.buttonTextColor, item.hex)}
+                            onClick={() => update({ buttonTextColor: item.hex })}
+                          >
+                            <i aria-hidden="true" style={{ background: item.hex }} />
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="se-color">
+                        <span>Outra cor da letra do botão</span>
+                        <input
+                          type="color"
+                          aria-label="Cor da letra dos botões"
+                          value={config.buttonTextColor || safeButton.foreground}
+                          onChange={e => update({ buttonTextColor: e.target.value })}
+                        />
+                        <span className="se-color-hint">{config.buttonTextColor ? 'Personalizada' : 'Automática'}</span>
+                      </label>
+                      {fineColorsOpen && safeButton.foregroundAdjusted && (
+                        <p role="status" className="se-contrast">
+                          Ajustamos o tom da letra do botão para manter leitura clara.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </details>
               </div>
 
               <div className="se-block-group">
@@ -1564,66 +1999,82 @@ export function SiteEditor({
                   </button>
                 )}
                 {activeCover && (
-                  <div className="se-field">
-                    <label className="se-field se-field-nested">
-                      <span>Enquadramento da foto principal</span>
-                      <select
-                        value={config.photoFocus || 'center'}
-                        onChange={e => {
-                          const photoFocus = e.target.value as PhotoFocus;
-                          update({ photoFocus, photoPosition: FOCUS_PRESETS[photoFocus] });
-                        }}
-                      >
-                        <option value="center">Centro</option>
-                        <option value="work">Rosto e ofício</option>
-                        <option value="space">Ambiente da casa</option>
-                        <option value="top">Parte de cima</option>
-                        <option value="bottom">Parte de baixo</option>
-                      </select>
-                    </label>
-                    <div className="se-focus-preview">
-                      <img src={activeCover} alt="" style={{ objectPosition: photoObjectPosition(config) }} />
+                  <details
+                    className="se-subdetail se-photo-focus-drawer"
+                    open={photoFocusOpen}
+                    onToggle={e => setPhotoFocusOpen(e.currentTarget.open)}
+                  >
+                    <summary
+                      onClick={e => {
+                        e.preventDefault();
+                        setPhotoFocusOpen(prev => !prev);
+                      }}
+                    >
+                      Ajustar recorte da foto <small>Opcional</small>
+                    </summary>
+                    <div className="se-subdetail-body" hidden={!photoFocusOpen}>
+                      <div className="se-field">
+                        <label className="se-field se-field-nested">
+                          <span>Enquadramento da foto principal</span>
+                          <select
+                            value={config.photoFocus || 'center'}
+                            onChange={e => {
+                              const photoFocus = e.target.value as PhotoFocus;
+                              update({ photoFocus, photoPosition: FOCUS_PRESETS[photoFocus] });
+                            }}
+                          >
+                            <option value="center">Centro</option>
+                            <option value="work">Rosto e ofício</option>
+                            <option value="space">Ambiente da casa</option>
+                            <option value="top">Parte de cima</option>
+                            <option value="bottom">Parte de baixo</option>
+                          </select>
+                        </label>
+                        <div className="se-focus-preview">
+                          <img src={activeCover} alt="" style={{ objectPosition: photoObjectPosition(config) }} />
+                        </div>
+                        <div className="se-focus-sliders">
+                          <label>
+                            Horizontal
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              value={config.photoPosition?.x ?? FOCUS_PRESETS[config.photoFocus || 'center'].x}
+                              onChange={e =>
+                                update({
+                                  photoPosition: {
+                                    x: Number(e.target.value),
+                                    y: config.photoPosition?.y ?? 50,
+                                  },
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Vertical
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              value={config.photoPosition?.y ?? FOCUS_PRESETS[config.photoFocus || 'center'].y}
+                              onChange={e =>
+                                update({
+                                  photoPosition: {
+                                    x: config.photoPosition?.x ?? 50,
+                                    y: Number(e.target.value),
+                                  },
+                                })
+                              }
+                            />
+                          </label>
+                        </div>
+                        <small>
+                          Recorte a foto sem alterar o arquivo original. Use ambiente da casa quando houver cadeira e espaço no mesmo quadro.
+                        </small>
+                      </div>
                     </div>
-                    <div className="se-focus-sliders">
-                      <label>
-                        Horizontal
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={config.photoPosition?.x ?? FOCUS_PRESETS[config.photoFocus || 'center'].x}
-                          onChange={e =>
-                            update({
-                              photoPosition: {
-                                x: Number(e.target.value),
-                                y: config.photoPosition?.y ?? 50,
-                              },
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Vertical
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={config.photoPosition?.y ?? FOCUS_PRESETS[config.photoFocus || 'center'].y}
-                          onChange={e =>
-                            update({
-                              photoPosition: {
-                                x: config.photoPosition?.x ?? 50,
-                                y: Number(e.target.value),
-                              },
-                            })
-                          }
-                        />
-                      </label>
-                    </div>
-                    <small>
-                      Recorte a foto sem alterar o arquivo original. Use ambiente da casa quando houver cadeira e espaço no mesmo quadro.
-                    </small>
-                  </div>
+                  </details>
                 )}
               </div>
             </div>

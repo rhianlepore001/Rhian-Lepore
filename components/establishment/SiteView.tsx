@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   accessibleAccent,
+  accessibleButton,
   applyNormalizedSiteConfig,
-  contrastRatio,
   defaultConfig,
   formatPrice,
   headerSurface,
@@ -13,6 +13,7 @@ import {
   photoObjectPosition,
   placeFromAddress,
   resolvedBackground,
+  resolvedFontPairing,
   resolvedPreset,
   siteSurface,
   visibleSections,
@@ -358,23 +359,28 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
   const legalDialog = useRef<HTMLDialogElement>(null);
 
   const sections = useMemo(() => visibleSections(data, config), [data, config]);
-  const surface = useMemo(() => siteSurface(resolvedBackground(config, data.kind), config.style), [config, data.kind]);
+  const fontPairing = useMemo(() => resolvedFontPairing(config, data.kind), [config, data.kind]);
+  const surface = useMemo(
+    () => siteSurface(resolvedBackground(config, data.kind), config.style, config.textColor),
+    [config, data.kind],
+  );
   const isDarkSurface = useMemo(() => isDarkSurfaceColor(surface.background), [surface.background]);
-  const accent = useMemo(() => accessibleAccent(config.accent, config.style, surface.background), [config.accent, config.style, surface.background]);
+  const accent = useMemo(
+    () => accessibleAccent(config.accent, config.style, surface.background),
+    [config.accent, config.style, surface.background],
+  );
+  const effectiveButtonHex = config.buttonColor || config.accent;
+  const button = useMemo(
+    () => accessibleButton(effectiveButtonHex, config.style, surface.background, config.buttonTextColor),
+    [effectiveButtonHex, config.style, surface.background, config.buttonTextColor],
+  );
   const header = useMemo(() => headerSurface(preset, surface), [preset, surface]);
   const headerBg = header.background;
   const headerInk = header.ink;
-  const headerAccent = useMemo(
-    () => accessibleAccent(config.accent, header.dark ? 'dark' : 'light', headerBg),
-    [config.accent, header.dark, headerBg],
+  const headerButton = useMemo(
+    () => accessibleButton(effectiveButtonHex, header.dark ? 'dark' : 'light', headerBg, config.buttonTextColor),
+    [effectiveButtonHex, header.dark, headerBg, config.buttonTextColor],
   );
-  const closeAccent = useMemo(() => {
-    const candidate = accessibleAccent(config.accent, 'dark', '#161311');
-    if (preset === 'salon' || preset === 'editorial' || contrastRatio(candidate.background, '#161311') < 5.5) {
-      return { background: '#FBF7F0', foreground: '#1C1714' };
-    }
-    return candidate;
-  }, [config.accent, preset]);
 
   const service = serviceId ? data.services.find(item => item.id === serviceId) : undefined;
   const home = `/#/site/${encodeURIComponent(data.slug)}`;
@@ -729,9 +735,13 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
   const params = new URLSearchParams({
     agendar: '1',
     embed: 'site',
-    appearance: config.style === 'dark' ? 'dark' : 'light',
+    appearance: isDarkSurface ? 'dark' : 'light',
     preset,
-    brand: accent.background,
+    brand: button.background,
+    brandFg: button.foreground,
+    bg: surface.background,
+    ink: surface.ink,
+    font: fontPairing,
   });
   if (booking?.serviceId) params.set('rebook', booking.serviceId);
   if (booking?.professionalId) params.set('pro', booking.professionalId);
@@ -1262,7 +1272,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                         <img
                           src={person.image}
                           alt=""
-                          loading="lazy"
+                          loading={index < 3 ? 'eager' : 'lazy'}
                           decoding="async"
                           width={296}
                           height={360}
@@ -1441,6 +1451,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
       data-style={config.style}
       data-dark-surface={isDarkSurface ? 'true' : 'false'}
       data-preset={preset}
+      data-font={fontPairing}
       data-kind={data.kind}
       data-preview={preview || undefined}
       data-has-sticky={showSticky || undefined}
@@ -1448,10 +1459,12 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
         {
           '--es-accent': accent.background,
           '--es-on-accent': accent.foreground,
+          '--es-button-bg': button.background,
+          '--es-button-fg': button.foreground,
           '--es-header': headerBg,
           '--es-header-ink': headerInk,
-          '--es-header-accent': headerAccent.background,
-          '--es-on-header-accent': headerAccent.foreground,
+          '--es-header-accent': headerButton.background,
+          '--es-on-header-accent': headerButton.foreground,
           '--es-bg': surface.background,
           '--es-ink': surface.ink,
           '--es-body': surface.body,
@@ -1750,16 +1763,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
               </section>
             )}
 
-            <section
-              className="es-close"
-              data-reveal-item="true"
-              style={
-                {
-                  '--es-accent': closeAccent.background,
-                  '--es-on-accent': closeAccent.foreground,
-                } as React.CSSProperties
-              }
-            >
+            <section className="es-close" data-reveal-item="true">
               {cover && !coverBroken && (
                 <div className="es-photo es-close-photo">
                   <img
@@ -1865,7 +1869,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
             <h2 id="es-booking-title">{copy.bookingTitle(data.name)}</h2>
             {booking?.offer && (
               <p>
-                {[offer.title, offer.detail].filter(Boolean).join(' ')} {copy.offerDisclaimer}
+                {offer.detail ? `${offer.title.replace(/[.!?…]+$/, '')}. ${offer.detail}` : offer.title} {copy.offerDisclaimer}
               </p>
             )}
             {data.demo && <small>{copy.demoBooking}</small>}

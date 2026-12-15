@@ -11,7 +11,6 @@ type PreviewViewport = 'desktop' | 'mobile';
 
 export interface LandingPresencaShowcaseProps {
   niche: Niche;
-  onNicheChange: (niche: Niche) => void;
   signupHref: string;
   trackingNiche: Niche;
 }
@@ -85,7 +84,6 @@ const SAFE_DIFFERENCES: Record<Niche, readonly string[]> = {
 
 export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = ({
   niche,
-  onNicheChange,
   signupHref,
   trackingNiche,
 }) => {
@@ -108,6 +106,10 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
   const displayUrl = `agendixstudio.com/s/${publicSlug}${activeChapterMeta.hash}`;
   const kindLabel = niche === 'beauty' ? 'Salão de beleza' : 'Barbearia';
   const heroLocation = 'em Pinheiros, São Paulo';
+  const landingOfferTitle =
+    niche === 'beauty'
+      ? 'Hidratação de presente na primeira visita'
+      : 'Benefício de boas-vindas configurável no painel';
   const selectedIndex = Math.min(selectedServiceByNiche[niche], Math.max(0, data.services.length - 1));
   const selectedService = data.services[selectedIndex] ?? data.services[0];
   const beforeAfter = config.beforeAfter[0];
@@ -134,31 +136,30 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
       <div className="landing-wrap wrap">
         <div className="lp-pr-head">
           <div>
-            <h2 id="landing-presenca-title">O site, aberto.</h2>
+            <h2 id="landing-presenca-title">
+              O site, <em className="agx-editorial-accent">aberto.</em>
+            </h2>
             <p className="lp-pr-deck">Capa, serviços, antes e depois, Google.</p>
           </div>
-          <p className="lp-pr-lead">
-            É o mesmo cadastro. Clique e veja o que o seu cliente vê — e onde ele marca o horário.
-          </p>
-        </div>
+          <div className="lp-pr-head-right">
+            <p className="lp-pr-lead">
+              É o mesmo cadastro. Clique e veja o que o seu cliente vê — e onde ele marca o horário.
+            </p>
+            <div className="lp-pr-toolbar">
+              <span className="lp-pr-active-badge">
+                {niche === 'barber' ? <Scissors size={14} aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+                {data.name} · Dados fictícios
+              </span>
 
-        <div className="lp-pr-toolbar">
-          <div className="landing-business-selector" role="group" aria-label="Negócio da prévia do site">
-            <button type="button" aria-pressed={niche === 'barber'} onClick={() => onNicheChange('barber')}>
-              <Scissors size={16} aria-hidden="true" /> Barbearia
-            </button>
-            <button type="button" aria-pressed={niche === 'beauty'} onClick={() => onNicheChange('beauty')}>
-              <Sparkles size={16} aria-hidden="true" /> Salão de beleza
-            </button>
-          </div>
-
-          <div className="lp-pr-viewport-toggle" role="group" aria-label="Formato da prévia do site">
-            <button type="button" aria-pressed={viewport === 'desktop'} onClick={() => setViewport('desktop')}>
-              <Monitor size={15} aria-hidden="true" /> Computador
-            </button>
-            <button type="button" aria-pressed={viewport === 'mobile'} onClick={() => setViewport('mobile')}>
-              <Smartphone size={15} aria-hidden="true" /> Celular
-            </button>
+              <div className="lp-pr-viewport-toggle" role="group" aria-label="Formato da prévia do site">
+                <button type="button" aria-pressed={viewport === 'desktop'} onClick={() => setViewport('desktop')}>
+                  <Monitor size={15} aria-hidden="true" /> Computador
+                </button>
+                <button type="button" aria-pressed={viewport === 'mobile'} onClick={() => setViewport('mobile')}>
+                  <Smartphone size={15} aria-hidden="true" /> Celular
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -263,7 +264,7 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
                         {config.offer.enabled && (
                           <p className="lp-scene-offer">
                             <span className="lp-scene-offer-tag">1ª visita</span>
-                            <strong>{config.offer.title}</strong>
+                            <strong>{landingOfferTitle}</strong>
                           </p>
                         )}
 

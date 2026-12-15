@@ -1,6 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Check, ChevronDown, Clock, LayoutDashboard, Menu, Scissors, Smartphone, Sparkles, Users, Wallet, X } from '@/components/landing/icons';
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Clock,
+  LayoutDashboard,
+  Menu,
+  Scissors,
+  Smartphone,
+  Sparkles,
+  Users,
+  Wallet,
+  X,
+} from '@/components/landing/icons';
 import { buildWhatsAppLink } from '../utils/whatsappTemplates';
 import { metaTracker } from '../lib/metaTracking';
 import {
@@ -19,51 +33,129 @@ import '../styles/landing.css';
 import '../styles/landing-presenca.css';
 
 const questions = [
-  { id: 'faq_card', question: 'Preciso colocar cartão para testar?', answer: 'Não. Você cria sua conta sem cadastrar cartão. O prazo e as condições do teste aparecem dentro da conta, conforme a oferta vigente. Depois, você decide se quer assinar um plano.' },
-  { id: 'faq_solo_team', question: 'Funciona para quem trabalha sozinho ou só para quem tem equipe?', answer: 'Para os dois. Você pode começar usando só a sua agenda e o seu financeiro, ou cadastrar sua equipe com controle de horários e comissões por profissional.' },
-  { id: 'faq_presenca', question: 'Como funciona o site próprio da minha barbearia ou salão?', answer: 'O Site Presença é montado com o que você já cadastrou no AgendiX — serviços, preços, horários, equipe e endereço. Você personaliza cores, textos e fotos direto pelo celular em Ajustes → Meu site e publica quando estiver pronto, conforme o plano ativo na sua conta. Sempre que atualizar um serviço ou horário no sistema, o site acompanha automaticamente.' },
-  { id: 'faq_app', question: 'Meu cliente precisa baixar algum aplicativo?', answer: 'Não. Ele abre o seu link direto no navegador do celular, escolhe o serviço, o profissional e o horário. A confirmação segue as regras que você definir.' },
-  { id: 'faq_mobile', question: 'Consigo usar tudo pelo celular na correria do dia?', answer: 'Sim. O AgendiX funciona direto no navegador do celular ou do computador, sem precisar instalar nada — feito para consultar entre um atendimento e outro.' },
-  { id: 'faq_demo_data', question: 'Os dados que eu testar na demonstração ficam salvos?', answer: 'Não. Tudo o que você mexer na simulação fica apenas na memória do seu navegador e some ao recarregar. Nenhuma mensagem real é enviada.' },
+  {
+    id: 'faq_card',
+    question: 'Preciso colocar cartão para testar?',
+    answer:
+      'Não. Você cria sua conta sem cadastrar cartão. O prazo e as condições do teste aparecem dentro da conta, conforme a oferta vigente. Depois, você decide se quer assinar um plano.',
+  },
+  {
+    id: 'faq_solo_team',
+    question: 'Funciona para quem trabalha sozinho ou só para quem tem equipe?',
+    answer:
+      'Para os dois. Você pode começar usando só a sua agenda e o seu financeiro, ou cadastrar sua equipe com controle de horários e comissões por profissional.',
+  },
+  {
+    id: 'faq_presenca',
+    question: 'Como funciona o site próprio da minha barbearia ou salão?',
+    answer:
+      'O Site Presença é montado com o que você já cadastrou no AgendiX — serviços, preços, horários, equipe e endereço. Você personaliza cores, textos e fotos direto pelo celular em Ajustes → Meu site e publica quando estiver pronto, conforme o plano ativo na sua conta. Sempre que atualizar um serviço ou horário no sistema, o site acompanha automaticamente.',
+  },
+  {
+    id: 'faq_app',
+    question: 'Meu cliente precisa baixar algum aplicativo?',
+    answer:
+      'Não. Ele abre o seu link direto no navegador do celular, escolhe o serviço, o profissional e o horário. A confirmação segue as regras que você definir.',
+  },
+  {
+    id: 'faq_mobile',
+    question: 'Consigo usar tudo pelo celular na correria do dia?',
+    answer:
+      'Sim. O AgendiX funciona direto no navegador do celular ou do computador, sem precisar instalar nada — feito para consultar entre um atendimento e outro.',
+  },
+  {
+    id: 'faq_demo_data',
+    question: 'Os dados que eu testar na demonstração ficam salvos?',
+    answer:
+      'Não. Tudo o que você mexer na simulação fica apenas na memória do seu navegador e some ao recarregar. Nenhuma mensagem real é enviada.',
+  },
 ] as const;
 
 const demoViews = [
-  { id: 'dashboard', label: 'Início', icon: LayoutDashboard, route: '', section: null, task: 'Bata o olho no próximo atendimento, no faturamento do dia e na fila em andamento.', benefit: null },
-  { id: 'agenda', label: 'Agenda', icon: CalendarDays, route: 'agenda', section: 'feature_agenda', task: 'Veja a agenda da equipe lado a lado, ache um horário livre e teste um encaixe.', benefit: 'A equipe inteira, num só lugar.' },
-  { id: 'finance', label: 'Financeiro', icon: Wallet, route: 'financeiro', section: 'feature_financeiro', task: 'Acompanhe receitas, despesas e o lucro real no movimento ilustrativo do período.', benefit: 'O que entra, o que sai e o que sobra.' },
-  { id: 'clientes', label: 'Clientes', icon: Users, route: 'clientes?filter=Inativo', section: 'feature_clientes', task: 'Descubra quem não volta há mais de 35 dias e abra o histórico para puxar conversa.', benefit: 'Quem sumiu há mais de 35 dias, para chamar de volta.' },
-  { id: 'fila', label: 'Fila', icon: Clock, route: 'fila', section: null, task: 'Organize quem chega sem hora marcada e acompanhe os atendimentos em andamento.', benefit: null },
-  { id: 'booking', label: 'Agendamento online', icon: Smartphone, route: 'book/simulacao', section: 'feature_booking', task: 'Veja como seu cliente escolhe o serviço, o profissional e pede um horário pelo link.', benefit: 'O cliente escolhe o horário sozinho, pelo seu link.' },
+  {
+    id: 'dashboard',
+    label: 'Início',
+    icon: LayoutDashboard,
+    route: '',
+    task: 'Bata o olho no próximo atendimento, no faturamento do dia e na fila em andamento.',
+  },
+  {
+    id: 'agenda',
+    label: 'Agenda',
+    icon: CalendarDays,
+    route: 'agenda',
+    task: 'Veja a agenda da equipe lado a lado, ache um horário livre e teste um encaixe.',
+  },
+  {
+    id: 'finance',
+    label: 'Financeiro',
+    icon: Wallet,
+    route: 'financeiro',
+    task: 'Acompanhe receitas, despesas e o lucro real no movimento ilustrativo do período.',
+  },
+  {
+    id: 'clientes',
+    label: 'Clientes',
+    icon: Users,
+    route: 'clientes?filter=Inativo',
+    task: 'Descubra quem não volta há mais de 35 dias e abra o histórico para puxar conversa.',
+  },
+  {
+    id: 'fila',
+    label: 'Fila',
+    icon: Clock,
+    route: 'fila',
+    task: 'Organize quem chega sem hora marcada e acompanhe os atendimentos em andamento.',
+  },
+  {
+    id: 'booking',
+    label: 'Agendamento online',
+    icon: Smartphone,
+    route: 'book/simulacao',
+    task: 'Veja como seu cliente escolhe o serviço, o profissional e pede um horário pelo link.',
+  },
 ] as const;
 
 const setupSteps = [
-  { title: 'Crie sua conta em minutos', text: 'Escolha barbearia ou salão, coloque o nome do espaço e comece sem cadastrar cartão.' },
-  { title: 'Monte o site, a agenda e a fila', text: 'Cadastre serviços, horários e equipe. O link de agendamento fica pronto para a bio e o WhatsApp.' },
-  { title: 'Acompanhe os clientes e o dia', text: 'Veja quem está marcado, quem entrou na fila, quem sumiu há mais de 35 dias e quanto entrou no caixa.' },
+  {
+    title: 'Crie sua conta em minutos',
+    text: 'Escolha barbearia ou salão, coloque o nome do espaço e comece sem cadastrar cartão.',
+  },
+  {
+    title: 'Monte o site, a agenda e a fila',
+    text: 'Cadastre serviços, horários e equipe. O link de agendamento fica pronto para a bio e o WhatsApp.',
+  },
+  {
+    title: 'Acompanhe os clientes e o dia',
+    text: 'Veja quem está marcado, quem entrou na fila, quem sumiu há mais de 35 dias e quanto entrou no caixa.',
+  },
 ] as const;
 
 const supportHref = buildWhatsAppLink('+351 927 688 674', 'PT');
 const trialTerms = 'Teste sem cartão. Depois, você decide se quer assinar.';
-const heroLede = 'Agenda online no seu site. O cliente marca pelo link.';
+const offerHeadline = 'Site com agenda em 15s, fila digital, clientes sumidos e hora de cadeira.';
+const heroSub = 'Tudo no celular, sem aplicativo para o cliente e sem cara de planilha.';
 
 const nicheScenes = {
   barber: {
-    title: 'Faça a sua barbearia crescer.',
-    line1: 'Faça a sua',
-    line2: 'barbearia crescer.',
-    productSrc: '/landing/story-barbershop-1536.webp',
-    productSet: '/landing/story-barbershop-800.webp 800w, /landing/story-barbershop-1536.webp 1536w',
-    productAlt: 'Barbeiro confere os horários no tablet, com um cliente na cadeira ao fundo.',
+    title: 'Sua barbearia cheia. O lucro na sua mão.',
+    line1: 'Sua barbearia cheia.',
+    line2: 'O lucro na sua mão.',
+    editorialSrc: '/landing/editorial-barber-1600.webp',
+    editorialSet: '/landing/editorial-barber-800.webp 800w, /landing/editorial-barber-1600.webp 1600w',
+    editorialAlt: 'Barbeiro dobrando toalha limpa sobre bancada de madeira escura com tesoura e pente organizados.',
     notice: ['Novo agendamento · exemplo', 'João Alves · Corte masculino', 'Hoje às 16h30 · Dados fictícios'],
+    pulseNotice: ['Hora de cadeira · exemplo', 'Custos, comissão e lucro livre', 'Simulação ilustrativa'],
   },
   beauty: {
-    title: 'Faça o seu salão crescer.',
-    line1: 'Faça o seu',
-    line2: 'salão crescer.',
-    productSrc: '/landing/craft-1600.webp',
-    productSet: '/landing/craft-800.webp 800w, /landing/craft-1600.webp 1600w',
-    productAlt: 'Cabeleireira finaliza um corte com secador no salão.',
+    title: 'Seu salão em movimento. O lucro na sua mão.',
+    line1: 'Seu salão em movimento.',
+    line2: 'O lucro na sua mão.',
+    editorialSrc: '/landing/editorial-beauty-1600.webp',
+    editorialSet: '/landing/editorial-beauty-800.webp 800w, /landing/editorial-beauty-1600.webp 1600w',
+    editorialAlt: 'Cabeleireira finalizando ondas naturais no salão com pente de madeira junto à janela iluminada.',
     notice: ['Novo agendamento · exemplo', 'Camila Santos · Manicure', 'Hoje às 16h30 · Dados fictícios'],
+    pulseNotice: ['Hora de atendimento · exemplo', 'Custos, comissão e lucro livre', 'Simulação ilustrativa'],
   },
 } as const;
 
@@ -71,24 +163,42 @@ type Niche = 'barber' | 'beauty';
 type ProductView = (typeof demoViews)[number]['id'];
 
 const businesses = { barber: 'Barbearia Corte Fino', beauty: 'Studio Aurora' } as const;
-const demoLink = (niche: Niche, route = '') => route ? `/#/demo/${niche}/${route}` : `/#/demo/${niche}`;
+const demoLink = (niche: Niche, route = '') => (route ? `/#/demo/${niche}/${route}` : `/#/demo/${niche}`);
 const demoTabFor = (route: string) => demoViews.find(item => item.route === route)?.id;
 const screenSrc = (niche: Niche, view: ProductView) => `/landing/phone-${niche}-${view}.webp`;
 
-const BusinessSelector = ({ niche, label, onChange }: { niche: Niche; label: string; onChange: (niche: Niche) => void }) => (
+const BusinessSelector = ({
+  niche,
+  label,
+  onChange,
+}: {
+  niche: Niche;
+  label: string;
+  onChange: (niche: Niche) => void;
+}) => (
   <div className="landing-business-selector" role="group" aria-label={label}>
-    <button type="button" aria-pressed={niche === 'barber'} onClick={() => onChange('barber')}><Scissors size={16} aria-hidden="true" /> Barbearia</button>
-    <button type="button" aria-pressed={niche === 'beauty'} onClick={() => onChange('beauty')}><Sparkles size={16} aria-hidden="true" /> Salão de beleza</button>
+    <span className="landing-selector-thumb" aria-hidden="true" />
+    <button type="button" aria-pressed={niche === 'barber'} onClick={() => onChange('barber')}>
+      <Scissors size={16} aria-hidden="true" /> Barbearia
+    </button>
+    <button type="button" aria-pressed={niche === 'beauty'} onClick={() => onChange('beauty')}>
+      <Sparkles size={16} aria-hidden="true" /> Salão de beleza
+    </button>
   </div>
 );
 
 function Fold({ shell, children }: { shell: HTMLElement | null; children: React.ReactNode }) {
   if (shell) return <div style={{ display: 'contents' }}>{children}</div>;
-  return <main id="landing-main" tabIndex={-1}>{children}</main>;
+  return (
+    <main id="landing-main" tabIndex={-1}>
+      {children}
+    </main>
+  );
 }
 
 export const Landing = () => {
   const [menu, setMenu] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [params, setParams] = useSearchParams();
   const selectedNiche = params.get('tipo');
   const niche: Niche = selectedNiche === 'beauty' ? 'beauty' : 'barber';
@@ -115,8 +225,9 @@ export const Landing = () => {
     return `/#/landing?${query.toString()}`;
   };
   const scene = nicheScenes[niche];
-  const offerReveal = useInViewReveal<HTMLElement>(0.12);
+  const demoReveal = useInViewReveal<HTMLElement>(0.1);
   const storyReveal = useInViewReveal<HTMLElement>(0.12);
+  const offerReveal = useInViewReveal<HTMLElement>(0.12);
 
   useMetaLandingEngagement(trackingNiche);
   useMetaSectionViews(trackingNiche);
@@ -129,12 +240,16 @@ export const Landing = () => {
     const previousSurface = bootstrapped ? undefined : root.dataset.surface;
     const previousTitle = document.title;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    themeColor?.setAttribute('content', '#ffffff');
+    const darkBg = niche === 'beauty' ? '#17132A' : '#12100E';
+    const darkText = niche === 'beauty' ? '#EEE8FF' : '#F0EBE0';
+    themeColor?.setAttribute('content', darkBg);
     root.dataset.surface = 'marketing';
+    root.style.backgroundColor = darkBg;
+    root.style.color = darkText;
     const viewport = document.querySelector('meta[name="viewport"]');
     const previous = viewport?.getAttribute('content');
     viewport?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
-    document.title = `AgendiX — ${nicheScenes[niche].title.replace(/\.$/, '')}`;
+    document.title = `AgendiX — ${nicheScenes[niche].title}`;
     return () => {
       if (previousSurface) root.dataset.surface = previousSurface;
       else delete root.dataset.surface;
@@ -150,6 +265,15 @@ export const Landing = () => {
       document.title = previousTitle;
     };
   }, [niche]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 420);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const shell = typeof document !== 'undefined' ? document.getElementById('landing-shell') : null;
 
@@ -181,21 +305,24 @@ export const Landing = () => {
     }
     const isInitialShellPaint = Boolean(shell) && mountedNiche.current === niche;
     mountedNiche.current = niche;
-    if (isInitialShellPaint) return undefined;
+    if (isInitialShellPaint) {
+      const revealQuick = window.setTimeout(() => setNoticeOn(true), 220);
+      return () => window.clearTimeout(revealQuick);
+    }
     setNoticeOn(false);
-    const delay = shell ? 16 : 900;
+    const delay = shell ? 80 : 650;
     const show = window.setTimeout(() => setNoticeOn(true), delay);
-    const hide = window.setTimeout(() => setNoticeOn(false), delay + 4000);
     return () => {
       window.clearTimeout(show);
-      window.clearTimeout(hide);
     };
   }, [niche, shell]);
 
   const scrollTo = (id: string) => {
     setMenu(false);
     const target = document.getElementById(id);
-    target?.scrollIntoView?.({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    target?.scrollIntoView?.({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
     target?.focus({ preventScroll: true });
   };
 
@@ -234,13 +361,17 @@ export const Landing = () => {
     updateChoice('tela', tab);
     scrollTo('demonstracao');
   };
-  const startEmbeddedDemo = () => { setInteractive(true); };
+  const startEmbeddedDemo = () => {
+    setInteractive(true);
+  };
   const onDemoTab = (id: (typeof demoViews)[number]['id']) => {
     metaTracker.demoStart(trackingNiche);
     trackLandingDemoScreen(id, trackingNiche);
     updateChoice('tela', id);
   };
-  const onWhatsApp = () => { metaTracker.whatsAppClick(trackingNiche); };
+  const onWhatsApp = () => {
+    metaTracker.whatsAppClick(trackingNiche);
+  };
 
   return (
     <div className="landing" data-phone={phoneMode} data-niche={niche} style={shell ? { display: 'contents' } : undefined}>
@@ -254,101 +385,204 @@ export const Landing = () => {
           demoStartHref={demoStartHref}
           phoneMode={phoneMode}
           menu={menu}
+          scrolled={scrolled}
           setMenu={setMenu}
           notice={scene.notice}
+          pulseNotice={scene.pulseNotice}
           noticeOn={noticeOn}
           businessName={businesses[niche]}
           onNiche={chooseNiche}
           onCta={(id, position) => trackLandingCta(id, id === 'free_trial_salon' ? 'beauty' : trackingNiche, position)}
-          onDemo={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('dashboard', trackingNiche); }}
+          onDemo={() => {
+            metaTracker.demoStart(trackingNiche);
+            trackLandingDemoScreen('dashboard', trackingNiche);
+          }}
           onWhatsApp={onWhatsApp}
           onScroll={scrollTo}
         />
       ) : null}
-      {!shell && <a className="landing-skip" href="#landing-main" onClick={event => { event.preventDefault(); scrollTo('landing-main'); }}>Pular para o conteúdo</a>}
-      {!shell && <header className="landing-nav" ref={header}>
-        <div className="landing-wrap landing-nav-row">
-          <a href="/#/landing" className="landing-brand" aria-label="AgendiX, início" onClick={() => window.scrollTo(0, 0)}>
-            <img src="/img/logo-agendix-light-256.webp" width="256" height="256" alt="AgendiX" decoding="async" />
-            <span className="landing-brand-word" aria-hidden="true">AgendiX</span>
-          </a>
-          <nav id="landing-navigation" ref={navigation} className={menu ? 'landing-links is-open' : 'landing-links'} aria-label="Navegação principal">
-            <button type="button" onClick={() => scrollTo('produto')}>Produto</button>
-            <button type="button" onClick={() => scrollTo('presenca')}>Site próprio</button>
-            <button type="button" onClick={() => scrollTo('demonstracao')}>Demonstração</button>
-            <button type="button" onClick={() => scrollTo('historia')}>Nossa história</button>
-            <a className="landing-salon-link" data-cta="free_trial_salon" href="/#/register?type=beauty" onClick={() => trackLandingCta('free_trial_salon', 'beauty', 'header')}>Criar conta para salão</a>
-          </nav>
-          <div className="landing-nav-actions">
-            <a href="/#/login">Entrar</a>
-            <a className="landing-button" data-cta="free_trial_header" href={signupHref} onClick={() => trackLandingCta('free_trial_header', trackingNiche, 'header')}>Criar conta</a>
+
+      {!shell && (
+        <a
+          className="landing-skip"
+          href="#landing-main"
+          onClick={event => {
+            event.preventDefault();
+            scrollTo('landing-main');
+          }}
+        >
+          Pular para o conteúdo
+        </a>
+      )}
+
+      {!shell && (
+        <header className="landing-nav" data-scrolled={String(scrolled)} ref={header}>
+          <div className="landing-wrap landing-nav-row">
+            <a href="/#/landing" className="landing-brand" aria-label="AgendiX, início" onClick={() => window.scrollTo(0, 0)}>
+              <img src="/img/logo-agendix-light-256.webp" width="256" height="256" alt="AgendiX" decoding="async" />
+              <span className="landing-brand-word" aria-hidden="true">
+                AgendiX
+              </span>
+            </a>
+
+            <nav id="landing-navigation" ref={navigation} className={menu ? 'landing-links is-open' : 'landing-links'} aria-label="Navegação principal">
+              <button type="button" onClick={() => scrollTo('produto')}>
+                Sistema
+              </button>
+              <button type="button" onClick={() => scrollTo('presenca')}>
+                Seu site
+              </button>
+              <button type="button" onClick={() => scrollTo('demonstracao')}>
+                Simulação
+              </button>
+              <button type="button" onClick={() => scrollTo('historia')}>
+                História
+              </button>
+              <a
+                className="landing-salon-link"
+                data-cta="free_trial_salon"
+                href="/#/register?type=beauty"
+                onClick={() => trackLandingCta('free_trial_salon', 'beauty', 'header')}
+              >
+                Criar conta para salão
+              </a>
+            </nav>
+
+            <div className="landing-nav-niche" role="group" aria-label="Alternar universo">
+              <button type="button" aria-pressed={niche === 'barber'} onClick={() => chooseNiche('barber')}>
+                Barbearia
+              </button>
+              <button type="button" aria-pressed={niche === 'beauty'} onClick={() => chooseNiche('beauty')}>
+                Salão
+              </button>
+            </div>
+
+            <div className="landing-nav-actions">
+              <a href="/#/login">Entrar</a>
+              <a
+                className="landing-button"
+                data-cta="free_trial_header"
+                href={signupHref}
+                onClick={() => trackLandingCta('free_trial_header', trackingNiche, 'header')}
+              >
+                Criar conta
+              </a>
+            </div>
+
+            <button
+              type="button"
+              ref={menuTrigger}
+              className="landing-menu"
+              aria-label={menu ? 'Fechar menu' : 'Abrir menu'}
+              aria-controls="landing-navigation"
+              aria-expanded={menu}
+              onClick={() => setMenu(!menu)}
+            >
+              {menu ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+            </button>
           </div>
-          <button type="button" ref={menuTrigger} className="landing-menu" aria-label={menu ? 'Fechar menu' : 'Abrir menu'} aria-controls="landing-navigation" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-            {menu ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
-          </button>
-        </div>
-      </header>}
+        </header>
+      )}
 
       <Fold shell={shell}>
-        {!shell && <section className="landing-hero" data-meta-section="hero" data-niche={niche} aria-labelledby="landing-title">
-          <div className="landing-wrap landing-hero-layout">
-            <div className="landing-hero-copy">
-              <h1 id="landing-title"><span>{scene.line1}</span> <span>{scene.line2}</span></h1>
-              <p className="landing-offer-line">Site com agenda. Fila. Clientes. A gestão do dia.</p>
-              <p className="landing-hero-sub">{heroLede}</p>
-              <BusinessSelector niche={niche} label="Seu tipo de negócio" onChange={chooseNiche} />
-              <div className="landing-hero-actions">
-                <a href={signupHref} className="landing-button" data-cta="free_trial_hero" aria-describedby="landing-trial-terms" onClick={() => trackLandingCta('free_trial_hero', trackingNiche, 'hero')}>Crie sua conta grátis <ArrowRight size={17} aria-hidden="true" /></a>
-                <a className="landing-button-secondary landing-demo-jump" href={demoStartHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen('dashboard', trackingNiche); }}>Testar demonstração <ArrowRight size={15} aria-hidden="true" /></a>
-              </div>
-              <p className="landing-no-card" id="landing-trial-terms"><Check size={14} aria-hidden="true" /> {trialTerms}</p>
-            </div>
-            <div className="landing-hero-product">
-              <div className="landing-hero-stage">
-                <div className="landing-phone-slot">
-                  <div className={noticeOn ? 'landing-toast agx-ios-notif-in' : 'landing-toast'} role="status">
-                    <p>{scene.notice[0]}</p>
-                    <p>{scene.notice[1]}</p>
-                    <p>{scene.notice[2]}</p>
-                  </div>
-                  <PhoneStage
-                    mode={phoneMode}
-                    eager
-                    src={screenSrc(niche, 'dashboard')}
-                    alt={`Início do AgendiX com dados fictícios de ${businesses[niche]}`}
-                  />
+        {!shell && (
+          <section className="landing-hero" data-meta-section="hero" data-niche={niche} aria-labelledby="landing-title">
+            <div className="landing-wrap landing-hero-layout">
+              <div className="landing-hero-copy">
+                <BusinessSelector niche={niche} label="Seu tipo de negócio" onChange={chooseNiche} />
+                <h1 id="landing-title">
+                  <span>{scene.line1}</span> <span>{scene.line2}</span>
+                </h1>
+                <p className="landing-offer-line">{offerHeadline}</p>
+                <p className="landing-hero-sub">{heroSub}</p>
+                <div className="landing-hero-actions">
+                  <a
+                    href={signupHref}
+                    className="landing-button"
+                    data-cta="free_trial_hero"
+                    aria-describedby="landing-trial-terms"
+                    onClick={() => trackLandingCta('free_trial_hero', trackingNiche, 'hero')}
+                  >
+                    Crie sua conta grátis <ArrowRight size={17} aria-hidden="true" />
+                  </a>
+                  <a
+                    className="landing-button-secondary landing-demo-jump"
+                    href={demoStartHref}
+                    onClick={() => {
+                      metaTracker.demoStart(trackingNiche);
+                      trackLandingDemoScreen('dashboard', trackingNiche);
+                    }}
+                  >
+                    Testar demonstração <ArrowRight size={15} aria-hidden="true" />
+                  </a>
                 </div>
-                <p className="landing-fictitious">Início de exemplo · Dados fictícios</p>
+                <p className="landing-no-card" id="landing-trial-terms">
+                  <Check size={14} aria-hidden="true" /> {trialTerms}
+                </p>
+              </div>
+
+              <div className="landing-hero-product">
+                <div className="landing-hero-stage">
+                  <div className="landing-hero-glow" aria-hidden="true" />
+                  <div className="landing-phone-slot">
+                    <div className={noticeOn ? 'landing-toast agx-ios-notif-in' : 'landing-toast'} role="status">
+                      <p>{scene.notice[0]}</p>
+                      <p>{scene.notice[1]}</p>
+                      <p>{scene.notice[2]}</p>
+                    </div>
+                    <div className={noticeOn ? 'landing-pulse-card agx-ios-pulse-in' : 'landing-pulse-card'} aria-hidden="true">
+                      <p>{scene.pulseNotice[0]}</p>
+                      <p>{scene.pulseNotice[1]}</p>
+                      <p>{scene.pulseNotice[2]}</p>
+                    </div>
+                    <PhoneStage
+                      mode={phoneMode}
+                      eager
+                      src={screenSrc(niche, 'dashboard')}
+                      alt={`Início do AgendiX com dados fictícios de ${businesses[niche]}`}
+                    />
+                  </div>
+                  <p className="landing-fictitious">Início de exemplo · Dados fictícios</p>
+                </div>
               </div>
             </div>
-          </div>
-        </section>}
+          </section>
+        )}
 
         <FeaturesShowcase
           niche={niche}
           phoneMode={phoneMode}
           businessName={businesses[niche]}
-          scene={scene}
           productHref={productHref}
           onOpen={openProduct}
         />
 
         <LandingPresencaShowcase
           niche={niche}
-          onNicheChange={chooseNiche}
           signupHref={signupHref}
           trackingNiche={trackingNiche}
         />
 
-        <section id="demonstracao" className="landing-demo-section" data-meta-section="demo" aria-labelledby="landing-demo-title" tabIndex={-1}>
+        <section
+          id="demonstracao"
+          ref={demoReveal.ref}
+          className="landing-demo-section agx-reveal"
+          data-revealed={demoReveal.revealed}
+          data-meta-section="demo"
+          aria-labelledby="landing-demo-title"
+          tabIndex={-1}
+        >
           <div className="landing-wrap">
             <div className="landing-demo-copy">
               <div className="landing-demo-sticky">
                 <div className="landing-demo-intro">
-                  <h2 id="landing-demo-title">Teste sem criar conta.</h2>
-                  <p>As mesmas telas, com dados de exemplo.</p>
+                  <h2 id="landing-demo-title">
+                    Teste <em className="agx-editorial-accent">sem criar conta.</em>
+                  </h2>
+                  <p>As mesmas telas do dia a dia, com dados de exemplo para você clicar à vontade.</p>
                   <BusinessSelector niche={niche} label="Negócio da demonstração" onChange={chooseNiche} />
                 </div>
+
                 <div className="landing-demo-view-tabs" role="group" aria-label="Tela da demonstração">
                   {demoViews.map(({ id, label, icon: Icon }) => (
                     <button type="button" key={id} aria-pressed={view === id} onClick={() => onDemoTab(id)}>
@@ -356,57 +590,149 @@ export const Landing = () => {
                     </button>
                   ))}
                 </div>
+
                 <div className="landing-demo-controls">
-                  <p className="landing-demo-task" aria-live="polite">{activeView.task}</p>
+                  <p className="landing-demo-task" aria-live="polite">
+                    {activeView.task}
+                  </p>
                   <div className="landing-demo-start">
-                    <button type="button" className="landing-button landing-demo-embed-action" aria-expanded={interactive} aria-controls="landing-demo-screen" onClick={() => (interactive ? setInteractive(false) : startEmbeddedDemo())}>
-                      {interactive ? 'Fechar a simulação' : 'Explorar a simulação'} {interactive ? <X size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
+                    <button
+                      type="button"
+                      className="landing-button landing-demo-embed-action"
+                      aria-expanded={interactive}
+                      aria-controls="landing-demo-screen"
+                      onClick={() => (interactive ? setInteractive(false) : startEmbeddedDemo())}
+                    >
+                      {interactive ? 'Fechar a simulação' : 'Explorar a simulação'}{' '}
+                      {interactive ? <X size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
                     </button>
-                    <a className="landing-button landing-demo-mobile-action" href={demoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(view, trackingNiche); }}>Explorar a simulação <ArrowRight size={17} aria-hidden="true" /></a>
-                    <a className="landing-button-secondary landing-demo-fullscreen" href={demoHref} onClick={() => { metaTracker.demoStart(trackingNiche); trackLandingDemoScreen(view, trackingNiche); }}>Abrir em tela cheia <ArrowRight size={15} aria-hidden="true" /></a>
+                    <a
+                      className="landing-button landing-demo-mobile-action"
+                      href={demoHref}
+                      onClick={() => {
+                        metaTracker.demoStart(trackingNiche);
+                        trackLandingDemoScreen(view, trackingNiche);
+                      }}
+                    >
+                      Explorar a simulação <ArrowRight size={17} aria-hidden="true" />
+                    </a>
+                    <a
+                      className="landing-button-secondary landing-demo-fullscreen"
+                      href={demoHref}
+                      onClick={() => {
+                        metaTracker.demoStart(trackingNiche);
+                        trackLandingDemoScreen(view, trackingNiche);
+                      }}
+                    >
+                      Abrir em tela cheia <ArrowRight size={15} aria-hidden="true" />
+                    </a>
                   </div>
                 </div>
+
                 <div className="landing-demo-conversion">
                   <p>Curtiu? Coloque seus serviços, horários e números reais em poucos minutos.</p>
-                  <a className="landing-text-link" data-cta="free_trial_demo" href={signupHref} onClick={() => trackLandingCta('free_trial_demo', trackingNiche, 'demo')}>Crie sua conta grátis <ArrowRight size={16} aria-hidden="true" /></a>
+                  <a
+                    className="landing-text-link"
+                    data-cta="free_trial_demo"
+                    href={signupHref}
+                    onClick={() => trackLandingCta('free_trial_demo', trackingNiche, 'demo')}
+                  >
+                    Crie sua conta grátis <ArrowRight size={16} aria-hidden="true" />
+                  </a>
                 </div>
               </div>
             </div>
+
             <figure className="landing-demo-preview" id="landing-demo-screen">
               <div className="landing-demo-frame" data-view={view} data-interactive={interactive}>
                 <div className="landing-demo-poster">
-                  <img src={screenSrc(niche, view)} alt={`${activeView.label} do AgendiX com dados fictícios de ${businesses[niche]}`} width={990} height={2016} decoding="async" />
+                  <img
+                    src={screenSrc(niche, view)}
+                    alt={`${activeView.label} do AgendiX com dados fictícios de ${businesses[niche]}`}
+                    width={990}
+                    height={2016}
+                    decoding="async"
+                  />
                 </div>
                 {interactive && (
-                  <iframe key={demoHref} title={`Simulação interativa ${niche === 'barber' ? 'da barbearia' : 'do salão'}: ${activeView.label}`} src={`/demo-preview${demoHref.slice(1)}`} sandbox="allow-scripts allow-same-origin allow-forms" />
+                  <iframe
+                    key={demoHref}
+                    title={`Simulação interativa ${niche === 'barber' ? 'da barbearia' : 'do salão'}: ${activeView.label}`}
+                    src={`/demo-preview${demoHref.slice(1)}`}
+                    sandbox="allow-scripts allow-same-origin allow-forms"
+                  />
                 )}
               </div>
-              <figcaption>{activeView.label} · {businesses[niche]} · Dados fictícios</figcaption>
+              <figcaption>
+                {activeView.label} · {businesses[niche]} · Dados fictícios
+              </figcaption>
             </figure>
           </div>
         </section>
 
-        <section id="historia" className="landing-story" ref={storyReveal.ref} data-revealed={storyReveal.revealed} aria-labelledby="landing-story-title" tabIndex={-1}>
+        <section
+          id="historia"
+          className="landing-story"
+          ref={storyReveal.ref}
+          data-revealed={storyReveal.revealed}
+          aria-labelledby="landing-story-title"
+          tabIndex={-1}
+        >
           <div className="landing-wrap landing-story-grid agx-reveal" data-revealed={storyReveal.revealed}>
             <div className="landing-story-intro">
               <p className="landing-kicker">Nossa história</p>
               <h2 id="landing-story-title">Por que o AgendiX nasceu</h2>
-              <p className="landing-story-body">Rhian Lepore cresceu entre barbearias e salões. Viu de perto o que acontece quando o dono passa o dia inteiro atendendo: a agenda gira, o dinheiro entra, mas falta tempo — e clareza — para olhar os números.</p>
+              <p className="landing-story-body">
+                Rhian Lepore cresceu entre barbearias e salões. Viu de perto o que acontece quando o dono passa o dia
+                inteiro atendendo: a agenda gira, o dinheiro entra, mas falta tempo — e clareza — para olhar os números.
+              </p>
+              <blockquote className="landing-story-quote">
+                <p>
+                  “Vi meus pais trabalhando para o negócio, sem que o negócio trabalhasse para eles. Ter clientes e
+                  dinheiro entrando não bastava. Era preciso entender os custos, organizar as contas e saber o que
+                  realmente sobrava. Foi por isso que criei o AgendiX.”
+                </p>
+                <footer>Rhian Lepore, criador do AgendiX</footer>
+              </blockquote>
               <p className="landing-story-slogan">Você cresce. O AgendiX acompanha você e ajuda seu negócio a ir além.</p>
             </div>
-            <blockquote className="landing-story-quote">
-              <p>“Vi meus pais trabalhando para o negócio, sem que o negócio trabalhasse para eles. Ter clientes e dinheiro entrando não bastava. Era preciso entender os custos, organizar as contas e saber o que realmente sobrava. Foi por isso que criei o AgendiX.”</p>
-              <footer>Rhian Lepore, criador do AgendiX</footer>
-            </blockquote>
+
+            <figure className="landing-story-media">
+              <div className="landing-story-frame">
+                <img
+                  key={scene.editorialSrc}
+                  src={scene.editorialSrc}
+                  srcSet={scene.editorialSet}
+                  sizes="(max-width: 1023px) 100vw, 46vw"
+                  width="1600"
+                  height="1067"
+                  loading="lazy"
+                  decoding="async"
+                  alt={scene.editorialAlt}
+                />
+              </div>
+              <figcaption>Imagem de ambiente gerada. Para barbearias e salões no Brasil e em Portugal.</figcaption>
+            </figure>
           </div>
         </section>
 
-        <section className="landing-onboarding" ref={offerReveal.ref} data-meta-section="offer" aria-labelledby="landing-setup-title">
+        <section
+          className="landing-onboarding"
+          ref={offerReveal.ref}
+          data-revealed={offerReveal.revealed}
+          data-meta-section="offer"
+          aria-labelledby="landing-setup-title"
+        >
           <div className="landing-wrap">
             <h2 id="landing-setup-title">Comece sem travar o seu dia</h2>
-            <ol className="landing-steps">
+            <ol className="landing-steps" data-revealed={offerReveal.revealed}>
               {setupSteps.map(({ title, text }, index) => (
-                <li key={title} className="agx-reveal" data-revealed={offerReveal.revealed} style={{ transitionDelay: `${index * 70}ms` }}>
+                <li
+                  key={title}
+                  className="agx-reveal"
+                  data-revealed={offerReveal.revealed}
+                  style={{ transitionDelay: `${index * 80}ms` }}
+                >
                   <span>0{index + 1}</span>
                   <h3>{title}</h3>
                   <p>{text}</p>
@@ -421,14 +747,22 @@ export const Landing = () => {
             <div className="landing-faq-aside">
               <h2 id="landing-faq-title">Perguntas frequentes</h2>
               <p className="landing-faq-sub">Ficou alguma dúvida sobre o seu espaço? Fale direto com a gente.</p>
-              <a className="landing-text-link" href={supportHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}>Tirar dúvida no WhatsApp <ArrowRight size={15} aria-hidden="true" /></a>
+              <a className="landing-text-link" href={supportHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}>
+                Tirar dúvida no WhatsApp <ArrowRight size={15} aria-hidden="true" />
+              </a>
             </div>
             <div className="landing-questions">
               {questions.map(({ id, question, answer }) => (
-                <details key={id} onToggle={event => {
-                  if ((event.currentTarget as HTMLDetailsElement).open) metaTracker.faqOpen(id, trackingNiche);
-                }}>
-                  <summary>{question}<ChevronDown size={19} aria-hidden="true" /></summary>
+                <details
+                  key={id}
+                  onToggle={event => {
+                    if ((event.currentTarget as HTMLDetailsElement).open) metaTracker.faqOpen(id, trackingNiche);
+                  }}
+                >
+                  <summary>
+                    {question}
+                    <ChevronDown size={19} aria-hidden="true" />
+                  </summary>
                   <p>{answer}</p>
                 </details>
               ))}
@@ -440,24 +774,54 @@ export const Landing = () => {
           <section className="landing-close" data-meta-section="cta_final" aria-labelledby="landing-close-title">
             <div className="landing-wrap landing-close-row">
               <div>
-                <h2 id="landing-close-title">Comece hoje, sem cartão.</h2>
+                <h2 id="landing-close-title">
+                  Comece hoje, <em className="agx-editorial-accent">sem cartão.</em>
+                </h2>
                 <p>{trialTerms}</p>
               </div>
-              <a className="landing-button" data-cta="free_trial_final" href={signupHref} onClick={() => trackLandingCta('free_trial_final', trackingNiche, 'final')}>Crie sua conta grátis <ArrowRight size={17} aria-hidden="true" /></a>
+              <a
+                className="landing-button"
+                data-cta="free_trial_final"
+                href={signupHref}
+                onClick={() => trackLandingCta('free_trial_final', trackingNiche, 'final')}
+              >
+                Crie sua conta grátis <ArrowRight size={17} aria-hidden="true" />
+              </a>
             </div>
           </section>
+
           <footer className="landing-footer">
             <div className="landing-wrap landing-footer-row">
-              <a className="landing-brand landing-brand-dark" href="/#/landing" aria-label="AgendiX, voltar ao início" onClick={() => window.scrollTo(0, 0)}>
+              <a
+                className="landing-brand landing-brand-dark"
+                href="/#/landing"
+                aria-label="AgendiX, voltar ao início"
+                onClick={() => window.scrollTo(0, 0)}
+              >
                 <img src="/img/logo-agendix-light-256.webp" width="256" height="256" alt="" loading="lazy" decoding="async" />
-                <span className="landing-brand-word" aria-hidden="true">AgendiX</span>
+                <span className="landing-brand-word" aria-hidden="true">
+                  AgendiX
+                </span>
               </a>
               <nav aria-label="Links legais">
-                <button type="button" onClick={() => scrollTo('historia')}>Nossa história</button>
+                <button type="button" onClick={() => scrollTo('historia')}>
+                  Nossa história
+                </button>
                 <a href="/#/termos">Termos de uso</a>
                 <a href="/#/privacidade">Privacidade</a>
               </nav>
-              <a className="landing-footer-support" href={supportHref} target="_blank" rel="noopener noreferrer" onClick={onWhatsApp}>Suporte no <span className="landing-keep">WhatsApp <ArrowRight size={15} aria-hidden="true" /></span></a>
+              <a
+                className="landing-footer-support"
+                href={supportHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onWhatsApp}
+              >
+                Suporte no{' '}
+                <span className="landing-keep">
+                  WhatsApp <ArrowRight size={15} aria-hidden="true" />
+                </span>
+              </a>
               <div className="landing-footer-meta">
                 <small>© {new Date().getFullYear()} AgendiX</small>
                 <small>Imagens de ambiente geradas. Telas reais do AgendiX, com dados fictícios.</small>

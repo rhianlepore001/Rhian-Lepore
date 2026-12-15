@@ -1,292 +1,391 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight } from './icons';
-import { PhoneStage, type PhoneMode } from './PhoneStage';
+import React, { useState } from 'react';
+import { ArrowRight, MessageCircle, QrCode, Users, Wallet } from './icons';
+import { ChairHourInteractiveCard } from './ChairHourInteractiveCard';
+import { type PhoneMode } from './PhoneStage';
+import { useInViewReveal } from './useInViewReveal';
 
 type Niche = 'barber' | 'beauty';
+type ManageTab = 'financeiro' | 'comissoes';
 
-interface ScenePhoto {
-  productSrc: string;
-  productSet: string;
-  productAlt: string;
+interface QueueRow {
+  pos: string;
+  name: string;
+  service: string;
+  status: string;
+  tone: 'active' | 'next' | 'waiting';
 }
 
-interface Step {
-  id: string;
-  anchorId?: string;
-  meta: 'feature_booking' | 'feature_fila' | 'feature_clientes' | 'feature_financeiro' | 'feature_comissoes' | 'feature_hora';
-  eyebrow: string;
-  title: string;
-  description: string;
-  screen: 'site' | 'booking' | 'fila' | 'clientes' | 'finance' | 'commissions' | 'performance';
-  route: string;
-  href?: string;
-  management?: boolean;
+interface InactiveRow {
+  name: string;
+  meta: string;
+  vip?: boolean;
 }
 
-const STEP_IDS = ['booking', 'fila', 'clientes', 'hora', 'financeiro', 'comissoes'] as const;
-const MANAGEMENT_IDS = new Set(['hora', 'financeiro', 'comissoes']);
+interface SitePreviewData {
+  monogram: string;
+  headline: string;
+  meta: string;
+  chips: readonly string[];
+  services: ReadonlyArray<{ name: string; meta: string; price: string }>;
+}
 
-const stepsFor = (niche: Niche): Step[] => {
-  const siteSlug = niche === 'barber' ? 'demo-corte-fino' : 'demo-studio-aurora';
-  return [
-    {
-      id: 'booking',
-      anchorId: 'site',
-      meta: 'feature_booking',
-      eyebrow: 'Site',
-      title: 'Seu site, com o agendamento incluído.',
-      description: 'Serviços, preços, horários, equipe e endereço viram o site da casa. O cliente escolhe o horário sozinho, pelo seu link.',
-      screen: 'site',
-      route: `/site/${siteSlug}`,
-      href: `/#/site/${siteSlug}`,
-    },
-    {
-      id: 'fila',
-      anchorId: 'fila',
-      meta: 'feature_fila',
-      eyebrow: 'Fila',
-      title: 'Quem é o próximo.',
-      description: 'Quem chega sem marcar entra pelo celular. Você vê a ordem, quem está na cadeira e quem vem em seguida.',
-      screen: 'fila',
-      route: 'fila',
-    },
-    {
-      id: 'clientes',
-      anchorId: 'clientes',
-      meta: 'feature_clientes',
-      eyebrow: 'Clientes',
-      title: 'Quem sumiu, você chama de volta.',
-      description: 'Cada visita fica no cadastro. Quem sumiu há mais de 35 dias, para chamar de volta.',
-      screen: 'clientes',
-      route: 'clientes?filter=Inativo',
-    },
-    {
-      id: 'hora',
-      meta: 'feature_hora',
-      eyebrow: niche === 'barber' ? 'Hora de cadeira' : 'Hora de atendimento',
-      title: niche === 'barber' ? 'Quanto rende cada hora de cadeira.' : 'Quanto rende cada hora de atendimento.',
-      description: 'Quanto cada hora aberta rendeu, quanto precisa para pagar as contas e o que sobrou por hora.',
-      screen: 'performance',
-      route: 'resultados-por-hora',
-      management: true,
-    },
-    {
-      id: 'financeiro',
-      meta: 'feature_financeiro',
-      eyebrow: 'Financeiro',
-      title: 'O que entra no caixa, o que sai e o que sobra.',
-      description: 'Receita, despesas e o lucro do período, no movimento ilustrativo.',
-      screen: 'finance',
-      route: 'financeiro',
-      management: true,
-    },
-    {
-      id: 'comissoes',
-      meta: 'feature_comissoes',
-      eyebrow: 'Comissões',
-      title: 'O que pagar a cada profissional.',
-      description: 'O desempenho da equipe no mês e o que cada um tem a receber.',
-      screen: 'commissions',
-      route: 'financeiro?tab=commissions',
-      management: true,
-    },
-  ];
+const SITE_PREVIEW_BY_NICHE: Record<Niche, SitePreviewData> = {
+  barber: {
+    monogram: 'CF',
+    headline: 'Corte preciso, barba na navalha e horário respeitado',
+    meta: 'Agendamento online · Sem baixar app · Aberto hoje até 20h',
+    chips: ['Todos', 'Cabelo', 'Barba', 'Combo'],
+    services: [
+      { name: 'Corte masculino', meta: '30 min', price: 'R$ 45' },
+      { name: 'Corte + barba', meta: '60 min', price: 'R$ 85' },
+    ],
+  },
+  beauty: {
+    monogram: 'SA',
+    headline: 'Cor natural, corte com movimento e cuidado para seus fios',
+    meta: 'Agendamento online · Sem baixar app · Aberto hoje até 20h',
+    chips: ['Todos', 'Corte', 'Cor e mechas', 'Hidratação'],
+    services: [
+      { name: 'Corte feminino', meta: '60 min', price: 'R$ 120' },
+      { name: 'Escova modelada', meta: '45 min', price: 'R$ 85' },
+    ],
+  },
 };
 
-const screenFile = (niche: Niche, screen: Step['screen']) => `/landing/phone-${niche}-${screen}.webp`;
-
-const screenAlt = (step: Step, businessName: string) => {
-  if (step.screen === 'site') return `Site de exemplo de ${businessName} no AgendiX, com dados fictícios`;
-  if (step.screen === 'clientes') return `Clientes inativos no AgendiX com dados fictícios de ${businessName}`;
-  return `${step.eyebrow} do AgendiX com dados fictícios de ${businessName}`;
+const QUEUE_BY_NICHE: Record<Niche, readonly QueueRow[]> = {
+  barber: [
+    { pos: '01', name: 'Caio Martins', service: 'Corte masculino', status: 'Na cadeira', tone: 'active' },
+    { pos: '02', name: 'Leonardo Dias', service: 'Corte + barba', status: 'Próximo · 14 min', tone: 'next' },
+    { pos: '03', name: 'Rafael Nogueira', service: 'Barba', status: 'QR Code · 22 min', tone: 'waiting' },
+  ],
+  beauty: [
+    { pos: '01', name: 'Patrícia Martins', service: 'Escova modelada', status: 'Em atendimento', tone: 'active' },
+    { pos: '02', name: 'Sofia Dias', service: 'Hidratação', status: 'Próxima · 14 min', tone: 'next' },
+    { pos: '03', name: 'Helena Rocha', service: 'Manicure', status: 'QR Code · 25 min', tone: 'waiting' },
+  ],
 };
+
+const INACTIVE_BY_NICHE: Record<Niche, readonly InactiveRow[]> = {
+  barber: [
+    { name: 'Matheus Oliveira', meta: '4 visitas · há 40 dias' },
+    { name: 'Thiago Carvalho', meta: '5 visitas · há 52 dias', vip: true },
+  ],
+  beauty: [
+    { name: 'Larissa Oliveira', meta: '4 visitas · há 40 dias' },
+    { name: 'Fernanda Carvalho', meta: '5 visitas · há 52 dias', vip: true },
+  ],
+};
+
+export interface FeaturesShowcaseProps {
+  niche: Niche;
+  phoneMode: PhoneMode;
+  businessName: string;
+  productHref: (route: string) => string;
+  onOpen: (route: string) => (event: React.MouseEvent<HTMLAnchorElement>) => void;
+}
 
 export function FeaturesShowcase({
   niche,
   phoneMode,
   businessName,
-  scene,
   productHref,
   onOpen,
-}: {
-  niche: Niche;
-  phoneMode: PhoneMode;
-  businessName: string;
-  scene: ScenePhoto;
-  productHref: (route: string) => string;
-  onOpen: (route: string) => (event: React.MouseEvent<HTMLAnchorElement>) => void;
-}) {
-  const [active, setActive] = useState('booking');
-  const [management, setManagement] = useState('hora');
-  const refs = useRef<Record<string, HTMLElement | null>>({});
-  const steps = useMemo(() => stepsFor(niche), [niche]);
-  const primary = steps.filter(step => !step.management);
-  const managed = steps.filter(step => step.management);
-  const current = steps.find(step => step.id === active) ?? steps[0];
-  const currentManaged = managed.find(step => step.id === management) ?? managed[0];
-  const selectStep = (step: Step) => {
-    setActive(step.id);
-    if (step.management) setManagement(step.id);
-  };
-  const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
-  useEffect(() => {
-    const query = window.matchMedia('(min-width: 1024px)');
-    const apply = () => setDesktop(query.matches);
-    apply();
-    query.addEventListener('change', apply);
-    return () => query.removeEventListener('change', apply);
-  }, []);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return undefined;
-    const observer = new IntersectionObserver(entries => {
-      const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-      const id = visible[0]?.target.getAttribute('data-step-id');
-      if (id) {
-        setActive(id);
-        if (MANAGEMENT_IDS.has(id)) setManagement(id);
-      }
-    }, { rootMargin: '-20% 0px -48% 0px', threshold: [0.15, 0.4, 0.7] });
-    STEP_IDS.forEach(id => {
-      const node = refs.current[id];
-      if (node) observer.observe(node);
-    });
-    return () => observer.disconnect();
-  }, [desktop]);
-
-  const phone = (step: Step, video = false) => (
-    <PhoneStage
-      mode={phoneMode}
-      src={screenFile(niche, step.screen)}
-      alt={screenAlt(step, businessName)}
-      videoSrc={video ? `/landing/demo-site-${niche}.mp4` : undefined}
-    />
-  );
+}: FeaturesShowcaseProps) {
+  const [manageTab, setManageTab] = useState<ManageTab>('financeiro');
+  const [queueOffset, setQueueOffset] = useState(0);
+  const bentoReveal = useInViewReveal<HTMLElement>(0.08);
+  const siteSlug = niche === 'barber' ? 'demo-corte-fino' : 'demo-studio-aurora';
+  const siteHref = `/#/site/${siteSlug}`;
+  const resultsHref = `/#/demo/${niche}/resultados-por-hora`;
+  const sitePreview = SITE_PREVIEW_BY_NICHE[niche];
+  const baseQueueRows = QUEUE_BY_NICHE[niche];
+  const queueRows = baseQueueRows.map((_, i) => {
+    const client = baseQueueRows[(i + queueOffset) % baseQueueRows.length];
+    return {
+      ...client,
+      pos: baseQueueRows[i].pos,
+      status: baseQueueRows[i].status,
+      tone: baseQueueRows[i].tone,
+    };
+  });
+  const inactiveRows = INACTIVE_BY_NICHE[niche];
+  const isFinance = manageTab === 'financeiro';
 
   return (
-    <section id="produto" className="landing-product" aria-labelledby="landing-product-title" tabIndex={-1}>
-      <div className="landing-wrap landing-feature-grid">
-        <div className="landing-feature-copy">
-          {primary.map((step, index) => (
-            <article
-              key={step.id}
-              id={step.anchorId}
-              data-meta-section={step.meta}
-              data-step-id={step.id}
-              data-active={active === step.id ? 'true' : undefined}
-              ref={element => { refs.current[step.id] = element; }}
-              className={index === 0 ? 'landing-feature-block' : 'landing-feature-block landing-feature-block-next'}
-              tabIndex={-1}
-              onMouseEnter={() => { if (desktop) selectStep(step); }}
-              onFocus={() => selectStep(step)}
-            >
-              <a href={step.href ?? productHref(step.route)} onClick={onOpen(step.route)}>
-                <p className="landing-kicker">{step.eyebrow}</p>
-                <h2 id={step.id === 'booking' ? 'landing-product-title' : undefined}>{step.title}</h2>
-                <p>{step.description}</p>
-              </a>
-              {desktop ? null : (
-                <div className="landing-step-phone">
-                  {phone(step, step.id === 'booking')}
-                  <p className="landing-fictitious">{businessName} · Dados fictícios</p>
-                </div>
-              )}
-            </article>
-          ))}
-
-          <div id="gestao" className="landing-feature-manage" tabIndex={-1}>
-            <p className="landing-kicker">Gestão</p>
-            <h2>A cadeira, o caixa e a equipe.</h2>
-            <p>Entre um cliente e outro, você vê quanto a hora rendeu, o que entrou no caixa e o que pagar à equipe.</p>
-            {desktop ? (
-              <ul className="landing-product-list">
-                {managed.map(step => (
-                  <li
-                    key={step.id}
-                    data-meta-section={step.meta}
-                    data-step-id={step.id}
-                    data-active={active === step.id ? 'true' : undefined}
-                    ref={element => { refs.current[step.id] = element; }}
-                    onMouseEnter={() => selectStep(step)}
-                  >
-                    <a
-                      href={productHref(step.route)}
-                      onFocus={() => selectStep(step)}
-                      onClick={event => { selectStep(step); onOpen(step.route)(event); }}
-                    >
-                      <span>
-                        <h3>{step.eyebrow}</h3>
-                        <p>{step.title}</p>
-                      </span>
-                      <ArrowRight size={20} aria-hidden="true" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <>
-                <div className="landing-manage-tabs" role="group" aria-label="Telas de gestão">
-                  {managed.map(step => (
-                    <button
-                      key={step.id}
-                      type="button"
-                      data-meta-section={step.meta}
-                      aria-pressed={management === step.id}
-                      onClick={() => selectStep(step)}
-                    >
-                      {step.eyebrow}
-                    </button>
-                  ))}
-                </div>
-                <div className="landing-step-phone">
-                  {phone(currentManaged)}
-                  <p className="landing-fictitious">{currentManaged.eyebrow} · Dados fictícios</p>
-                  <a
-                    className="landing-text-link landing-manage-mobile-cta"
-                    href={productHref(currentManaged.route)}
-                    onClick={onOpen(currentManaged.route)}
-                  >
-                    {currentManaged.eyebrow} na simulação <ArrowRight size={16} aria-hidden="true" />
-                  </a>
-                </div>
-              </>
-            )}
+    <section
+      id="produto"
+      ref={bentoReveal.ref}
+      className="landing-product agx-reveal"
+      data-revealed={bentoReveal.revealed}
+      aria-labelledby="landing-product-title"
+      tabIndex={-1}
+    >
+      <div className="landing-wrap">
+        <div className="agx-section-head">
+          <div>
+            <h2 id="landing-product-title">
+              Da porta ao <em className="agx-editorial-accent">fechamento do caixa.</em>
+            </h2>
+            <p className="agx-section-sub">
+              Cada ferramenta do dia a dia na mesma bancada: agendamento sem app, fila organizada, clientes inativos e lucro por hora.
+            </p>
           </div>
-
-          <figure className="landing-atmosphere">
-            <img
-              className="landing-team-photo"
-              src={scene.productSrc}
-              srcSet={scene.productSet}
-              sizes="(max-width: 760px) 100vw, 42vw"
-              width="1536"
-              height="1024"
-              loading="lazy"
-              alt={scene.productAlt}
-            />
-            <figcaption>Imagem de ambiente gerada. Para barbearias e salões no Brasil e em Portugal.</figcaption>
-          </figure>
+          <span className="agx-head-pill">
+            {businessName} · Simulação ilustrativa
+          </span>
         </div>
 
-        {desktop ? <div className="landing-sticky-phone">
-          <p className="landing-sticky-label"><span>{current.eyebrow}</span><span>{businessName}</span></p>
-          {phone(current, current.id === 'booking')}
-          <p className="landing-fictitious">Dados fictícios</p>
-          <div className="landing-sticky-index">
-            {steps.map(step => (
+        <div className="agx-bento-grid">
+          <ChairHourInteractiveCard
+            niche={niche}
+            businessName={businessName}
+            simHref={resultsHref}
+            onOpenSim={onOpen('resultados-por-hora')}
+          />
+
+          <article
+            id="site"
+            className="agx-bento-card agx-bento-site"
+            data-meta-section="feature_booking"
+            tabIndex={-1}
+          >
+            <div className="agx-bento-head">
+              <h3>Seu site, com o agendamento incluído.</h3>
+              <p className="agx-bento-lead">
+                Serviços, preços e equipe na bio ou no WhatsApp. O cliente escolhe o horário sozinho, pelo seu link, sem baixar aplicativo.
+              </p>
+            </div>
+
+            <div className="agx-site-stage landing-step-phone">
+              <div className="landing-phone agx-site-preview" data-mode={phoneMode} data-niche={niche}>
+                <div className="agx-site-preview-bar">
+                  <span className="agx-site-preview-mono" aria-hidden="true">
+                    {sitePreview.monogram}
+                  </span>
+                  <strong>{businessName}</strong>
+                  <span className="agx-site-preview-pill">Agendamento online</span>
+                </div>
+                <div className="agx-site-preview-photo">
+                  <img
+                    src={niche === 'barber' ? '/landing/editorial-barber-800.webp' : '/landing/editorial-beauty-800.webp'}
+                    alt={`Site de exemplo de ${businessName} no AgendiX, com dados fictícios`}
+                    width={800}
+                    height={533}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <div className="agx-site-preview-body">
+                  <p className="agx-site-preview-headline">{sitePreview.headline}</p>
+                  <p className="agx-site-preview-meta">{sitePreview.meta}</p>
+                  <div className="agx-site-preview-chips" aria-hidden="true">
+                    {sitePreview.chips.map((chip, index) => (
+                      <span key={chip} data-active={index === 0 ? 'true' : undefined}>
+                        {chip}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="agx-site-preview-services" aria-hidden="true">
+                    {sitePreview.services.map(service => (
+                      <div key={service.name} className="agx-site-service-card">
+                        <strong>{service.name}</strong>
+                        <span>
+                          {service.meta} · {service.price}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="agx-bento-foot">
+              <span className="agx-bento-disclaimer">Exemplo ilustrativo · Dados fictícios</span>
+              <a className="landing-text-link" href={siteHref} onClick={onOpen(`/site/${siteSlug}`)}>
+                Abrir site de exemplo <ArrowRight size={16} aria-hidden="true" />
+              </a>
+            </div>
+          </article>
+
+          <article
+            id="fila"
+            className="agx-bento-card agx-bento-compact"
+            data-meta-section="feature_fila"
+            tabIndex={-1}
+          >
+            <div className="agx-bento-card-top">
+              <div className="agx-bento-icon" aria-hidden="true">
+                <QrCode size={18} />
+              </div>
               <button
-                key={step.id}
                 type="button"
-                aria-label={`Mostrar ${step.eyebrow}`}
-                aria-current={step.id === current.id ? 'true' : undefined}
-                onClick={() => selectStep(step)}
-                onFocus={() => selectStep(step)}
+                className="agx-queue-advance"
+                onClick={() => setQueueOffset(prev => (prev + 1) % baseQueueRows.length)}
               >
-                {step.eyebrow}
+                <span className="agx-live-dot" aria-hidden="true" /> Chamar próximo
               </button>
-            ))}
-          </div>
-        </div> : null}
+            </div>
+
+            <h3>Quem é o próximo.</h3>
+            <p className="agx-bento-lead">
+              Quem chega sem hora marcada entra pelo QR Code e acompanha a vez no celular sem perguntar no balcão.
+            </p>
+
+            <ul className="agx-queue-mini" aria-label="Exemplo de fila digital" aria-live="polite">
+              {queueRows.map(row => (
+                <li key={row.pos} data-tone={row.tone}>
+                  <span className="agx-queue-pos">{row.pos}</span>
+                  <div className="agx-queue-copy">
+                    <strong>{row.name}</strong>
+                    <span>{row.service}</span>
+                  </div>
+                  <span className="agx-queue-badge">{row.status}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="agx-bento-foot">
+              <span className="agx-bento-disclaimer">Exemplo ilustrativo · Dados fictícios</span>
+              <a className="landing-text-link" href={productHref('fila')} onClick={onOpen('fila')}>
+                Fila na simulação <ArrowRight size={16} aria-hidden="true" />
+              </a>
+            </div>
+          </article>
+
+          <article
+            id="clientes"
+            className="agx-bento-card agx-bento-compact"
+            data-meta-section="feature_clientes"
+            tabIndex={-1}
+          >
+            <div className="agx-bento-card-top">
+              <div className="agx-bento-icon" aria-hidden="true">
+                <Users size={18} />
+              </div>
+              <span className="agx-neutral-tag">Filtro +35 dias</span>
+            </div>
+
+            <h3>Quem sumiu, você chama de volta.</h3>
+            <p className="agx-bento-lead">
+              Cada visita fica no histórico. Veja quem não volta há mais de 35 dias e puxe conversa no WhatsApp antes de perder o cliente.
+            </p>
+
+            <ul className="agx-inactive-mini" aria-label="Exemplo de clientes inativos">
+              {inactiveRows.map(client => (
+                <li key={client.name}>
+                  <div>
+                    <strong>
+                      {client.name}
+                      {client.vip ? <em className="agx-vip-chip">VIP</em> : null}
+                    </strong>
+                    <span>{client.meta}</span>
+                  </div>
+                  <span className="agx-whatsapp-chip" aria-hidden="true">
+                    <MessageCircle size={14} /> WhatsApp
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="agx-bento-foot">
+              <span className="agx-bento-disclaimer">Exemplo ilustrativo · Dados fictícios</span>
+              <a
+                className="landing-text-link"
+                href={productHref('clientes?filter=Inativo')}
+                onClick={onOpen('clientes?filter=Inativo')}
+              >
+                Clientes inativos na simulação <ArrowRight size={16} aria-hidden="true" />
+              </a>
+            </div>
+          </article>
+
+          <article id="gestao" className="agx-bento-card agx-bento-compact agx-bento-manage" tabIndex={-1}>
+            <div className="agx-bento-card-top">
+              <div className="agx-bento-icon" aria-hidden="true">
+                <Wallet size={18} />
+              </div>
+              <div className="agx-manage-switch" role="group" aria-label="Telas de gestão">
+                <button
+                  type="button"
+                  data-meta-section="feature_financeiro"
+                  aria-pressed={isFinance}
+                  onClick={() => setManageTab('financeiro')}
+                >
+                  Financeiro
+                </button>
+                <button
+                  type="button"
+                  data-meta-section="feature_comissoes"
+                  aria-pressed={!isFinance}
+                  onClick={() => setManageTab('comissoes')}
+                >
+                  Comissões
+                </button>
+              </div>
+            </div>
+
+            <h3>{isFinance ? 'O que entra, o que sai e o que sobra.' : 'O que pagar a cada profissional.'}</h3>
+            <p className="agx-bento-lead">
+              {isFinance
+                ? 'Entradas, despesas e saldo do período sem parecer planilha — com conferência rápida entre atendimentos.'
+                : 'Comissões calculadas automaticamente por profissional e ciclo, sem conta errada no fechamento.'}
+            </p>
+
+            <div className="agx-manage-panel" aria-live="polite">
+              {isFinance ? (
+                <div key={`fin-${niche}`} className="agx-split-summary">
+                  <div className="agx-split-nums">
+                    <div>
+                      <span>Entradas</span>
+                      <strong>{niche === 'barber' ? 'R$ 5.445,00' : 'R$ 8.920,00'}</strong>
+                    </div>
+                    <div>
+                      <span>Despesas</span>
+                      <strong>{niche === 'barber' ? 'R$ 2.850,00' : 'R$ 4.110,00'}</strong>
+                    </div>
+                    <div>
+                      <span>Saldo líquido</span>
+                      <strong className="agx-accent-num">{niche === 'barber' ? 'R$ 2.595,00' : 'R$ 4.810,00'}</strong>
+                    </div>
+                  </div>
+                  <div className="agx-split-bar" aria-hidden="true">
+                    <span className="agx-split-bar-a" />
+                    <span className="agx-split-bar-b" />
+                  </div>
+                  <p className="agx-split-note">Dados ilustrativos do movimento no período.</p>
+                </div>
+              ) : (
+                <div key={`com-${niche}`} className="agx-split-summary">
+                  <div className="agx-split-nums">
+                    <div>
+                      <span>A pagar no ciclo</span>
+                      <strong>{niche === 'barber' ? 'R$ 1.440,00' : 'R$ 2.180,00'}</strong>
+                    </div>
+                    <div>
+                      <span>Repasse equipe</span>
+                      <strong>{niche === 'barber' ? 'Lucas · R$ 764,00' : 'Luiza · R$ 1.240,00'}</strong>
+                    </div>
+                  </div>
+                  <div className="agx-split-bar" aria-hidden="true">
+                    <span className="agx-split-bar-a" />
+                    <span className="agx-split-bar-b" />
+                  </div>
+                  <p className="agx-split-note">Simulação ilustrativa de fechamento de equipe.</p>
+                </div>
+              )}
+            </div>
+
+            <div className="agx-bento-foot">
+              <a
+                className="landing-text-link"
+                href={productHref(isFinance ? 'financeiro' : 'financeiro?tab=commissions')}
+                onClick={onOpen(isFinance ? 'financeiro' : 'financeiro?tab=commissions')}
+              >
+                {isFinance ? 'Financeiro na simulação' : 'Comissões na simulação'} <ArrowRight size={16} aria-hidden="true" />
+              </a>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
   );

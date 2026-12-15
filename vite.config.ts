@@ -19,6 +19,7 @@ const landingLucideIcons = new Set([
   'menu',
   'message-circle',
   'monitor',
+  'qr-code',
   'scissors',
   'sliders-horizontal',
   'smartphone',

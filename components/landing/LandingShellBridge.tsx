@@ -64,8 +64,10 @@ interface LandingShellBridgeProps {
   demoStartHref: string;
   phoneMode: PhoneMode;
   menu: boolean;
+  scrolled: boolean;
   setMenu: (value: boolean | ((current: boolean) => boolean)) => void;
   notice: readonly [string, string, string];
+  pulseNotice: readonly [string, string, string];
   noticeOn: boolean;
   businessName: string;
   onNiche: (niche: Niche) => void;
@@ -82,15 +84,37 @@ const BARBER_HERO_SRCSET = '/landing/phone-barber-dashboard-lcp.webp 600w, /land
 const BARBER_HERO_SIZES = '(max-width: 480px) 81vw, 404px';
 
 export function LandingShellBridge({
-  shell, niche, line1, line2, signupHref, demoStartHref, phoneMode, menu, setMenu, notice, noticeOn, businessName, onNiche, onCta, onDemo, onWhatsApp, onScroll,
+  shell,
+  niche,
+  line1,
+  line2,
+  signupHref,
+  demoStartHref,
+  phoneMode,
+  menu,
+  scrolled,
+  setMenu,
+  notice,
+  pulseNotice,
+  noticeOn,
+  businessName,
+  onNiche,
+  onCta,
+  onDemo,
+  onWhatsApp,
+  onScroll,
 }: LandingShellBridgeProps) {
   useEffect(() => {
     shell.dataset.phone = phoneMode;
     shell.dataset.niche = niche;
     shell.querySelector('.landing-hero')?.setAttribute('data-niche', niche);
+    const nav = shell.querySelector('.landing-nav');
+    if (nav) nav.setAttribute('data-scrolled', String(scrolled));
+
     const spans = shell.querySelectorAll('#landing-title span');
     if (spans[0] && spans[0].textContent !== line1) spans[0].textContent = line1;
     if (spans[1] && spans[1].textContent !== line2) spans[1].textContent = line2;
+
     const image = shell.querySelector<HTMLImageElement>('#landing-lcp');
     const src = heroSrc(niche);
     if (image) {
@@ -103,20 +127,31 @@ export function LandingShellBridge({
       if (!image.src.endsWith(src)) image.src = src;
       image.alt = `Início do AgendiX com dados fictícios de ${businessName}`;
     }
+
     shell.querySelectorAll<HTMLAnchorElement>('[data-shell-signup]').forEach(link => {
       if (link.getAttribute('href') !== signupHref) link.setAttribute('href', signupHref);
     });
     const demo = shell.querySelector<HTMLAnchorElement>('.landing-demo-jump');
     if (demo && demo.getAttribute('href') !== demoStartHref) demo.setAttribute('href', demoStartHref);
+
     shell.querySelectorAll<HTMLButtonElement>('[data-shell-niche]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.shellNiche === niche));
     });
+
     const toast = shell.querySelector<HTMLElement>('.landing-toast');
     toast?.classList.toggle('agx-ios-notif-in', noticeOn);
     const lines = shell.querySelectorAll('.landing-toast p');
     if (lines[0] && lines[0].textContent !== notice[0]) lines[0].textContent = notice[0];
     if (lines[1] && lines[1].textContent !== notice[1]) lines[1].textContent = notice[1];
     if (lines[2] && lines[2].textContent !== notice[2]) lines[2].textContent = notice[2];
+
+    const pulse = shell.querySelector<HTMLElement>('.landing-pulse-card');
+    pulse?.classList.toggle('agx-ios-pulse-in', noticeOn);
+    const pulseLines = shell.querySelectorAll('.landing-pulse-card p');
+    if (pulseLines[0] && pulseLines[0].textContent !== pulseNotice[0]) pulseLines[0].textContent = pulseNotice[0];
+    if (pulseLines[1] && pulseLines[1].textContent !== pulseNotice[1]) pulseLines[1].textContent = pulseNotice[1];
+    if (pulseLines[2] && pulseLines[2].textContent !== pulseNotice[2]) pulseLines[2].textContent = pulseNotice[2];
+
     const navigation = shell.querySelector('#landing-navigation');
     navigation?.classList.toggle('is-open', menu);
     const trigger = shell.querySelector<HTMLButtonElement>('.landing-menu');
@@ -124,7 +159,7 @@ export function LandingShellBridge({
       trigger.setAttribute('aria-expanded', String(menu));
       trigger.setAttribute('aria-label', menu ? 'Fechar menu' : 'Abrir menu');
     }
-  }, [shell, niche, line1, line2, signupHref, demoStartHref, phoneMode, menu, notice, noticeOn, businessName]);
+  }, [shell, niche, line1, line2, signupHref, demoStartHref, phoneMode, menu, scrolled, notice, pulseNotice, noticeOn, businessName]);
 
   bindShellClicks(shell, { onNiche, onCta, onDemo, onWhatsApp, onScroll, setMenu });
 

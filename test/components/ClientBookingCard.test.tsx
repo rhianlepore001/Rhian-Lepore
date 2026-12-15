@@ -58,9 +58,15 @@ function renderCard(onCancelled = vi.fn()) {
 
 describe('ClientBookingCard', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-04T12:00:00.000Z'));
     delete messageOverrides.client_request_confirm;
     vi.clearAllMocks();
     (useToast as ReturnType<typeof vi.fn>).mockReturnValue({ showToast });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('envia o texto salvo na confirmação e abre sem texto quando desativada', () => {
@@ -143,8 +149,14 @@ function renderCancelled(extra: Partial<ClientBooking>) {
 
 describe('ClientBookingCard — cancelado (item 5b)', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-04T12:00:00.000Z'));
     vi.clearAllMocks();
     (useToast as ReturnType<typeof vi.fn>).mockReturnValue({ showToast });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('cancelado pelo estabelecimento: CANCELADO + mensagem + Reagendar, sem Editar/Cancelar', () => {
@@ -604,6 +616,8 @@ describe('ClientBookingCard — PR-5 prazo de cancelamento', () => {
 
   it('janela fechada no servidor troca o botão e mostra recado curto', async () => {
     vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-04T12:00:00.000Z'));
     (cancelPublicBooking as ReturnType<typeof vi.fn>).mockRejectedValue(
       Object.assign(new Error('cancel_window_closed'), { message: 'cancel_window_closed' }),
     );

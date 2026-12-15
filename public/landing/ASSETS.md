@@ -1,5 +1,10 @@
 # Assets da landing v2
 
+## Fotografias editoriais bespoke da nova landing ("A Bancada Viva") — 15 Dez 2026
+
+- **`editorial-barber-800.webp` / `editorial-barber-1600.webp`** (800×533 ~55 KB / 1600×1067 ~144 KB, WebP qualidade 84): Cena documental autêntica em barbearia contemporânea (madeira nogueira, latão escovado, cimento escuro, barbeiro focado dobrando toalha limpa na bancada). Gerada com `generate_image` e aprovada com nota **9,65/10** pelo subagente crítico `agendix-image-art-critic` (Rodada 2). Pessoas e ambiente fictícios, sem marcas ou textos.
+- **`editorial-beauty-800.webp` / `editorial-beauty-1600.webp`** (800×533 ~54 KB / 1600×1067 ~142 KB, WebP qualidade 84): Cena documental em salão contemporâneo (travertino quente, linho, luz natural suave, profissional finalizando ondas no cabelo com pente de madeira). Gerada com `generate_image` e aprovada com nota **9,45/10** pelo subagente crítico `agendix-image-art-critic` (Rodada 2). Pessoas e ambiente fictícios, sem marcas ou textos.
+
 ## Atualização da dobra, telas 390×794, clientes inativos e vídeos do site demo — 2 Dez 2026
 
 - **Telas do app (`phone-{barber,beauty}-{dashboard,agenda,booking,clientes,fila,finance,commissions,performance}.webp`)**: recapturadas da simulação local (`/demo-preview#/demo/{barber,beauty}/...`, relógio fixo em 18 Dez 2026 às 12:40 BRT, viewport `390×794` CSS @3x redimensionado para `990×2016`, WebP qualidade 76). O Início exibe o cartão “Próximo atendimento” preenchido, os horários seguintes lado a lado em “Depois” e os 4 KPIs do dia nos dois segmentos; Clientes exibe a aba `Inativo` ativa (>35 dias sem visita); Financeiro mostra movimento acumulado do mês (01/12 – 18/12) com saldo positivo; Comissões enquadra o bloco “Pagamento de comissão” com período, valores a pagar e equipe; Resultados por hora enquadra o card completo, dica e ocupação da equipe sem cortes.

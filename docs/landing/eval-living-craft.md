@@ -41,7 +41,7 @@ Foco principal: experiência **mobile-first** (390px e 320px), sem abandono de d
 | **`e2e/site-v2/site.spec.ts`** | Alinhamento de colunas, Zero-CLS na hidratação do shell, isolamento da demo sem integrações externas, visibilidade do celular com banner de cookies em `360x740` (>= 40%), contraste AAA nos botões, centralização em `320px–430px` e navegação por teclado | 30/30 testes Playwright aprovados |
 | **`test/demo/landing.test.tsx`** | 15 testes unitários cobrindo CTAs, ausência de termos proibidos (`Teste grátis`, `4,9`, `214`, `15%`), troca de universo, `#site`, `#hora`, `#gestao`, `#presenca` e simulação sob demanda | 15/15 testes aprovados |
 | **`test/demo/rootRoute.test.tsx` + `useMetaEngagement`** | Roteamento raiz/landing com e sem sessão autenticada e tracking Meta | 100% aprovados |
-| **Suíte Vitest completa (`--shard=1/2` e `2/2`)** | Execução integral das 377 suítes do repositório | 375/377 arquivos aprovados (2 falhas pré-existentes da `main` em `ClientBookingCard.test.tsx` e `AgendaBlockForm.test.tsx` por fixtures com datas fixas anteriores a `2026-12-15T18:10Z`) |
+| **Suíte Vitest completa (`--shard=1/2` e `2/2`)** | Execução integral das 377 suítes do repositório | 377/377 arquivos aprovados (100% da suíte verde após congelar `Date` em `ClientBookingCard.test.tsx` e `AgendaBlockForm.test.tsx`) |
 
 ---
 

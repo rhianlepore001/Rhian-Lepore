@@ -31,9 +31,9 @@ describe('site oficial', () => {
     const html = readFileSync('index.html', 'utf8');
     const entry = readFileSync('index.tsx', 'utf8');
     expect(html).toContain('id="landing-shell"');
-    expect(html).toContain('Faça a sua');
-    expect(html).toContain('barbearia crescer.');
-    expect(html).toContain('Agenda online no seu site. O cliente marca pelo link.');
+    expect(html).toContain('Sua barbearia cheia.');
+    expect(html).toContain('O lucro na sua mão.');
+    expect(html).toContain('Site com agenda em 15s, fila digital, clientes sumidos e hora de cadeira.');
     expect(html).toContain('Crie sua conta grátis');
     expect(html).toContain('class="landing-button-secondary landing-demo-jump" href="/#/demo/barber"');
     expect(html).toContain('/landing/phone-barber-dashboard-lcp.webp');
@@ -54,7 +54,7 @@ describe('site oficial', () => {
     expect(html).toContain('"access_token"');
     const desktop = readFileSync('styles/landing.css', 'utf8').slice(readFileSync('styles/landing.css', 'utf8').indexOf('@media (min-width: 1024px)'));
     expect(desktop).not.toMatch(/\.landing-demo-frame\s*\{[^}]*aspect-ratio:\s*auto/);
-    for (const file of ['pages/Landing.tsx', 'components/landing/LandingPresencaShowcase.tsx', 'components/landing/FeaturesShowcase.tsx']) {
+    for (const file of ['pages/Landing.tsx', 'components/landing/LandingPresencaShowcase.tsx', 'components/landing/FeaturesShowcase.tsx', 'components/landing/ChairHourInteractiveCard.tsx']) {
       expect(readFileSync(file, 'utf8'), file).not.toMatch(/from 'lucide-react'/);
     }
   });
@@ -88,24 +88,24 @@ describe('site oficial', () => {
     expect(container.querySelector('[data-cta="free_trial_presenca"]')).toHaveAttribute('href', '/#/register');
     expect(screen.getByRole('link', { name: 'Testar demonstração' })).toHaveAttribute('href', '/#/demo/barber');
     expect(container.textContent).not.toMatch(/5511999999999|HashRoute|login de exemplo/i);
-    const video = container.querySelector('#produto video');
-    expect(video).not.toBeNull();
-    expect(video).toHaveAttribute('muted');
-    expect(video).toHaveAttribute('playsinline');
-    expect(video).toHaveAttribute('loop');
-    expect(video?.getAttribute('poster')).toMatch(/phone-barber-site\.webp$/);
-    expect(video).toHaveAttribute('preload', 'none');
+    const siteCard = container.querySelector('#site')!;
+    const sitePreviewImg = siteCard.querySelector('.agx-site-preview img');
+    expect(sitePreviewImg).not.toBeNull();
+    expect(sitePreviewImg?.getAttribute('src')).toBe('/landing/editorial-barber-800.webp');
+    expect(siteCard.textContent).toContain('Exemplo ilustrativo · Dados fictícios');
+    expect(siteCard.textContent).not.toMatch(/4,9|214|15%/);
+
+    const chairTabs = screen.getByRole('group', { name: 'Simular composição por serviço' });
+    expect(within(chairTabs).getAllByRole('button').map(b => b.textContent?.trim())).toEqual(['Corte masculino', 'Corte + barba', 'Selagem capilar']);
+    expect(container.querySelector('#hora .agx-mini-phone img')).toHaveAttribute('src', expect.stringContaining('performance'));
+
     const manageTabs = screen.getByRole('group', { name: 'Telas de gestão' });
-    expect(within(manageTabs).getAllByRole('button').map(button => button.textContent?.trim())).toEqual(['Hora de cadeira', 'Financeiro', 'Comissões']);
-    expect(within(manageTabs).queryByRole('button', { name: /Agenda/i })).toBeNull();
-    expect(within(manageTabs).getByRole('button', { name: 'Hora de cadeira' })).toHaveAttribute('aria-pressed', 'true');
-    expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('performance'));
-    await userEvent.click(within(manageTabs).getByRole('button', { name: 'Financeiro' }));
+    expect(within(manageTabs).getAllByRole('button').map(button => button.textContent?.trim())).toEqual(['Financeiro', 'Comissões']);
     expect(within(manageTabs).getByRole('button', { name: 'Financeiro' })).toHaveAttribute('aria-pressed', 'true');
-    expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('finance'));
+    expect(container.querySelector('#gestao')).toHaveTextContent('R$ 2.595,00');
     await userEvent.click(within(manageTabs).getByRole('button', { name: 'Comissões' }));
     expect(within(manageTabs).getByRole('button', { name: 'Comissões' })).toHaveAttribute('aria-pressed', 'true');
-    expect(container.querySelector('.landing-feature-manage .landing-step-phone img')).toHaveAttribute('src', expect.stringContaining('commissions'));
+    expect(container.querySelector('#gestao')).toHaveTextContent('R$ 1.440,00');
   });
 
   it('aponta para os fluxos reais de entrada e cadastro', () => {
@@ -118,11 +118,11 @@ describe('site oficial', () => {
   });
   it('comunica crescimento do negócio escolhido no primeiro olhar e preserva o tracking', async () => {
     const { container } = renderLanding();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Faça a sua barbearia crescer.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sua barbearia cheia. O lucro na sua mão.');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const hero = container.querySelector<HTMLElement>('.landing-hero');
     if (!hero) throw new Error('hero ausente');
-    expect(hero).toHaveTextContent(/Agenda online/i);
+    expect(hero).toHaveTextContent(/Site com agenda em 15s/i);
     expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register');
     expect(hero?.querySelector('.landing-hero-atmosphere')).toBeNull();
     expect(hero?.querySelector('.landing-phone')).toHaveAttribute('data-mode', 'bare');
@@ -130,13 +130,13 @@ describe('site oficial', () => {
     expect(hero?.querySelector('.landing-phone-island, .landing-phone-homebar, .landing-phone-btn-power')).toBeNull();
     expect(container.querySelector('#demonstracao .landing-business-selector')).toHaveAttribute('aria-label', 'Negócio da demonstração');
     const produto = container.querySelector('#produto');
-    expect(produto).toHaveTextContent('O cliente escolhe o horário sozinho, pelo seu link.');
-    expect(produto?.querySelector('.landing-team-photo')).toHaveAttribute('src', '/landing/story-barbershop-1536.webp');
+    expect(produto).toHaveTextContent('O cliente escolhe o horário sozinho, pelo seu link, sem baixar aplicativo.');
+    expect(container.querySelector('.landing-story-frame img')).toHaveAttribute('src', '/landing/editorial-barber-1600.webp');
     await userEvent.click(within(hero).getByRole('button', { name: 'Salão de beleza' }));
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Faça o seu salão crescer.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Seu salão em movimento. O lucro na sua mão.');
     expect(hero?.querySelector('.landing-hero-atmosphere')).toBeNull();
     expect(hero?.querySelector('.landing-phone img')).toHaveAttribute('src', '/landing/phone-beauty-dashboard.webp');
-    expect(produto?.querySelector('.landing-team-photo')).toHaveAttribute('src', '/landing/craft-1600.webp');
+    expect(container.querySelector('.landing-story-frame img')).toHaveAttribute('src', '/landing/editorial-beauty-1600.webp');
     expect(hero?.querySelector('.landing-button')).toHaveAttribute('href', '/#/register?type=beauty');
     expect(hero?.querySelector('.landing-phone')).not.toBeNull();
     expect(container.querySelector('[data-meta-section="hero"]')).not.toBeNull();
@@ -162,23 +162,29 @@ describe('site oficial', () => {
       .join(' ');
     expect(marketingCopy).not.toMatch(/\d+\s*%|\d+\s*clientes reais/i);
   });
-  it('adapta gestão no mobile sem duplicar a lista, muda para Hora de atendimento no salão e liga #site ao site público demo', async () => {
+  it('opera o Bento Grid sem lista duplicada, calcula Hora de atendimento no salão e liga #site ao site público demo', async () => {
     const { container } = renderLanding();
     expect(container.querySelector('#site a')).toHaveAttribute('href', '/#/site/demo-corte-fino');
     expect(container.querySelector('.landing-toast')).toHaveTextContent('João Alves · Corte masculino');
     expect(container.querySelector('.landing-toast')).toHaveTextContent('Hoje às 16h30 · Dados fictícios');
     expect(container.querySelector('.landing-product-list')).toBeNull();
 
-    const manageTabs = screen.getByRole('group', { name: 'Telas de gestão' });
-    const mobileCta = container.querySelector<HTMLAnchorElement>('.landing-manage-mobile-cta');
-    if (!mobileCta) throw new Error('CTA contextual de gestão ausente');
-    expect(mobileCta).toHaveTextContent('Hora de cadeira na simulação');
-    expect(mobileCta).toHaveAttribute('href', '/#/demo/barber/resultados-por-hora');
+    const chairCard = container.querySelector('#hora')!;
+    expect(chairCard).toHaveTextContent('Hora de cadeira');
+    expect(chairCard.querySelector('.agx-bento-foot a')).toHaveAttribute('href', '/#/demo/barber/resultados-por-hora');
+    await userEvent.click(within(chairCard as HTMLElement).getByRole('button', { name: 'Selagem capilar' }));
+    expect(chairCard).toHaveTextContent('R$ 140,00');
 
+    const manageTabs = screen.getByRole('group', { name: 'Telas de gestão' });
+    const manageCta = container.querySelector<HTMLAnchorElement>('#gestao .agx-bento-foot a');
+    if (!manageCta) throw new Error('CTA contextual de gestão ausente');
+    expect(manageCta).toHaveTextContent('Financeiro na simulação');
+    expect(manageCta).toHaveAttribute('href', expect.stringContaining('tela=finance'));
+
+    await userEvent.click(within(manageTabs).getByRole('button', { name: 'Comissões' }));
+    expect(manageCta).toHaveTextContent('Comissões na simulação');
     await userEvent.click(within(manageTabs).getByRole('button', { name: 'Financeiro' }));
-    expect(mobileCta).toHaveTextContent('Financeiro na simulação');
-    expect(mobileCta).toHaveAttribute('href', expect.stringContaining('tela=finance'));
-    await userEvent.click(mobileCta);
+    await userEvent.click(manageCta);
     const demoTabs = screen.getByRole('group', { name: 'Tela da demonstração' });
     expect(within(demoTabs).getByRole('button', { name: /^Financeiro$/ })).toHaveAttribute('aria-pressed', 'true');
 
@@ -187,50 +193,13 @@ describe('site oficial', () => {
     expect(container.querySelector('#site a')).toHaveAttribute('href', '/#/site/demo-studio-aurora');
     expect(container.querySelector('.landing-toast')).toHaveTextContent('Camila Santos · Manicure');
     expect(container.querySelector('.landing-toast')).toHaveTextContent('Hoje às 16h30 · Dados fictícios');
-    expect(within(manageTabs).getAllByRole('button').map(button => button.textContent?.trim())).toEqual(['Hora de atendimento', 'Financeiro', 'Comissões']);
-    await userEvent.click(within(manageTabs).getByRole('button', { name: 'Hora de atendimento' }));
-    expect(mobileCta).toHaveTextContent('Hora de atendimento na simulação');
-    expect(mobileCta).toHaveAttribute('href', '/#/demo/beauty/resultados-por-hora');
+    expect(chairCard).toHaveTextContent('Hora de atendimento');
+    expect(chairCard.querySelector('.agx-bento-foot a')).toHaveAttribute('href', '/#/demo/beauty/resultados-por-hora');
 
     expect(document.querySelector('[data-meta-section="feature_agenda"]')).toBeNull();
     expect(document.querySelector('[data-meta-section="feature_financeiro"]')).not.toBeNull();
     expect(document.querySelector('[data-meta-section="feature_hora"]')).not.toBeNull();
     expect(document.querySelector('[data-meta-section="feature_comissoes"]')).not.toBeNull();
-  });
-  it('renderiza a lista completa de gestão e o telefone sticky sincronizado no desktop', async () => {
-    const originalMatchMedia = window.matchMedia;
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query === '(min-width: 1024px)',
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }));
-    try {
-      const { container } = renderLanding();
-      const productList = container.querySelector<HTMLElement>('.landing-product-list');
-      if (!productList) throw new Error('lista de gestão ausente no desktop');
-      expect(container.querySelector('.landing-manage-tabs')).toBeNull();
-      expect(container.querySelector('.landing-manage-mobile-cta')).toBeNull();
-      expect(container.querySelector('#site')).toHaveAttribute('data-active', 'true');
-
-      const financeiro = within(productList).getByRole('link', { name: /^Financeiro/ });
-      expect(financeiro).toHaveAttribute('href', expect.stringContaining('tela=finance'));
-      await userEvent.click(financeiro);
-      const demoTabs = screen.getByRole('group', { name: 'Tela da demonstração' });
-      expect(within(demoTabs).getByRole('button', { name: /^Financeiro$/ })).toHaveAttribute('aria-pressed', 'true');
-      expect(within(productList).getByRole('link', { name: /^Hora de cadeira/ })).toHaveAttribute('href', '/#/demo/barber/resultados-por-hora');
-
-      const choices = screen.getByRole('group', { name: 'Seu tipo de negócio' });
-      await userEvent.click(within(choices).getByRole('button', { name: 'Salão de beleza' }));
-      expect(within(productList).getByRole('link', { name: /^Hora de atendimento/ })).toHaveAttribute('href', '/#/demo/beauty/resultados-por-hora');
-      expect(container.querySelector('.landing-sticky-index')).toHaveTextContent('Hora de atendimento');
-    } finally {
-      window.matchMedia = originalMatchMedia;
-    }
   });
   it('não apresenta a nota do site de exemplo como prova social', () => {
     renderLanding();
@@ -243,22 +212,21 @@ describe('site oficial', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)/);
     expect(css).toMatch(/animation:\s*none\s*!important/);
   });
-  it('usa neutros aquecidos com Sora + Inter e reserva o aviso de cookies sem esconder o convite', () => {
+  it('usa o Cofre AgendiX com Chivo + Inter + Editorial e reserva o aviso de cookies sem esconder o convite', () => {
     const css = `${readFileSync('styles/landing.css', 'utf8')}\n${readFileSync('styles/landing-presenca.css', 'utf8')}`;
     expect(css).not.toMatch(/#(?:d4b07a|14110e|e2c28d)|rgba\(212,\s*176,\s*122/i);
-    expect(css).toMatch(/#141413/);
-    expect(css).toMatch(/#57534e/);
-    expect(css).toMatch(/#f6f4ef/);
-    expect(css).toMatch(/#e7e5e0/);
-    expect(css).toMatch(/#8b6914/);
-    expect(css).toMatch(/#6d28d9/);
-    expect(css).toMatch(/Agendix Sora/);
+    expect(css).toMatch(/#12100E/i);
+    expect(css).toMatch(/#17132A/i);
+    expect(css).toMatch(/#F6F4EF/i);
+    expect(css).toMatch(/#8B6914/i);
+    expect(css).toMatch(/#6B21A8/i);
+    expect(css).toMatch(/Agendix Chivo/);
     expect(css).toMatch(/Agendix Inter/);
-    expect(css).not.toMatch(/Agendix Chivo|Agendix Jakarta/);
+    expect(css).toMatch(/Agendix Editorial/);
+    expect(css).not.toMatch(/Agendix Sora|Agendix Jakarta/);
     expect(css).toMatch(/agx-ios-push-in/);
     expect(css).toMatch(/--cookie-space/);
     expect(css).toMatch(/\.landing-demo-view-tabs\s*\{[^}]*flex-wrap:\s*nowrap/);
-    expect(css).toMatch(/\.landing-product-list a > svg\s*\{[^}]*color:\s*var\(--lp-ink\)/);
   });
   it('preserva Login e Register byte a byte', () => {
     const expected: Record<string, string> = {"pages/Login.tsx": "99da5310c7153d3c36302b4370e3c639ffa75f3b8c38e0bb27bfd490a5e6f52c", "pages/Register.tsx": "542710fca33607ea8081f6a44d02de94507add57db9acc5b624cce18e7ae40a3"};
@@ -339,8 +307,10 @@ describe('site oficial', () => {
     expect(within(presenca!).getByRole('link', { name: /Ver site completo/i })).toHaveAttribute('href', '/#/site/demo-corte-fino');
     expect(within(presenca!).getByRole('link', { name: /Testar o editor do site/i })).toHaveAttribute('href', '/#/site-demo/editor/barber');
 
-    const nicheGroup = within(presenca!).getByRole('group', { name: 'Negócio da prévia do site' });
-    await userEvent.click(within(nicheGroup).getByRole('button', { name: 'Salão de beleza' }));
+    expect(within(presenca!).getByText('Corte Fino · Dados fictícios')).toBeVisible();
+    const heroSelector = screen.getByRole('group', { name: 'Seu tipo de negócio' });
+    await userEvent.click(within(heroSelector).getByRole('button', { name: 'Salão de beleza' }));
+    expect(within(presenca!).getByText('Studio Aurora · Dados fictícios')).toBeVisible();
     expect(within(presenca!).getByRole('link', { name: /Ver site completo/i })).toHaveAttribute('href', '/#/site/demo-studio-aurora');
     expect(within(presenca!).getByRole('link', { name: /Testar o editor do site/i })).toHaveAttribute('href', '/#/site-demo/editor/beauty');
     expect(within(presenca!).getByRole('link', { name: /Crie sua conta grátis/i })).toHaveAttribute('href', '/#/register?type=beauty');

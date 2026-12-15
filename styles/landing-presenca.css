@@ -5,23 +5,40 @@
    ========================================================================== */
 
 .landing-presenca {
-  --pr-bg: #ffffff;
-  --pr-surface: #f6f4ef;
-  --pr-surface-elevated: #ffffff;
-  --pr-ink: #141413;
-  --pr-muted: #57534e;
-  --pr-subtle: #6b655e;
-  --pr-line: #e7e5e0;
-  --pr-line-strong: #d6d3cb;
+  --pr-bg: #12100E;
+  --pr-surface: #1A1816;
+  --pr-surface-elevated: #21201C;
+  --pr-ink: #F0EBE0;
+  --pr-muted: #C2B59F;
+  --pr-subtle: #A89A82;
+  --pr-line: rgba(255, 245, 230, 0.11);
+  --pr-line-strong: rgba(255, 245, 230, 0.18);
+  --pr-accent: #C29B40;
+  --pr-on-accent: #12100E;
   --pr-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   position: relative;
   isolation: isolate;
-  padding-block: clamp(56px, 6vw, 84px);
+  padding-block: clamp(64px, 7vw, 96px);
   background: var(--pr-bg);
   color: var(--pr-ink);
+  border-top: 1px solid var(--pr-line);
   border-bottom: 1px solid var(--pr-line);
   overflow: clip;
+  transition: background-color 360ms var(--pr-ease);
+}
+
+.landing-presenca[data-niche='beauty'] {
+  --pr-bg: #17132A;
+  --pr-surface: #221F35;
+  --pr-surface-elevated: #2A2740;
+  --pr-ink: #EEE8FF;
+  --pr-muted: #C6BAE0;
+  --pr-subtle: #B5A9D0;
+  --pr-line: rgba(214, 198, 255, 0.14);
+  --pr-line-strong: rgba(214, 198, 255, 0.24);
+  --pr-accent: #B794F6;
+  --pr-on-accent: #151026;
 }
 
 .landing .landing-presenca p {
@@ -29,7 +46,7 @@
 }
 
 .landing .landing-presenca :focus-visible {
-  outline: 2px solid #141413;
+  outline: 2px solid var(--pr-ink);
   outline-offset: 3px;
 }
 .landing .lp-site-canvas :focus-visible {
@@ -51,9 +68,11 @@
   transition: opacity 480ms var(--pr-ease);
 }
 
-.lp-pr-ambient-barber,
+.lp-pr-ambient-barber {
+  background: radial-gradient(62% 48% at 52% 44%, rgba(194, 155, 64, 0.12), transparent 72%);
+}
 .lp-pr-ambient-beauty {
-  background: none;
+  background: radial-gradient(62% 48% at 52% 44%, rgba(183, 148, 246, 0.15), transparent 72%);
 }
 
 .landing-presenca[data-niche='barber'] .lp-pr-ambient-barber,
@@ -64,15 +83,21 @@
 /* Cabeçalho editorial */
 .lp-pr-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  align-items: end;
-  gap: 20px clamp(24px, 5vw, 72px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px clamp(24px, 5vw, 64px);
+}
+
+.lp-pr-head-right {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
 }
 
 .landing .landing-presenca .lp-pr-eyebrow {
   margin: 0 0 12px;
-  color: var(--lp-accent, #8b6914);
-  font-family: 'Agendix Sora', sans-serif;
+  color: var(--pr-accent);
+  font-family: 'Agendix Chivo', sans-serif;
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -80,18 +105,18 @@
 .landing .landing-presenca .lp-pr-head h2 {
   color: var(--pr-ink);
   max-width: 14ch;
-  font-size: clamp(1.75rem, 2.75vw, 2.5rem);
-  line-height: 1.14;
+  font-size: clamp(1.85rem, 2.8vw, 2.5rem);
+  line-height: 1.1;
   text-wrap: balance;
 }
 
 .lp-pr-deck {
-  margin-top: 8px;
+  margin-top: 10px;
   max-width: 36ch;
-  color: var(--pr-muted);
+  color: var(--pr-accent);
   font-family: 'Agendix Inter', system-ui, -apple-system, sans-serif;
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0;
   line-height: 1.45;
 }
@@ -102,41 +127,38 @@
 
 .landing .landing-presenca .lp-pr-lead {
   color: var(--pr-muted);
-  max-width: 46ch;
+  max-width: 48ch;
   font-size: 16px;
   line-height: 1.6;
-  justify-self: end;
+  justify-self: start;
 }
 
-/* Barra de estúdio (seletor de segmento + alternância Computador/Celular) */
+/* Barra de estúdio (selo do espaço ativo + alternância Computador/Celular) */
 .lp-pr-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 24px;
+  gap: 10px 12px;
 }
 
-.lp-pr-toolbar .landing-business-selector {
-  background: var(--pr-surface);
+.lp-pr-active-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
   border: 1px solid var(--pr-line);
-}
-
-.lp-pr-toolbar .landing-business-selector button {
+  background: var(--pr-card);
   color: var(--pr-muted);
-  transition: background-color 180ms var(--pr-ease), color 180ms var(--pr-ease), box-shadow 180ms var(--pr-ease);
+  font-size: 13px;
+  font-weight: 500;
 }
 
-.lp-pr-toolbar .landing-business-selector button[aria-pressed='false']:hover {
-  color: var(--pr-ink);
-}
-
-.lp-pr-toolbar .landing-business-selector button[aria-pressed='true'] {
-  background: #ffffff;
-  border-color: var(--pr-line);
-  color: var(--pr-ink);
-  box-shadow: 0 1px 3px rgba(20, 20, 19, 0.08);
+.lp-pr-active-badge svg {
+  color: var(--pr-accent);
+  flex: none;
 }
 
 .lp-pr-viewport-toggle {
@@ -154,16 +176,16 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 42px;
-  padding: 6px 14px;
+  min-height: 38px;
+  padding: 6px 13px;
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
   color: var(--pr-muted);
-  font-size: 0.875rem;
+  font-size: 13.5px;
   font-weight: 500;
   white-space: nowrap;
-  transition: background-color 180ms var(--pr-ease), color 180ms var(--pr-ease), box-shadow 180ms var(--pr-ease);
+  transition: background-color 180ms var(--pr-ease), color 180ms var(--pr-ease), border-color 180ms var(--pr-ease);
 }
 
 .lp-pr-viewport-toggle button[aria-pressed='false']:hover {
@@ -171,16 +193,15 @@
 }
 
 .lp-pr-viewport-toggle button[aria-pressed='true'] {
-  background: #ffffff;
-  border-color: var(--pr-line);
+  background: var(--pr-surface-elevated);
+  border-color: var(--pr-line-strong);
   color: var(--pr-ink);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(20, 20, 19, 0.08);
 }
 
 /* Palco físico do dispositivo */
 .lp-pr-stage-outer {
-  margin-top: 20px;
+  margin-top: 22px;
   display: flex;
   justify-content: center;
 }
@@ -190,11 +211,8 @@
   max-width: 1080px;
   border-radius: 18px;
   background: #1a1918;
-  border: 1px solid rgba(20, 20, 19, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 30px 68px -30px rgba(20, 20, 19, 0.34),
-    0 10px 24px -14px rgba(20, 20, 19, 0.16);
+  border: 1px solid var(--pr-line-strong);
+  box-shadow: 0 28px 64px -28px rgba(0, 0, 0, 0.65);
   overflow: hidden;
   transition: max-width 420ms var(--pr-ease), border-radius 420ms var(--pr-ease);
 }
@@ -207,7 +225,7 @@
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.16),
     inset 0 0 0 2.5px #0b0a09,
-    0 30px 64px -26px rgba(20, 20, 19, 0.36);
+    0 30px 64px -26px rgba(0, 0, 0, 0.72);
 }
 
 .lp-pr-device-inner {
@@ -1382,8 +1400,8 @@
 .lp-pr-chapters {
   display: flex;
   flex-wrap: nowrap;
-  gap: 0;
-  margin-top: 12px;
+  gap: 6px;
+  margin-top: 26px;
   overflow-x: auto;
   border-bottom: 1px solid var(--pr-line);
 }
@@ -1415,14 +1433,14 @@
 .lp-pr-chapter-btn[aria-pressed='true'] {
   background: transparent;
   border-color: transparent;
-  border-bottom-color: var(--pr-ink);
+  border-bottom-color: var(--pr-accent);
   color: var(--pr-ink);
 }
 
 .lp-pr-chapter-index {
-  color: var(--lp-accent, #8b6914);
+  color: var(--pr-accent);
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   opacity: 1;
@@ -1453,27 +1471,50 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: 10px 20px;
 }
 
-.lp-pr-stage-actions .landing-button {
+.landing .landing-presenca a.landing-button.landing-button-light {
   min-height: 46px;
+  border: 1px solid var(--pr-accent);
+  background: var(--pr-accent);
+  color: var(--pr-on-accent);
+  border-radius: 14px;
 }
 
-.lp-pr-stage-actions .landing-text-link {
+.landing .landing-presenca a.landing-button.landing-button-light:hover,
+.landing .landing-presenca a.landing-button.landing-button-light:focus-visible {
+  border-color: var(--lp-accent-dark-hover, var(--pr-accent));
+  background: var(--lp-accent-dark-hover, var(--pr-accent));
+  color: var(--pr-on-accent);
+}
+
+.landing .landing-presenca a.landing-text-link {
+  color: var(--pr-ink);
+  text-decoration-color: var(--pr-line-strong);
+}
+
+.landing .landing-presenca a.landing-text-link:hover,
+.landing .landing-presenca a.landing-text-link:focus-visible {
+  text-decoration-color: var(--pr-accent);
   color: var(--pr-ink);
 }
 
 /* ==========================================================================
-   4 Pilares de Valor (Apple Specs / Hairlines limpas, zero bento)
+   4 Pilares de Valor (Hairlines limpas sobre palco escuro)
    ========================================================================== */
 
 .lp-pr-pillars {
-  display: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin: clamp(32px, 4vw, 48px) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .lp-pr-pillars li {
-  padding-top: 20px;
+  padding-top: 18px;
   border-top: 1px solid var(--pr-line-strong);
   display: grid;
   align-content: start;
@@ -1482,14 +1523,14 @@
 
 .lp-pr-pillar-num {
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.1em;
-  color: var(--lp-accent, #8b6914);
+  color: var(--pr-accent);
   font-variant-numeric: tabular-nums;
 }
 
-.lp-pr-pillars h3 {
-  font-size: 1.125rem;
+.landing .landing-presenca .lp-pr-pillars h3 {
+  font-size: 1.0625rem;
   line-height: 1.25;
   color: var(--pr-ink);
   letter-spacing: -0.02em;
@@ -1507,9 +1548,9 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 24px;
+  gap: 8px 24px;
   margin-top: clamp(32px, 4vw, 48px);
-  padding-top: 20px;
+  padding-top: 22px;
   border-top: 1px solid var(--pr-line);
 }
 

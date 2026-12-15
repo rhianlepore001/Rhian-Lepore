@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AgendaBlockForm } from '../../components/agenda/AgendaBlockForm';
@@ -34,6 +34,15 @@ vi.mock('../../components/ui/Button', () => ({
 
 describe('AgendaBlockForm', () => {
   const members = [{ id: 'pro-1', name: 'João' }, { id: 'pro-2', name: 'Maria' }];
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T09:00:00-03:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('não pede motivo e tem os três tipos', () => {
     render(

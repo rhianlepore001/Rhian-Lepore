@@ -169,11 +169,11 @@ test.describe('Evals UI/UX da Landing AgendiX ("A Bancada Viva")', () => {
     // Troca para Salão de beleza sincroniza Hero, Bento, Presença e História
     const heroSelector = page.locator('.landing-hero').getByRole('group', { name: 'Seu tipo de negócio' });
     await heroSelector.getByRole('button', { name: 'Salão de beleza' }).click();
-    await expect(page.locator('#landing-title')).toContainText('Seu salão em movimento.');
+    await expect(page.locator('#landing-title')).toContainText('do seu salão.');
     await expect(chair).toContainText('Hora de atendimento');
     await chair.getByRole('button', { name: 'Mechas e luzes' }).click();
     await expect(chair.locator('.agx-chair-price')).toHaveText('R$ 340,00');
-    await expect(page.locator('#historia .landing-story-frame img')).toHaveAttribute('src', '/landing/editorial-beauty-1600.webp');
+    await expect(page.locator('#historia .landing-story-frame img')).toHaveAttribute('src', '/landing/agenda-beauty-1280.webp');
   });
 
   test('Eval 6: Touch targets >= 40px e zero overflow horizontal em 10 larguras (320px a 1920px)', async ({ page }) => {
@@ -193,4 +193,53 @@ test.describe('Evals UI/UX da Landing AgendiX ("A Bancada Viva")', () => {
     expect(heroCtaBox?.height).toBeGreaterThanOrEqual(44);
     expect(heroCtaBox?.width).toBeGreaterThanOrEqual(200);
   });
+});
+
+for (const width of [360, 390, 1440]) {
+  test(`o vídeo do Site Presença só toca a pedido e acompanha o segmento em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 360 ? 740 : width === 390 ? 844 : 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const requests: string[] = [];
+    page.on('request', request => {
+      if (/demo-site-.*\.mp4|phone-.*-site\.webp/.test(request.url())) requests.push(request.url());
+    });
+    await page.goto('/');
+    await expect(page.locator('#presenca')).toBeAttached();
+    await page.getByRole('button', { name: 'Recusar', exact: true }).click();
+    expect(requests).toEqual([]);
+    const video = page.locator('#site video');
+    for (const niche of ['barber', 'beauty']) {
+      if (niche === 'beauty') {
+        await page.locator('.landing-hero').getByRole('button', { name: 'Salão de beleza' }).click();
+      }
+      await page.getByRole('button', { name: /Ver vídeo do Site Presença/ }).click();
+      await expect(page.locator('#site')).toBeFocused();
+      await expect(video).toHaveAttribute('poster', `/landing/phone-${niche}-site.webp`);
+      await expect(video).toHaveAttribute('src', `/landing/demo-site-${niche}.mp4`);
+      await expect(video).toHaveJSProperty('paused', true);
+      await expect(video).toHaveJSProperty('controls', true);
+      await expect(video).toHaveJSProperty('playsInline', true);
+      expect(requests.some(url => url.endsWith(`demo-site-${niche}.mp4`))).toBe(false);
+      await video.focus();
+      await page.keyboard.press('Space');
+      await expect.poll(() => video.evaluate(node => (node as HTMLVideoElement).currentTime)).toBeGreaterThan(0.1);
+      await page.keyboard.press('Space');
+      await expect(video).toHaveJSProperty('paused', true);
+      await expect(video).toHaveJSProperty('duration', 12);
+    }
+  });
+}
+
+test('o menu móvel fecha quando a navegação por teclado sai do cabeçalho', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  await expect(page.locator('#presenca')).toBeAttached();
+  const trigger = page.locator('.landing-menu');
+  await trigger.click();
+  await expect(page.locator('#landing-navigation button').first()).toBeFocused();
+  await trigger.focus();
+  await page.keyboard.press('Tab');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.landing-hero button').first()).toBeFocused();
+  await expect(page.locator('.landing-demo-fullscreen')).toBeHidden();
 });

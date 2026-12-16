@@ -132,30 +132,29 @@ const setupSteps = [
 ] as const;
 
 const supportHref = buildWhatsAppLink('+351 927 688 674', 'PT');
+const heroTerms = 'Sem cartão. Você decide se quer assinar.';
 const trialTerms = 'Teste sem cartão. Depois, você decide se quer assinar.';
-const offerHeadline = 'Site com agenda em 15s, fila digital, clientes sumidos e hora de cadeira.';
-const heroSub = 'Tudo no celular, sem aplicativo para o cliente e sem cara de planilha.';
+const offerHeadline = 'O cliente agenda no seu site, sem baixar app.';
+const heroSub = 'Você vê a fila e o lucro por hora no celular.';
 
 const nicheScenes = {
   barber: {
-    title: 'Sua barbearia cheia. O lucro na sua mão.',
-    line1: 'Sua barbearia cheia.',
-    line2: 'O lucro na sua mão.',
-    editorialSrc: '/landing/editorial-barber-1600.webp',
-    editorialSet: '/landing/editorial-barber-800.webp 800w, /landing/editorial-barber-1600.webp 1600w',
-    editorialAlt: 'Barbeiro dobrando toalha limpa sobre bancada de madeira escura com tesoura e pente organizados.',
+    title: 'Agenda e caixa da sua barbearia.',
+    line1: 'Agenda e caixa',
+    line2: 'da sua barbearia.',
+    editorialSrc: '/landing/agenda-barber-1280.webp',
+    editorialSet: '/landing/agenda-barber-720.webp 720w, /landing/agenda-barber-1280.webp 1280w',
+    editorialAlt: 'Barbeiro consulta o celular ao lado de um cliente.',
     notice: ['Novo agendamento · exemplo', 'João Alves · Corte masculino', 'Hoje às 16h30 · Dados fictícios'],
-    pulseNotice: ['Hora de cadeira · exemplo', 'Custos, comissão e lucro livre', 'Simulação ilustrativa'],
   },
   beauty: {
-    title: 'Seu salão em movimento. O lucro na sua mão.',
-    line1: 'Seu salão em movimento.',
-    line2: 'O lucro na sua mão.',
-    editorialSrc: '/landing/editorial-beauty-1600.webp',
-    editorialSet: '/landing/editorial-beauty-800.webp 800w, /landing/editorial-beauty-1600.webp 1600w',
-    editorialAlt: 'Cabeleireira finalizando ondas naturais no salão com pente de madeira junto à janela iluminada.',
+    title: 'Agenda e caixa do seu salão.',
+    line1: 'Agenda e caixa',
+    line2: 'do seu salão.',
+    editorialSrc: '/landing/agenda-beauty-1280.webp',
+    editorialSet: '/landing/agenda-beauty-720.webp 720w, /landing/agenda-beauty-1280.webp 1280w',
+    editorialAlt: 'Cabeleireira consulta o celular ao lado de uma cliente no salão.',
     notice: ['Novo agendamento · exemplo', 'Camila Santos · Manicure', 'Hoje às 16h30 · Dados fictícios'],
-    pulseNotice: ['Hora de atendimento · exemplo', 'Custos, comissão e lucro livre', 'Simulação ilustrativa'],
   },
 } as const;
 
@@ -278,22 +277,33 @@ export const Landing = () => {
   const shell = typeof document !== 'undefined' ? document.getElementById('landing-shell') : null;
 
   useEffect(() => {
-    if (shell || !menu) return undefined;
+    if (!menu) return undefined;
+    const nav = shell?.querySelector<HTMLElement>('#landing-navigation') ?? navigation.current;
+    const trigger = shell?.querySelector<HTMLButtonElement>('.landing-menu') ?? menuTrigger.current;
+    const navHeader = shell?.querySelector('.landing-nav') ?? header.current;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenu(false);
-        menuTrigger.current?.focus();
+        trigger?.focus();
       }
     };
-    const onPointerDown = (event: PointerEvent) => {
-      if (!header.current?.contains(event.target as Node)) setMenu(false);
+    const onOutside = (event: Event) => {
+      if (!navHeader?.contains(event.target as Node)) setMenu(false);
     };
+    const desktop = window.matchMedia('(min-width: 900px)');
+    const onResize = () => {
+      if (desktop.matches) setMenu(false);
+    };
+    desktop.addEventListener('change', onResize);
     document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('pointerdown', onPointerDown);
-    navigation.current?.querySelector('button')?.focus();
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('focusin', onOutside);
+    nav?.querySelector('button')?.focus();
     return () => {
+      desktop.removeEventListener('change', onResize);
       document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('focusin', onOutside);
     };
   }, [menu, shell]);
 
@@ -388,7 +398,6 @@ export const Landing = () => {
           scrolled={scrolled}
           setMenu={setMenu}
           notice={scene.notice}
-          pulseNotice={scene.pulseNotice}
           noticeOn={noticeOn}
           businessName={businesses[niche]}
           onNiche={chooseNiche}
@@ -513,11 +522,11 @@ export const Landing = () => {
                       trackLandingDemoScreen('dashboard', trackingNiche);
                     }}
                   >
-                    Testar demonstração <ArrowRight size={15} aria-hidden="true" />
+                    Ver demo sem cadastro <ArrowRight size={15} aria-hidden="true" />
                   </a>
                 </div>
                 <p className="landing-no-card" id="landing-trial-terms">
-                  <Check size={14} aria-hidden="true" /> {trialTerms}
+                  <Check size={14} aria-hidden="true" /> {heroTerms}
                 </p>
               </div>
 
@@ -529,11 +538,6 @@ export const Landing = () => {
                       <p>{scene.notice[0]}</p>
                       <p>{scene.notice[1]}</p>
                       <p>{scene.notice[2]}</p>
-                    </div>
-                    <div className={noticeOn ? 'landing-pulse-card agx-ios-pulse-in' : 'landing-pulse-card'} aria-hidden="true">
-                      <p>{scene.pulseNotice[0]}</p>
-                      <p>{scene.pulseNotice[1]}</p>
-                      <p>{scene.pulseNotice[2]}</p>
                     </div>
                     <PhoneStage
                       mode={phoneMode}
@@ -558,6 +562,7 @@ export const Landing = () => {
         />
 
         <LandingPresencaShowcase
+          onShowVideo={() => scrollTo('site')}
           niche={niche}
           signupHref={signupHref}
           trackingNiche={trackingNiche}
@@ -579,7 +584,7 @@ export const Landing = () => {
                   <h2 id="landing-demo-title">
                     Teste <em className="agx-editorial-accent">sem criar conta.</em>
                   </h2>
-                  <p>As mesmas telas do dia a dia, com dados de exemplo para você clicar à vontade.</p>
+                  <p>Escolha uma tela para explorar com dados fictícios.</p>
                   <BusinessSelector niche={niche} label="Negócio da demonstração" onChange={chooseNiche} />
                 </div>
 
@@ -630,7 +635,7 @@ export const Landing = () => {
                 </div>
 
                 <div className="landing-demo-conversion">
-                  <p>Curtiu? Coloque seus serviços, horários e números reais em poucos minutos.</p>
+                  <p>Para usar seus próprios serviços e horários, crie uma conta.</p>
                   <a
                     className="landing-text-link"
                     data-cta="free_trial_demo"
@@ -648,6 +653,7 @@ export const Landing = () => {
                 <div className="landing-demo-poster">
                   <img
                     src={screenSrc(niche, view)}
+                    loading="lazy"
                     alt={`${activeView.label} do AgendiX com dados fictícios de ${businesses[niche]}`}
                     width={990}
                     height={2016}
@@ -704,14 +710,14 @@ export const Landing = () => {
                   src={scene.editorialSrc}
                   srcSet={scene.editorialSet}
                   sizes="(max-width: 1023px) 100vw, 46vw"
-                  width="1600"
-                  height="1067"
+                  width="1280"
+                  height="853"
                   loading="lazy"
                   decoding="async"
                   alt={scene.editorialAlt}
                 />
               </div>
-              <figcaption>Imagem de ambiente gerada. Para barbearias e salões no Brasil e em Portugal.</figcaption>
+              <figcaption>Cena ilustrativa gerada por IA.</figcaption>
             </figure>
           </div>
         </section>

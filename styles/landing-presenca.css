@@ -110,7 +110,19 @@
   text-wrap: balance;
 }
 
-.lp-pr-deck {
+.landing .lp-pr-video-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--pr-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.landing .lp-pr-deck {
   margin-top: 10px;
   max-width: 36ch;
   color: var(--pr-accent);
@@ -122,7 +134,7 @@
 }
 
 @media (min-width: 1024px) {
-  .lp-pr-deck { font-size: 17px; }
+  .landing .lp-pr-deck { font-size: 17px; }
 }
 
 .landing .landing-presenca .lp-pr-lead {
@@ -935,36 +947,6 @@
   font-size: 0.9375rem;
   color: var(--site-muted);
   line-height: 1.55;
-}
-
-.lp-scene-review-card {
-  margin: 0;
-  padding: 18px 20px;
-  border-radius: var(--site-radius);
-  border: 1px solid var(--site-line);
-  background: var(--site-panel);
-  display: grid;
-  gap: 12px;
-}
-
-.lp-scene-review-stars {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--site-accent);
-}
-
-.lp-scene-review-card blockquote {
-  margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.55;
-  color: var(--site-ink);
-}
-
-.lp-scene-review-card figcaption {
-  font-size: 0.8125rem;
-  color: var(--site-muted);
-  font-weight: 500;
 }
 
 .lp-scene-diffs {

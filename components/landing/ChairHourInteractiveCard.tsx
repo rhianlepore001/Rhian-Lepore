@@ -124,7 +124,7 @@ export const ChairHourInteractiveCard: React.FC<ChairHourInteractiveCardProps> =
           <div>
             <h3>{titleLabel}</h3>
             <p className="agx-bento-lead">
-              Veja quanto cada hora aberta rendeu, quanto paga as contas do espaço e o que realmente sobrou no caixa.
+              Escolha um serviço e veja quanto sobra por hora de atendimento depois dos custos e da comissão.
             </p>
           </div>
           <div className="agx-chair-tabs" role="group" aria-label="Simular composição por serviço">
@@ -149,7 +149,7 @@ export const ChairHourInteractiveCard: React.FC<ChairHourInteractiveCardProps> =
               <strong className="agx-chair-price">{formatBrl(active.price)}</strong>
             </div>
             <div className="agx-chair-net-box">
-              <span className="agx-chair-caption">Sobra livre por hora aberta</span>
+              <span className="agx-chair-caption">Sobra por hora de serviço</span>
               <strong className="agx-chair-net">{formatBrl(hourlyNet)} / hora</strong>
             </div>
           </div>

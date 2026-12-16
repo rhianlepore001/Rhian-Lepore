@@ -907,14 +907,14 @@
               <button type="button" data-shell-niche="barber" aria-pressed="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg> Barbearia</button>
               <button type="button" data-shell-niche="beauty" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></svg> Salão de beleza</button>
             </div>
-            <h1 id="landing-title"><span>Sua barbearia cheia.</span> <span>O lucro na sua mão.</span></h1>
-            <p class="landing-offer-line">Site com agenda em 15s, fila digital, clientes sumidos e hora de cadeira.</p>
-            <p class="landing-hero-sub">Tudo no celular, sem aplicativo para o cliente e sem cara de planilha.</p>
+            <h1 id="landing-title"><span>Agenda e caixa</span> <span>da sua barbearia.</span></h1>
+            <p class="landing-offer-line">O cliente agenda no seu site, sem baixar app.</p>
+            <p class="landing-hero-sub">Você vê a fila e o lucro por hora no celular.</p>
             <div class="landing-hero-actions">
               <a href="/#/register" class="landing-button" data-cta="free_trial_hero" data-shell-signup aria-describedby="landing-trial-terms">Crie sua conta grátis <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-              <a class="landing-button-secondary landing-demo-jump" href="/#/demo/barber">Testar demonstração <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <a class="landing-button-secondary landing-demo-jump" href="/#/demo/barber">Ver demo sem cadastro <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
             </div>
-            <p class="landing-no-card" id="landing-trial-terms"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Teste sem cartão. Depois, você decide se quer assinar.</p>
+            <p class="landing-no-card" id="landing-trial-terms"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Sem cartão. Você decide se quer assinar.</p>
           </div>
           <div class="landing-hero-product">
             <div class="landing-hero-stage">
@@ -924,11 +924,6 @@
                   <p>Novo agendamento · exemplo</p>
                   <p>João Alves · Corte masculino</p>
                   <p>Hoje às 16h30 · Dados fictícios</p>
-                </div>
-                <div class="landing-pulse-card" aria-hidden="true">
-                  <p>Hora de cadeira · exemplo</p>
-                  <p>Custos, comissão e lucro livre</p>
-                  <p>Simulação ilustrativa</p>
                 </div>
                 <div class="landing-phone" data-mode="bare">
                   <span class="landing-phone-island" aria-hidden="true"></span>
@@ -985,8 +980,8 @@
         var theme = document.querySelector('meta[name="theme-color"]');
         if (theme) theme.setAttribute('content', beauty ? '#17132A' : '#12100E');
         var spans = document.querySelectorAll('#landing-title span');
-        if (spans[0]) spans[0].textContent = beauty ? 'Seu salão em movimento.' : 'Sua barbearia cheia.';
-        if (spans[1]) spans[1].textContent = 'O lucro na sua mão.';
+        if (spans[0]) spans[0].textContent = 'Agenda e caixa';
+        if (spans[1]) spans[1].textContent = beauty ? 'do seu salão.' : 'da sua barbearia.';
         var image = document.getElementById('landing-lcp');
         var nextSrc = beauty ? '/landing/phone-beauty-dashboard.webp' : '/landing/phone-barber-dashboard-lcp.webp';
         var barberSrcSet = '/landing/phone-barber-dashboard-lcp.webp 600w, /landing/phone-barber-dashboard.webp 990w';
@@ -1003,11 +998,12 @@
         var toastLines = shell.querySelectorAll('.landing-toast p');
         if (toastLines[1]) toastLines[1].textContent = beauty ? 'Camila Santos · Manicure' : 'João Alves · Corte masculino';
         if (toastLines[2]) toastLines[2].textContent = 'Hoje às 16h30 · Dados fictícios';
-        var pulseLines = shell.querySelectorAll('.landing-pulse-card p');
-        if (pulseLines[0]) pulseLines[0].textContent = beauty ? 'Hora de atendimento · exemplo' : 'Hora de cadeira · exemplo';
         var nicheValue = beauty ? 'beauty' : 'barber';
         shell.setAttribute('data-niche', nicheValue);
         shell.querySelector('.landing-hero').setAttribute('data-niche', nicheValue);
+        shell.querySelectorAll('[data-shell-signup]').forEach(function (link) {
+          link.setAttribute('href', '/#/register?type=' + nicheValue);
+        });
         var demoJump = shell.querySelector('.landing-demo-jump');
         if (demoJump) demoJump.setAttribute('href', '/#/demo/' + nicheValue);
         shell.querySelectorAll('[data-shell-niche]').forEach(function (button) {
@@ -1015,7 +1011,8 @@
         });
       };
       if (location.hash.indexOf('phone=frame') !== -1) shell.setAttribute('data-phone', 'frame');
-      if (location.hash.indexOf('tipo=beauty') !== -1) paintNiche(true);
+      var initialType = new URLSearchParams(location.hash.split('?')[1]).get('tipo');
+      if (initialType === 'beauty' || initialType === 'barber') paintNiche(initialType === 'beauty');
       shell.addEventListener('click', function (event) {
         var button = event.target.closest('[data-shell-niche]');
         if (!button || !shell.contains(button)) return;

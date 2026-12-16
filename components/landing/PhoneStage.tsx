@@ -61,18 +61,18 @@ export function PhoneStage({
 
   useEffect(() => {
     const node = videoRef.current;
-    if (!node || !videoSrc || reducedMotion()) return undefined;
-    const play = () => {
-      if (node.getAttribute('src') !== videoSrc) node.src = videoSrc;
-      node.play().catch(() => undefined);
-    };
+    if (!node || !videoSrc) return undefined;
+    if (typeof IntersectionObserver === 'undefined') {
+      node.poster = src;
+      return undefined;
+    }
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) play();
-      else node.pause();
-    }, { rootMargin: '280px 0px' });
+      if (entry.isIntersecting) node.poster = src;
+      else if (!node.paused) node.pause();
+    });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [videoSrc]);
+  }, [src, videoSrc]);
 
   const animating = Boolean(shot.previous) && !videoSrc;
 
@@ -83,17 +83,16 @@ export function PhoneStage({
         <div key={animating ? `curr-${shot.tick}` : 'curr'} className={animating ? 'agx-ios-push-in' : 'landing-phone-current'}>
           {videoSrc ? (
             <video
-              ref={node => {
-                videoRef.current = node;
-                node?.setAttribute('muted', '');
-              }}
+              ref={videoRef}
+              src={videoSrc}
+              controls
               muted
               playsInline
-              loop
-              poster={src}
               preload="none"
               aria-label={alt}
-            />
+            >
+              {alt}
+            </video>
           ) : (
             <img
               src={shot.current.src}

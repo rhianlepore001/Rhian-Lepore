@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, MessageCircle, QrCode, Users, Wallet } from './icons';
 import { ChairHourInteractiveCard } from './ChairHourInteractiveCard';
-import { type PhoneMode } from './PhoneStage';
+import { PhoneStage, type PhoneMode } from './PhoneStage';
 import { useInViewReveal } from './useInViewReveal';
 
 type Niche = 'barber' | 'beauty';
@@ -20,37 +20,6 @@ interface InactiveRow {
   meta: string;
   vip?: boolean;
 }
-
-interface SitePreviewData {
-  monogram: string;
-  headline: string;
-  meta: string;
-  chips: readonly string[];
-  services: ReadonlyArray<{ name: string; meta: string; price: string }>;
-}
-
-const SITE_PREVIEW_BY_NICHE: Record<Niche, SitePreviewData> = {
-  barber: {
-    monogram: 'CF',
-    headline: 'Corte preciso, barba na navalha e horário respeitado',
-    meta: 'Agendamento online · Sem baixar app · Aberto hoje até 20h',
-    chips: ['Todos', 'Cabelo', 'Barba', 'Combo'],
-    services: [
-      { name: 'Corte masculino', meta: '30 min', price: 'R$ 45' },
-      { name: 'Corte + barba', meta: '60 min', price: 'R$ 85' },
-    ],
-  },
-  beauty: {
-    monogram: 'SA',
-    headline: 'Cor natural, corte com movimento e cuidado para seus fios',
-    meta: 'Agendamento online · Sem baixar app · Aberto hoje até 20h',
-    chips: ['Todos', 'Corte', 'Cor e mechas', 'Hidratação'],
-    services: [
-      { name: 'Corte feminino', meta: '60 min', price: 'R$ 120' },
-      { name: 'Escova modelada', meta: '45 min', price: 'R$ 85' },
-    ],
-  },
-};
 
 const QUEUE_BY_NICHE: Record<Niche, readonly QueueRow[]> = {
   barber: [
@@ -97,7 +66,6 @@ export function FeaturesShowcase({
   const siteSlug = niche === 'barber' ? 'demo-corte-fino' : 'demo-studio-aurora';
   const siteHref = `/#/site/${siteSlug}`;
   const resultsHref = `/#/demo/${niche}/resultados-por-hora`;
-  const sitePreview = SITE_PREVIEW_BY_NICHE[niche];
   const baseQueueRows = QUEUE_BY_NICHE[niche];
   const queueRows = baseQueueRows.map((_, i) => {
     const client = baseQueueRows[(i + queueOffset) % baseQueueRows.length];
@@ -156,51 +124,22 @@ export function FeaturesShowcase({
               </p>
             </div>
 
-            <div className="agx-site-stage landing-step-phone">
-              <div className="landing-phone agx-site-preview" data-mode={phoneMode} data-niche={niche}>
-                <div className="agx-site-preview-bar">
-                  <span className="agx-site-preview-mono" aria-hidden="true">
-                    {sitePreview.monogram}
-                  </span>
-                  <strong>{businessName}</strong>
-                  <span className="agx-site-preview-pill">Agendamento online</span>
-                </div>
-                <div className="agx-site-preview-photo">
-                  <img
-                    src={niche === 'barber' ? '/landing/editorial-barber-800.webp' : '/landing/editorial-beauty-800.webp'}
-                    alt={`Site de exemplo de ${businessName} no AgendiX, com dados fictícios`}
-                    width={800}
-                    height={533}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-                <div className="agx-site-preview-body">
-                  <p className="agx-site-preview-headline">{sitePreview.headline}</p>
-                  <p className="agx-site-preview-meta">{sitePreview.meta}</p>
-                  <div className="agx-site-preview-chips" aria-hidden="true">
-                    {sitePreview.chips.map((chip, index) => (
-                      <span key={chip} data-active={index === 0 ? 'true' : undefined}>
-                        {chip}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="agx-site-preview-services" aria-hidden="true">
-                    {sitePreview.services.map(service => (
-                      <div key={service.name} className="agx-site-service-card">
-                        <strong>{service.name}</strong>
-                        <span>
-                          {service.meta} · {service.price}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
+            <figure className="agx-site-stage landing-step-phone">
+              <figcaption className="agx-bento-disclaimer">
+                Site Presença · 12 s · Sem áudio
+                <br />
+                Dados e notas fictícios
+              </figcaption>
+              <PhoneStage
+                key={niche}
+                mode={phoneMode}
+                src={`/landing/phone-${niche}-site.webp`}
+                videoSrc={`/landing/demo-site-${niche}.mp4`}
+                alt={`Site Presença de ${businessName}. A gravação percorre a capa, os serviços com preços, o antes e depois, a equipe e as notas de exemplo.`}
+              />
+            </figure>
 
             <div className="agx-bento-foot">
-              <span className="agx-bento-disclaimer">Exemplo ilustrativo · Dados fictícios</span>
               <a className="landing-text-link" href={siteHref} onClick={onOpen(`/site/${siteSlug}`)}>
                 Abrir site de exemplo <ArrowRight size={16} aria-hidden="true" />
               </a>
@@ -226,7 +165,7 @@ export function FeaturesShowcase({
               </button>
             </div>
 
-            <h3>Quem é o próximo.</h3>
+            <h3>Quem é o próximo?</h3>
             <p className="agx-bento-lead">
               Quem chega sem hora marcada entra pelo QR Code e acompanha a vez no celular sem perguntar no balcão.
             </p>

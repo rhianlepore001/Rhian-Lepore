@@ -13,6 +13,7 @@ export interface LandingPresencaShowcaseProps {
   niche: Niche;
   signupHref: string;
   trackingNiche: Niche;
+  onShowVideo: () => void;
 }
 
 const CHAPTERS: ReadonlyArray<{ id: ChapterId; index: string; label: string; hash: string }> = [
@@ -86,6 +87,7 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
   niche,
   signupHref,
   trackingNiche,
+  onShowVideo,
 }) => {
   const [chapter, setChapter] = useState<ChapterId>('hero');
   const [viewport, setViewport] = useState<PreviewViewport>('desktop');
@@ -113,7 +115,6 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
   const selectedIndex = Math.min(selectedServiceByNiche[niche], Math.max(0, data.services.length - 1));
   const selectedService = data.services[selectedIndex] ?? data.services[0];
   const beforeAfter = config.beforeAfter[0];
-  const featuredReview = data.reviews[0];
   const coverSrc = config.cover || data.cover || '';
   const logoSrc = data.logo || '';
   const servicePhotos = EDITORIAL_SERVICE_PHOTOS[niche];
@@ -137,13 +138,16 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
         <div className="lp-pr-head">
           <div>
             <h2 id="landing-presenca-title">
-              O site, <em className="agx-editorial-accent">aberto.</em>
+              Seu site <em className="agx-editorial-accent">com agenda.</em>
             </h2>
             <p className="lp-pr-deck">Capa, serviços, antes e depois, Google.</p>
+            <button type="button" className="lp-pr-video-link" onClick={onShowVideo}>
+              Ver vídeo do Site Presença (12 s)
+            </button>
           </div>
           <div className="lp-pr-head-right">
             <p className="lp-pr-lead">
-              É o mesmo cadastro. Clique e veja o que o seu cliente vê — e onde ele marca o horário.
+              O Site Presença usa os serviços, preços e horários que você já cadastrou. Explore a página como cliente.
             </p>
             <div className="lp-pr-toolbar">
               <span className="lp-pr-active-badge">
@@ -393,23 +397,11 @@ export const LandingPresencaShowcase: React.FC<LandingPresencaShowcaseProps> = (
                     />
                     <div className="lp-scene-before-aside">
                       <div>
-                        <p className="lp-scene-before-title">Resultado real, antes de marcar.</p>
+                        <p className="lp-scene-before-title">Antes e depois de exemplo.</p>
                         <p className="lp-scene-before-hint">
                           Arraste o divisor para testar o comparador que seus clientes veem direto no seu site.
                         </p>
                       </div>
-
-                      {featuredReview && (
-                        <figure className="lp-scene-review-card">
-                          <div className="lp-scene-review-stars" aria-label="5 de 5 estrelas">
-                            {Array.from({ length: 5 }, (_, idx) => (
-                              <Star key={idx} size={13} fill="currentColor" aria-hidden="true" />
-                            ))}
-                          </div>
-                          <blockquote>“{featuredReview.comment}”</blockquote>
-                          <figcaption>{featuredReview.name} · Depoimento ilustrativo</figcaption>
-                        </figure>
-                      )}
 
                       <ul className="lp-scene-diffs">
                         {SAFE_DIFFERENCES[niche].map(diff => (

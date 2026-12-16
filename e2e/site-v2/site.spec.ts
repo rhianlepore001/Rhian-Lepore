@@ -43,7 +43,7 @@ for (const width of [1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#/landing');
     await expect(page.locator('#landing-demo-title')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua barbearia cheia.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Agenda e caixa da sua barbearia.');
     const box = await page.evaluate(() => {
       const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
       const h1 = rect('h1');
@@ -134,7 +134,7 @@ test('convidado na raiz e em /#/ monta a landing sem o app', async ({ page }) =>
     page.on('request', onRequest);
     await page.goto(url);
     await expect(page).toHaveURL(/#\/landing$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua barbearia cheia.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Agenda e caixa da sua barbearia.');
     expect(scripts.some(address => /mountApp|\/App[\.\-]/.test(address)), url).toBe(false);
     expect(scripts.some(address => /lucide-react\.js|icons\/index\.js/.test(address)), url).toBe(false);
     expect(fonts, url).toEqual([]);
@@ -173,7 +173,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect(page).toHaveURL(/#\/landing$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua barbearia cheia.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Agenda e caixa da sua barbearia.');
     await page.getByRole('link', { name: 'Entrar', exact: true }).click();
     await expect(page).toHaveURL(/#\/login$/);
     await expect(page.getByTestId('category-barber')).toBeVisible();
@@ -182,7 +182,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByLabel('E-mail', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Senha', { exact: true })).toBeVisible();
     await page.goto('/#/landing');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua barbearia cheia.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Agenda e caixa da sua barbearia.');
     await expect(page.getByRole('link', { name: 'AgendiX, início' })).toHaveAttribute('href', '/#/landing');
   });
   test(`demo isolada ${width}px`, async ({ page }) => {
@@ -254,7 +254,7 @@ for (const width of [1440, 390]) {
   test(`landing e capturas ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto('/#/landing');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua barbearia cheia.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Agenda e caixa da sua barbearia.');
     await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toHaveAttribute('href', '/#/login');
     await expect(page.getByRole('link', { name: 'Crie sua conta grátis', exact: true }).first()).toHaveAttribute('href', '/#/register');
     await expect(page.locator('.landing-finale')).toBeAttached();
@@ -362,10 +362,10 @@ test('explora a demonstração embutida mantendo segmento e tarefa sem integraç
   const business = page.getByRole('group', { name: 'Seu tipo de negócio' });
   const views = page.getByRole('group', { name: 'Tela da demonstração' });
   await expect(views.getByRole('button', { name: 'Início', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('link', { name: 'Testar demonstração' })).toHaveAttribute('href', '/#/demo/barber');
+  await expect(page.getByRole('link', { name: 'Ver demo sem cadastro' })).toHaveAttribute('href', '/#/demo/barber');
   await expect(page.getByRole('link', { name: 'Abrir em tela cheia', exact: true })).toHaveAttribute('href', '/#/demo/barber');
   await business.getByRole('button', { name: 'Salão de beleza', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Testar demonstração' })).toHaveAttribute('href', '/#/demo/beauty');
+  await expect(page.getByRole('link', { name: 'Ver demo sem cadastro' })).toHaveAttribute('href', '/#/demo/beauty');
   await expect(page.getByRole('link', { name: 'Abrir em tela cheia', exact: true })).toHaveAttribute('href', '/#/demo/beauty');
   await expect(page.locator('.landing-demo-frame iframe')).toHaveCount(0);
   await page.getByRole('button', { name: 'Explorar a simulação', exact: true }).click();
@@ -443,7 +443,7 @@ test('usa o tema claro padrão no agendamento da demo sem alterar o modo salvo',
   expect(await page.evaluate(() => localStorage.getItem('agendix_color_mode'))).toBe('dark');
   verify();
   await page.getByRole('link', { name: /AgendiX/i }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua barbearia cheia.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Agenda e caixa da sua barbearia.');
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   expect(await page.evaluate(() => localStorage.getItem('agendix_color_mode'))).toBe('dark');
 });
@@ -454,7 +454,7 @@ test('a landing bare cabe na tela, mostra o celular com cookies e não rola para
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#/landing');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua barbearia cheia.');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Agenda e caixa da sua barbearia.');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `rolagem lateral em ${width}px`).toBeLessThanOrEqual(1);
   }
@@ -548,11 +548,11 @@ test('o convite da landing tem contraste, fundo claro e capítulos inteiros', as
   expect(firstFrame.surface).toBe('marketing');
   expect(firstFrame.html).toBe('rgb(18, 16, 14)');
   expect(firstFrame.body).toBe('rgb(18, 16, 14)');
-  expect(firstFrame.title).toContain('Sua barbearia cheia.');
+  expect(firstFrame.title).toContain('Agenda e caixa da sua barbearia.');
   expect(firstFrame.image).toContain('phone-barber-dashboard-lcp.webp');
   expect(firstFrame.imageHeight).toBeGreaterThan(40);
 
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Sua barbearia cheia.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Agenda e caixa da sua barbearia.');
   expect(fontRequests, 'a landing não pede Google Fonts').toEqual([]);
   const lcpAfter = await page.locator('#landing-lcp').evaluate(node => {
     const style = getComputedStyle(node);
@@ -673,7 +673,7 @@ test('a dobra estática não baixa o app e não desloca o hero', async ({ page }
     const statusBox = status ? (status as HTMLElement).getBoundingClientRect() : null;
     return {
       title: document.querySelector('#landing-shell h1')?.textContent?.replace(/\s+/g, ' ').trim(),
-      lede: document.body.innerText.includes('Site com agenda em 15s, fila digital, clientes sumidos e hora de cadeira.'),
+      lede: document.body.innerText.includes('O cliente agenda no seu site, sem baixar app.'),
       cta: document.querySelector('#landing-shell .landing-hero a.landing-button')?.textContent?.includes('Crie sua conta grátis'),
       image: (document.getElementById('landing-lcp') as HTMLImageElement | null)?.getAttribute('src'),
       html: getComputedStyle(document.documentElement).backgroundColor,
@@ -683,7 +683,7 @@ test('a dobra estática não baixa o app e não desloca o hero', async ({ page }
       phone: box('#landing-shell .landing-phone'),
     };
   });
-  expect(before.title).toContain('Sua barbearia cheia.');
+  expect(before.title).toContain('Agenda e caixa da sua barbearia.');
   expect(before.lede).toBe(true);
   expect(before.cta).toBe(true);
   expect(before.image).toContain('phone-barber-dashboard-lcp.webp');

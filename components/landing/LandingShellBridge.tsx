@@ -67,7 +67,6 @@ interface LandingShellBridgeProps {
   scrolled: boolean;
   setMenu: (value: boolean | ((current: boolean) => boolean)) => void;
   notice: readonly [string, string, string];
-  pulseNotice: readonly [string, string, string];
   noticeOn: boolean;
   businessName: string;
   onNiche: (niche: Niche) => void;
@@ -95,7 +94,6 @@ export function LandingShellBridge({
   scrolled,
   setMenu,
   notice,
-  pulseNotice,
   noticeOn,
   businessName,
   onNiche,
@@ -145,13 +143,6 @@ export function LandingShellBridge({
     if (lines[1] && lines[1].textContent !== notice[1]) lines[1].textContent = notice[1];
     if (lines[2] && lines[2].textContent !== notice[2]) lines[2].textContent = notice[2];
 
-    const pulse = shell.querySelector<HTMLElement>('.landing-pulse-card');
-    pulse?.classList.toggle('agx-ios-pulse-in', noticeOn);
-    const pulseLines = shell.querySelectorAll('.landing-pulse-card p');
-    if (pulseLines[0] && pulseLines[0].textContent !== pulseNotice[0]) pulseLines[0].textContent = pulseNotice[0];
-    if (pulseLines[1] && pulseLines[1].textContent !== pulseNotice[1]) pulseLines[1].textContent = pulseNotice[1];
-    if (pulseLines[2] && pulseLines[2].textContent !== pulseNotice[2]) pulseLines[2].textContent = pulseNotice[2];
-
     const navigation = shell.querySelector('#landing-navigation');
     navigation?.classList.toggle('is-open', menu);
     const trigger = shell.querySelector<HTMLButtonElement>('.landing-menu');
@@ -159,30 +150,9 @@ export function LandingShellBridge({
       trigger.setAttribute('aria-expanded', String(menu));
       trigger.setAttribute('aria-label', menu ? 'Fechar menu' : 'Abrir menu');
     }
-  }, [shell, niche, line1, line2, signupHref, demoStartHref, phoneMode, menu, scrolled, notice, pulseNotice, noticeOn, businessName]);
+  }, [shell, niche, line1, line2, signupHref, demoStartHref, phoneMode, menu, scrolled, notice, noticeOn, businessName]);
 
   bindShellClicks(shell, { onNiche, onCta, onDemo, onWhatsApp, onScroll, setMenu });
-
-  useEffect(() => {
-    if (!menu) return undefined;
-    const navigation = shell.querySelector<HTMLElement>('#landing-navigation');
-    const trigger = shell.querySelector<HTMLButtonElement>('.landing-menu');
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setMenu(false);
-      trigger?.focus();
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      if (!shell.querySelector('.landing-nav')?.contains(event.target as Node)) setMenu(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('pointerdown', onPointerDown);
-    navigation?.querySelector('button')?.focus();
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [menu, setMenu, shell]);
 
   return null;
 }

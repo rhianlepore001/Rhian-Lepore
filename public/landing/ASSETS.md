@@ -1,5 +1,11 @@
 # Assets da landing v2
 
+## Agenda e caixa
+
+- A seção História usa cenas fotográficas geradas com ImageGen. As duas pessoas que consultam o celular são fictícias. As imagens não representam o fundador, usuários do AgendiX nem telas do produto.
+- `agenda-barber-{720,1280}.webp` e `agenda-beauty-{720,1280}.webp` são derivações dos PNGs de 1536 × 1024. Cada tema oferece 720 × 480 e 1280 × 853, com carregamento tardio. A primeira dobra mantém a captura do painel da simulação.
+- O cartão de site voltou a usar as gravações `demo-site-{barber,beauty}.mp4` e os pôsteres `phone-{barber,beauty}-site.webp` de `c8106652ee7fce345f0c3a56c7c7578d686c3f18`, sem edição. São exemplos do Site Presença. Notas, preços, ofertas e nomes dentro das gravações são fictícios. O pôster é solicitado ao entrar na área visível e o vídeo de 12 segundos só toca a pedido.
+
 ## Fotografias editoriais bespoke da nova landing ("A Bancada Viva") — 15 Dez 2026
 
 - **`editorial-barber-800.webp` / `editorial-barber-1600.webp`** (800×533 ~55 KB / 1600×1067 ~144 KB, WebP qualidade 84): Cena documental autêntica em barbearia contemporânea (madeira nogueira, latão escovado, cimento escuro, barbeiro focado dobrando toalha limpa na bancada). Gerada com `generate_image` e aprovada com nota **9,65/10** pelo subagente crítico `agendix-image-art-critic` (Rodada 2). Pessoas e ambiente fictícios, sem marcas ou textos.

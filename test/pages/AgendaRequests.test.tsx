@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
@@ -48,6 +48,7 @@ const snapshot = () => ({
 describe('Agenda: requisições na montagem e na troca de dia', () => {
   beforeEach(() => {
     checkoutProps.current = null;
+    wizardProps.current = null;
     calls.length = 0;
     rpcCalls.length = 0;
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
@@ -67,6 +68,71 @@ describe('Agenda: requisições na montagem e na troca de dia', () => {
         : [];
       return Promise.resolve({ data, error: null });
     }) as any);
+  });
+
+  it.each(['/agenda', '/agenda?new=true', '/agenda?clientId=c1&service=Corte'])('prioriza cadastrar o profissional sem equipe em %s', async entry => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: [], error: null } as any);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry]}><Agenda /></MemoryRouter></QueryClientProvider>);
+    expect(wizardProps.current).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Adicionar profissional' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Novo Agendamento' })).toBeNull();
+    expect(screen.getByText(/Sou eu quem atende/)).toBeVisible();
+    expect(wizardProps.current).toBeNull();
+  });
+
+  it('abre o assistente pelo atalho do Início quando há profissional', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/agenda?new=true']}><Agenda /></MemoryRouter></QueryClientProvider>);
+    await waitFor(() => expect(wizardProps.current?.teamMembers?.[0]?.id).toBe('pro-fictional'));
+  });
+
+  it.each([true, false])('não oferece falso vazio se a busca falhar (primeira carga %s) e permite tentar de novo', async firstLoad => {
+    let fail = firstLoad;
+    const original = vi.mocked(supabase.from).getMockImplementation()!;
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      const query: any = original(table);
+      if (table === 'appointments') {
+        query.then = (resolve: (value: unknown) => unknown) => Promise.resolve(
+          fail ? { data: null, error: new Error('Failed to fetch') } : { data: [], error: null },
+        ).then(resolve);
+      }
+      return query;
+    }) as any);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/agenda?date=2026-12-15']}><Driver /><Agenda /></MemoryRouter></QueryClientProvider>);
+    if (!firstLoad) {
+      await screen.findByText(/Nenhum agendamento neste dia/);
+      fail = true;
+      fireEvent.click(screen.getByText('Próximo dia'));
+    }
+    const retry = await screen.findByRole('button', { name: 'Tentar novamente' });
+    expect(screen.queryByText(/Nenhum agendamento neste dia/)).toBeNull();
+    expect(screen.queryByText('Carregando agenda...')).toBeNull();
+    fail = false;
+    fireEvent.click(retry);
+    await screen.findByText(/Nenhum agendamento neste dia/);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('abre o assistente com cliente e serviço ativos do CRM e limpa o contexto ao sair', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const original = vi.mocked(supabase.from).getMockImplementation()!;
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      const query: any = original(table);
+      if (table === 'clients' || table === 'services') {
+        const data = table === 'clients' ? [{ id: 'c1', name: 'Cliente de teste' }]
+          : [{ id: 's1', name: 'Corte', active: true, price: 42, duration_minutes: 30 }];
+        query.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data, error: null }).then(resolve);
+      }
+      return query;
+    }) as any);
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/agenda?clientId=c1&service=Corte']}><Agenda /></MemoryRouter></QueryClientProvider>);
+    await waitFor(() => expect(wizardProps.current).toMatchObject({ initialClientId: 'c1', initialServiceId: 's1' }));
+    act(() => wizardProps.current.onClose());
+    fireEvent.click(screen.getByRole('button', { name: 'Novo Agendamento' }));
+    expect(wizardProps.current.initialClientId).toBeUndefined();
+    expect(wizardProps.current.initialServiceId).toBeUndefined();
   });
 
   it('abre o fechamento com duração agendada ao faturar um atendimento atrasado', async () => {

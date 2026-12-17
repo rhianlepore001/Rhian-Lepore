@@ -8,6 +8,7 @@ vi.mock('../../hooks/useBrutalTheme', () => ({
   useBrutalTheme: () => ({
     colors: { text: '', textMuted: '', textSecondary: '', border: '', card: '', divider: '' },
     accent: { text: '', border: '', bgDim: '' },
+    radius: { button: '' },
     classes: { label: '' },
   }),
 }));
@@ -21,49 +22,18 @@ vi.mock('../../components/ui/Modal', () => ({
 }));
 
 describe('AgendaCreateChoice', () => {
-  it('oferece Novo atendimento e Bloquear agenda quando pode bloquear', async () => {
-    const onNew = vi.fn();
+  it.each([true, false])('mantém o bloqueio secundário conforme a permissão %s', async canBlock => {
     const onBlock = vi.fn();
     render(
-      <AgendaCreateChoice
-        open
-        onClose={vi.fn()}
-        onNewAppointment={onNew}
-        onBlockAgenda={onBlock}
-        canBlock
-      />,
+      <AgendaCreateChoice open onClose={vi.fn()} onBlockAgenda={onBlock} canBlock={canBlock}>
+        <button>Histórico</button>
+      </AgendaCreateChoice>,
     );
-    expect(screen.getByTestId('agenda-choice-new-appointment')).toHaveTextContent('Novo atendimento');
-    expect(screen.getByTestId('agenda-choice-block')).toHaveTextContent('Bloquear agenda');
-    await userEvent.click(screen.getByTestId('agenda-choice-block'));
-    expect(onBlock).toHaveBeenCalled();
-  });
-
-  it('no slot vazio o rótulo é Bloquear a partir daqui', () => {
-    render(
-      <AgendaCreateChoice
-        open
-        onClose={vi.fn()}
-        onNewAppointment={vi.fn()}
-        onBlockAgenda={vi.fn()}
-        canBlock
-        source="slot"
-      />,
-    );
-    expect(screen.getByTestId('agenda-choice-block')).toHaveTextContent('Bloquear a partir daqui');
-  });
-
-  it('esconde Bloquear quando canBlock é false', () => {
-    render(
-      <AgendaCreateChoice
-        open
-        onClose={vi.fn()}
-        onNewAppointment={vi.fn()}
-        onBlockAgenda={vi.fn()}
-        canBlock={false}
-      />,
-    );
-    expect(screen.getByTestId('agenda-choice-new-appointment')).toBeInTheDocument();
-    expect(screen.queryByTestId('agenda-choice-block')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Histórico' })).toBeVisible();
+    expect(screen.queryByText('Novo atendimento')).toBeNull();
+    const block = screen.queryByRole('button', { name: 'Bloquear agenda' });
+    expect(Boolean(block)).toBe(canBlock);
+    if (block) await userEvent.click(block);
+    expect(onBlock).toHaveBeenCalledTimes(canBlock ? 1 : 0);
   });
 });

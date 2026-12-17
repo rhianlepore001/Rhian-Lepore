@@ -10,6 +10,8 @@ import { PublicLinkCard } from '../../components/PublicLinkCard';
 import { SettingsSection } from '../../components/SettingsSection';
 import { SettingsSwitch } from '../../components/SettingsSwitch';
 import { SettingsRow } from '../../components/ui/SettingsRow';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { publicBookingHref } from '../../utils/publicBookingLink';
 import { publicBookingProductsPath } from '../../utils/publicBookingLanding';
 import {
     LEAD_TIME_PRESETS,
@@ -52,8 +54,10 @@ import {
 export const PublicBookingSettings: React.FC = () => {
     const { user, companyId } = useAuth();
     const { accent, colors, classes } = useBrutalTheme();
-    const { data: settings } = useBusinessSettings();
-    const { data: profile } = useProfileFields();
+    const settingsQuery = useBusinessSettings();
+    const profileQuery = useProfileFields();
+    const settings = settingsQuery.data;
+    const profile = profileQuery.data;
     const updateSettingsMutation = useUpdateBusinessSettings();
     const updateProfileMutation = useUpdateProfileFields();
     const updateApprovalMutation = useUpdateOnlineBookingRequiresApproval();
@@ -196,16 +200,37 @@ export const PublicBookingSettings: React.FC = () => {
         </SettingsRow>
     );
 
-    if (!settings && !profile) return (
+    if (settingsQuery.isError || profileQuery.isError || profile === null) return (
         <SettingsLayout>
-            <div className={`p-8 text-center ${colors.textMuted}`}>Carregando agendamento...</div>
+            <ErrorState
+                title="Não foi possível carregar as configurações de agendamento"
+                message="Confira sua conexão e tente novamente."
+                onRetry={() => {
+                    void settingsQuery.refetch();
+                    void profileQuery.refetch();
+                }}
+            />
+        </SettingsLayout>
+    );
+
+    if (settingsQuery.isPending || profileQuery.isPending || !profile) return (
+        <SettingsLayout>
+            <div role="status" className={`p-8 text-center ${colors.textMuted}`}>Carregando agendamento...</div>
         </SettingsLayout>
     );
 
     return (
         <SettingsLayout>
             <div className="w-full space-y-6 pb-20 md:pb-0">
-                <PublicLinkCard businessSlug={businessSlug} publicBookingEnabled={publicBookingEnabled} />
+                {businessSlug && publicBookingEnabled !== (profile.public_booking_enabled ?? true) ? (
+                    <p role="status" className={`rounded-xl border p-4 text-sm ${colors.card} ${colors.border} ${colors.text}`}>
+                        {publicBookingEnabled
+                            ? 'Salve as alterações para ativar as reservas online e compartilhar o link.'
+                            : 'Seu link continua ativo até você salvar as alterações.'}
+                    </p>
+                ) : (
+                    <PublicLinkCard businessSlug={businessSlug} publicBookingEnabled={publicBookingEnabled} />
+                )}
 
                 <SettingsSection
                     title="Reservas Online"
@@ -477,7 +502,7 @@ export const PublicBookingSettings: React.FC = () => {
                                 <div className="flex flex-wrap items-center justify-end gap-3">
                                     {businessSlug && settings?.public_products_enabled && publicProductsEnabled && publicBookingEnabled && profile?.public_booking_enabled !== false && (
                                         <a
-                                            href={`/#${publicBookingProductsPath(businessSlug)}`}
+                                            href={publicBookingHref(publicBookingProductsPath(businessSlug))}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className={`mr-auto inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-semibold ${accent.text} hover:underline`}

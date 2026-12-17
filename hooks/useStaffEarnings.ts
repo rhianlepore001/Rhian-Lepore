@@ -7,7 +7,7 @@ export function useStaffEarnings() {
 
     const isEnabled = !!teamMemberId;
 
-    const { data: earnings = 0, isLoading: loading } = useQuery({
+    const query = useQuery({
         queryKey: ['staff', 'earnings', 'unpaidCommissions', teamMemberId],
         queryFn: async (): Promise<number> => {
             if (!teamMemberId) return 0;
@@ -18,7 +18,8 @@ export function useStaffEarnings() {
     });
 
     return {
-        earnings,
-        loading,
+        earnings: query.data ?? 0,
+        loading: query.isLoading,
+        query,
     };
 }

@@ -13,12 +13,13 @@ export function useDashboardData() {
     const userId = user?.id;
 
     // 1. Profile query
-    const { data: profile } = useQuery({
+    const profileQuery = useQuery({
         queryKey: ['dashboard', 'profile', userId],
         queryFn: () => dashboardService.fetchDashboardProfile(userId!),
         enabled: !!userId,
         staleTime: 5 * 60 * 1000, // 5 min
     });
+    const { data: profile } = profileQuery;
 
     const businessSlug = profile?.businessSlug || null;
     const profileMonthlyGoal = profile?.monthlyGoal ?? 15000;
@@ -39,28 +40,31 @@ export function useDashboardData() {
     const monthlyGoal = currentMonthGoal ?? profileMonthlyGoal;
 
     // 3. Stats query
-    const { data: stats, isLoading: statsLoading } = useQuery({
+    const statsQuery = useQuery({
         queryKey: ['dashboard', 'stats', effectiveUserId],
         queryFn: () => dashboardService.fetchDashboardStats(effectiveUserId!),
         enabled: !!effectiveUserId,
         staleTime: 2 * 60 * 1000, // 2 min
     });
+    const { data: stats, isLoading: statsLoading } = statsQuery;
 
     // 4. Actions query
-    const { data: actionItems = [] } = useQuery({
+    const actionsQuery = useQuery({
         queryKey: ['dashboard', 'actions', effectiveUserId],
         queryFn: () => dashboardService.fetchDashboardActions(effectiveUserId!),
         enabled: !!effectiveUserId,
         staleTime: 2 * 60 * 1000,
     });
+    const { data: actionItems = [] } = actionsQuery;
 
     // 5. Today's Revenue query
-    const { data: todayRevenue = 0 } = useQuery({
+    const revenueQuery = useQuery({
         queryKey: ['dashboard', 'todayRevenue', effectiveUserId],
         queryFn: () => dashboardService.fetchTodayRevenue(effectiveUserId!),
         enabled: !!effectiveUserId,
         staleTime: 30 * 1000, // 30s
     });
+    const { data: todayRevenue = 0 } = revenueQuery;
 
     // 5b. Sparkline de receita (últimos 7 dias)
     const { data: revenueSparkline = [] } = useQuery({
@@ -164,6 +168,10 @@ export function useDashboardData() {
 
     return {
         appointments,
+        profileQuery,
+        revenueQuery,
+        actionsQuery,
+        statsQuery,
         fetchAllAppointments,
         profit,
         currentMonthRevenue,

@@ -106,7 +106,7 @@ export const CommissionScheduleEditor: React.FC<CommissionScheduleEditorProps> =
                 aria-selected={active}
                 disabled={disabled}
                 onClick={() => setFreq(f.id)}
-                className={`min-h-[40px] text-sm font-semibold ${radius.button} transition-colors duration-150 ${focusRing} ${
+                className={`min-h-[44px] text-sm font-semibold ${radius.button} transition-colors duration-150 ${focusRing} ${
                   active
                     ? `${colors.card} ${colors.text} shadow-[0_1px_3px_rgba(0,0,0,0.12)]`
                     : `${colors.textSecondary} hover:text-theme-text`
@@ -201,7 +201,7 @@ export const CommissionScheduleEditor: React.FC<CommissionScheduleEditorProps> =
               type="button"
               disabled={disabled}
               aria-pressed={draft.payOffsetDays === off}
-              aria-label={payOffsetLabel(off)}
+              aria-label={off === 0 ? 'No dia do fechamento' : payOffsetLabel(off)}
               onClick={() => onChange({ ...draft, payOffsetDays: off })}
               className={option(draft.payOffsetDays === off, 'px-2')}
             >

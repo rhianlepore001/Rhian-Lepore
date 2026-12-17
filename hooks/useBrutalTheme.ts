@@ -9,9 +9,11 @@
  * 4. Para forçar um modo específico, use o ThemeContext (data-mode).
  */
 
-import { useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useColorMode, type ColorMode } from './useColorMode';
+
+export const PanelThemeContext = createContext(false);
 
 export type ThemeVariant = 'barber' | 'beauty';
 export type { ColorMode };
@@ -294,9 +296,10 @@ export function useBrutalTheme(options?: UseBrutalThemeOptions): BrutalThemeToke
   const isDark = mode === 'dark';
   const isLight = mode === 'light';
 
-  const font = FONT_MAP[theme];
-  const radius = RADIUS_MAP[theme];
-  const density = DENSITY_MAP[theme];
+  const inPanel = useContext(PanelThemeContext);
+  const font = inPanel ? FONT_MAP.beauty : FONT_MAP[theme];
+  const radius = inPanel ? RADIUS_MAP.barber : RADIUS_MAP[theme];
+  const density = inPanel ? DENSITY_MAP.barber : DENSITY_MAP[theme];
 
   const classes = useMemo<BrutalThemeTokens['classes']>(() => {
     const commonCard = `${colors.card} ${colors.border} ${radius.card} overflow-hidden select-none touch-pan-y`;

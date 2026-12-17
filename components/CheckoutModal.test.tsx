@@ -151,13 +151,24 @@ describe('CheckoutModal', () => {
     fireEvent.change(screen.getByLabelText(/recebido por/i), { target: { value: 'owner' } });
     fireEvent.click(screen.getByText('Confirmar Pagamento'));
     expect(screen.getByText(/informe um tempo de trabalho válido/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Tempo de trabalho')).toHaveFocus();
     expect(supabase.rpc).not.toHaveBeenCalledWith('complete_appointment_checkout_v1', expect.anything());
   });
 
   it('exibe mensagem de erro ao confirmar sem payment_method', () => {
     renderCheckoutModal();
     fireEvent.click(screen.getByText('Confirmar Pagamento'));
-    expect(screen.getByText('Selecione a forma de pagamento')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Forma de pagamento' })).toBeVisible();
+    const pix = screen.getByRole('radio', { name: 'PIX' });
+    expect(pix).toHaveFocus();
+    expect(pix).toHaveAccessibleDescription('Selecione a forma de pagamento');
+    fireEvent.click(pix);
+    expect(pix).not.toHaveAttribute('aria-describedby');
+    fireEvent.click(screen.getByText('Confirmar Pagamento'));
+    const recipient = screen.getByRole('combobox', { name: 'Recebido por' });
+    expect(recipient).toHaveFocus();
+    expect(recipient).toHaveAccessibleDescription('Selecione quem recebeu o pagamento');
+    expect(supabase.rpc).not.toHaveBeenCalledWith('complete_appointment_checkout_v1', expect.anything());
   });
 
   it('nao exibe campo taxa quando PIX selecionado', () => {

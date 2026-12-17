@@ -32,9 +32,9 @@ vi.mock('../../hooks/useBrutalTheme', () => ({
 vi.mock('../../components/ui', () => ({ useToast: () => ({ showToast }) }));
 vi.mock('../../components/ui/Button', () => ({
   Button: ({
-    children, onClick, disabled, ...rest
+    children, onClick, disabled, loading, ...rest
   }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean } & Record<string, unknown>) => (
-    <button type="button" onClick={onClick} disabled={disabled} {...rest}>{children}</button>
+    <button type="button" onClick={onClick} disabled={disabled || !!loading} {...rest}>{children}</button>
   ),
 }));
 vi.mock('../../components/ui/Modal', () => ({
@@ -120,6 +120,7 @@ describe('RescheduleAppointmentModal', () => {
     renderModal();
     render(<WhatsAppHandoffHost />);
     fireEvent.click(screen.getByText('slot-10:30'));
+    await waitFor(() => expect(screen.getByTestId('reschedule-confirm')).toBeEnabled());
     fireEvent.click(screen.getByTestId('reschedule-confirm'));
     // iPhone: depois do await da RPC, nada de window.open; a pessoa toca no link.
     await waitFor(() => expect(new URL(handoffHref()).searchParams.get('text')).toBe('Oi Cliente Exemplo, remarcamos para 10:30.'));
@@ -131,26 +132,29 @@ describe('RescheduleAppointmentModal', () => {
     renderModal();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('slot-10:30'));
+    await waitFor(() => expect(screen.getByTestId('reschedule-confirm')).toBeEnabled());
     fireEvent.click(screen.getByTestId('reschedule-confirm'));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Horário remarcado.', 'success'));
     expect(open).not.toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: /Abrir WhatsApp/ })).toBeNull();
   });
 
-  it('mostra Atual e desabilita confirmar sem mudança (R-09)', () => {
+  it('mostra Atual e desabilita confirmar sem mudança (R-09)', async () => {
     renderModal();
     expect(screen.getByText('Remarcar horário')).toBeInTheDocument();
     expect(screen.getByTestId('reschedule-current').textContent).toMatch(/Atual:.*23\/08\/2000 às 06:00 com Profissional Exemplo/);
     expect(screen.getByTestId('reschedule-confirm')).toBeDisabled();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
-  it('não mostra aviso de passado enquanto a seleção é o horário atual', () => {
+  it('não mostra aviso de passado enquanto a seleção é o horário atual', async () => {
     renderModal({ now: new Date('2030-01-01T12:00:00.000Z') });
     expect(screen.queryByTestId('reschedule-past-note')).toBeNull();
     expect(screen.getByTestId('reschedule-confirm')).toBeDisabled();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
-  it('aviso de passado (R-08) ao escolher horário já ocorrido', () => {
+  it('aviso de passado (R-08) ao escolher horário já ocorrido', async () => {
     renderModal({
       appointment: { ...appointment, appointment_time: new Date().toISOString() },
       now: new Date('2030-01-01T12:00:00.000Z'),
@@ -159,22 +163,26 @@ describe('RescheduleAppointmentModal', () => {
     expect(screen.getByTestId('reschedule-past-note').textContent).toBe(
       'Esse horário já passou — use para lançar um atendimento que já aconteceu.',
     );
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
-  it('escopo own trava o seletor de profissional', () => {
+  it('escopo own trava o seletor de profissional', async () => {
     renderModal({ lockProfessional: true });
     expect(screen.getByTestId('lock-pro').textContent).toBe('true');
     expect(screen.getByText('pro-2')).toBeDisabled();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
-  it('WhatsApp marcado por padrão quando o cliente tem telefone', () => {
+  it('WhatsApp marcado por padrão quando o cliente tem telefone', async () => {
     renderModal();
     expect(screen.getByLabelText('Avisar o cliente no WhatsApp')).toBeChecked();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
-  it('WhatsApp escondido quando o cliente não tem telefone', () => {
+  it('WhatsApp escondido quando o cliente não tem telefone', async () => {
     renderModal({ appointment: { ...appointment, clientPhone: '' } });
     expect(screen.queryByLabelText('Avisar o cliente no WhatsApp')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
   it('sucesso chama RPC, toast Horário remarcado. e abre wa.me', async () => {
@@ -182,6 +190,7 @@ describe('RescheduleAppointmentModal', () => {
     renderModal({ onSuccess });
     render(<WhatsAppHandoffHost />);
     fireEvent.click(screen.getByText('slot-10:30'));
+    await waitFor(() => expect(screen.getByTestId('reschedule-confirm')).toBeEnabled());
     fireEvent.click(screen.getByTestId('reschedule-confirm'));
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     expect(rpc.mock.calls[0][0]).toBe('reschedule_appointment');
@@ -198,6 +207,7 @@ describe('RescheduleAppointmentModal', () => {
       .mockResolvedValueOnce({ data: { success: true }, error: null });
     renderModal();
     fireEvent.click(screen.getByText('slot-10:30'));
+    await waitFor(() => expect(screen.getByTestId('reschedule-confirm')).toBeEnabled());
     fireEvent.click(screen.getByTestId('reschedule-confirm'));
     expect(await screen.findByTestId('reschedule-inline-error')).toHaveTextContent(busy);
     expect(showToast).not.toHaveBeenCalled();
@@ -205,15 +215,38 @@ describe('RescheduleAppointmentModal', () => {
     expect(screen.getByTestId('reschedule-confirm')).toBeDisabled();
     expect(screen.queryByTestId('reschedule-summary')).toBeNull();
     fireEvent.click(screen.getByText('slot-13:00'));
-    expect(screen.getByTestId('reschedule-confirm')).toBeEnabled();
+    await waitFor(() => expect(screen.getByTestId('reschedule-confirm')).toBeEnabled());
     fireEvent.click(screen.getByTestId('reschedule-confirm'));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Horário remarcado.', 'success'));
     expect(screen.queryByTestId('reschedule-inline-error')).toBeNull();
+  });
+
+  it('ignora uma resposta atrasada do profissional anterior', async () => {
+    let finish!: (value: []) => void;
+    vi.mocked(fetchRescheduleOccupancy)
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce([{
+        appointment_time: '2000-08-23T09:30:00Z', duration_minutes: 30, professional_id: 'pro-2', status: 'Confirmed',
+      }]);
+    renderModal();
+    fireEvent.click(screen.getByText('pro-2'));
+    fireEvent.click(screen.getByText('slot-10:30'));
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(screen.getByTestId('reschedule-confirm')).toBeDisabled();
+    await act(async () => finish([]));
+    expect(screen.getByTestId('reschedule-confirm')).toBeDisabled();
+    fireEvent.click(screen.getByText('slot-13:00'));
+    expect(screen.getByTestId('reschedule-confirm')).toBeEnabled();
   });
 
   it('mostra nota quando a ocupação falha ao carregar', async () => {
     vi.mocked(fetchRescheduleOccupancy).mockRejectedValueOnce(new Error('network'));
     renderModal();
     expect(await screen.findByTestId('reschedule-occupancy-error')).toHaveTextContent(RESCHEDULE_OCCUPANCY_ERROR);
+    fireEvent.click(screen.getByText('slot-10:30'));
+    expect(screen.getByTestId('reschedule-confirm')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await waitFor(() => expect(screen.getByTestId('reschedule-confirm')).toBeEnabled());
+    expect(screen.queryByTestId('reschedule-occupancy-error')).toBeNull();
   });
 });

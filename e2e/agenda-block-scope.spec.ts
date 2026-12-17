@@ -169,7 +169,7 @@ test.describe('Agenda — formulário de bloqueio por permissão', () => {
       const g = await guard(page, { scope: 'none', theme: v.theme });
       await login(page, 'owner');
       await openAgenda(page);
-      await page.locator('#btn-new-appointment').click();
+      await page.getByRole('button', { name: 'Mais opções da agenda' }).click();
       await page.getByTestId('agenda-choice-block').click();
       await expect(page.getByTestId('agenda-block-form')).toBeVisible({ timeout: 8_000 });
       await expect(page.getByTestId('agenda-block-professional')).toBeVisible();
@@ -184,7 +184,7 @@ test.describe('Agenda — formulário de bloqueio por permissão', () => {
       const g = await guard(page, { scope: 'all', staff: true, theme: v.theme });
       await login(page, 'owner');
       await openAgenda(page);
-      await page.locator('#btn-new-appointment').click();
+      await page.getByRole('button', { name: 'Mais opções da agenda' }).click();
       await page.getByTestId('agenda-choice-block').click();
       await expect(page.getByTestId('agenda-block-form')).toBeVisible({ timeout: 8_000 });
       const select = page.getByTestId('agenda-block-professional');
@@ -206,7 +206,7 @@ test.describe('Agenda — formulário de bloqueio por permissão', () => {
       const g = await guard(page, { scope: 'own', staff: true, theme: v.theme });
       await login(page, 'owner');
       await openAgenda(page);
-      await page.locator('#btn-new-appointment').click();
+      await page.getByRole('button', { name: 'Mais opções da agenda' }).click();
       await page.getByTestId('agenda-choice-block').click();
       await expect(page.getByTestId('agenda-block-form')).toBeVisible({ timeout: 8_000 });
       await expect(page.getByTestId('agenda-block-professional')).toHaveCount(0);
@@ -217,13 +217,13 @@ test.describe('Agenda — formulário de bloqueio por permissão', () => {
     });
   }
 
-  test('staff "não podem": + abre direto o novo atendimento (sem "Bloquear agenda")', async ({ page }) => {
+  test('staff "não podem": opções da agenda não oferece bloqueio', async ({ page }) => {
     await prep(page, 'light', { width: 1440, height: 900 });
     const g = await guard(page, { scope: 'none', staff: true });
     await login(page, 'owner');
     await openAgenda(page);
-    await page.locator('#btn-new-appointment').click();
-    await page.waitForTimeout(1200);
+    await page.getByRole('button', { name: 'Mais opções da agenda' }).click();
+    await expect(page.getByTestId('agenda-create-choice')).toBeVisible();
     await expect(page.getByTestId('agenda-choice-block')).toHaveCount(0);
     expect(g.leaked).toEqual([]);
   });

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Calendar, Clock, Users, DollarSign, Plus, Menu, TrendingUp } from 'lucide-react';
+import { Calendar, Clock, Users, DollarSign, LayoutGrid, Menu, TrendingUp } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { QuickActionsModal } from './QuickActionsModal';
 import { MoreOptionsDrawer } from './MoreOptionsDrawer';
@@ -30,10 +30,10 @@ export const BottomMobileNav: React.FC = () => {
         <>
             <nav
                 aria-label="Navegação principal"
-                className={`md:hidden fixed bottom-0 left-0 right-0 z-40 grid ${isStaff ? 'grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.8fr)_minmax(0,1fr)]' : 'grid-cols-5'} items-stretch gap-0.5 px-1.5 pb-[calc(0.25rem+var(--safe-bottom))] pt-1 min-h-[calc(66px+var(--safe-bottom))] border-t ${colors.divider} ${colors.card}`}
+                className={`md:hidden fixed bottom-0 left-0 right-0 z-40 grid ${isStaff ? 'grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.8fr)_minmax(0,1fr)]' : 'grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.25fr)_minmax(0,0.8fr)]'} items-stretch gap-0.5 px-1.5 pb-[calc(0.25rem+var(--safe-bottom))] pt-1 min-h-[calc(66px+var(--safe-bottom))] border-t ${colors.divider} ${colors.card}`}
             >
-                {/* Owner: Agenda, Clientes, FAB, Financeiro, Mais.
-                    Staff: Agenda, Fila, FAB, Insights, Mais — CRM é domínio do gestor. */}
+                {/* Owner: Agenda, Clientes, Ações, Financeiro, Mais.
+                    Staff: Agenda, Fila, Ações, Insights, Mais — CRM é domínio do gestor. */}
                 {/* 1. Agenda */}
                 <button
                     type="button"
@@ -45,7 +45,7 @@ export const BottomMobileNav: React.FC = () => {
                     <div className={`min-w-9 h-7 flex items-center justify-center rounded-lg transition-colors ${isActive('/agenda') ? accent.bgDim : ''}`}>
                         <Calendar className="w-5 h-5" strokeWidth={isActive('/agenda') ? 2.5 : 2} aria-hidden="true" />
                     </div>
-                    <span className="text-[0.6875rem] font-semibold leading-tight px-0.5 max-w-full text-center">Agenda</span>
+                    <span className="text-xs font-semibold tracking-tight leading-tight max-w-full text-center">Agenda</span>
                 </button>
 
                 {/* 2. Clientes (dono) / Fila (colaborador) */}
@@ -63,7 +63,7 @@ export const BottomMobileNav: React.FC = () => {
                             <Users className="w-5 h-5" strokeWidth={secondaryActive ? 2.5 : 2} aria-hidden="true" />
                         )}
                     </div>
-                    <span className="text-[0.6875rem] font-semibold leading-tight px-0.5 max-w-full text-center">{isStaff ? 'Fila' : 'Clientes'}</span>
+                    <span className="text-xs font-semibold tracking-tight leading-tight max-w-full text-center">{isStaff ? 'Fila' : 'Clientes'}</span>
                 </button>
 
                 <button
@@ -71,12 +71,13 @@ export const BottomMobileNav: React.FC = () => {
                     onClick={() => setShowQuickActions(true)}
                     aria-label="Ações rápidas"
                     aria-expanded={showQuickActions}
-                    className={`${navItemBase} min-w-0 ${accent.text}`}
+                    aria-haspopup="dialog"
+                    className={`${navItemBase} min-w-0 ${showQuickActions ? accent.text : colors.textSecondary}`}
                 >
-                    <span className={`flex h-9 w-10 items-center justify-center rounded-xl ${accent.bg} text-[var(--color-on-accent)]`}>
-                        <Plus className="w-5 h-5" strokeWidth={2.5} aria-hidden="true" />
+                    <span className={`flex h-7 min-w-9 items-center justify-center rounded-lg ${showQuickActions ? accent.bgDim : ''}`}>
+                        <LayoutGrid className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
                     </span>
-                    <span className="text-[0.6875rem] font-semibold leading-tight">Ações</span>
+                    <span className="text-xs font-semibold leading-tight">Ações</span>
                 </button>
 
                 {/* 4. Financeiro / Insights */}
@@ -91,7 +92,7 @@ export const BottomMobileNav: React.FC = () => {
                         <div className={`min-w-9 h-7 flex items-center justify-center rounded-lg transition-colors ${isActive('/financeiro') ? accent.bgDim : ''}`}>
                             <DollarSign className="w-5 h-5" strokeWidth={isActive('/financeiro') ? 2.5 : 2} aria-hidden="true" />
                         </div>
-                        <span className="text-[0.6875rem] font-semibold leading-tight px-0.5 max-w-full text-center">Financeiro</span>
+                        <span className="text-xs font-semibold tracking-tight leading-tight max-w-full text-center">Financeiro</span>
                     </button>
                 ) : (
                     <button
@@ -114,12 +115,13 @@ export const BottomMobileNav: React.FC = () => {
                     onClick={() => setShowMoreMenu(true)}
                     aria-label="Mais opções"
                     aria-expanded={showMoreMenu}
+                    aria-haspopup="dialog"
                     className={`${navItemBase} min-w-0 ${showMoreMenu ? accent.text : colors.textSecondary}`}
                 >
                     <div className={`min-w-9 h-7 flex items-center justify-center rounded-lg transition-colors ${showMoreMenu ? accent.bgDim : ''}`}>
                         <Menu className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
                     </div>
-                    <span className="text-[0.6875rem] font-semibold leading-tight px-0.5 max-w-full text-center">Mais</span>
+                    <span className="text-xs font-semibold tracking-tight leading-tight max-w-full text-center">Mais</span>
                 </button>
 
             </nav>

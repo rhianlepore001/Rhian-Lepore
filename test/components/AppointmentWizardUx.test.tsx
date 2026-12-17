@@ -29,6 +29,7 @@ vi.mock('../../hooks/useClientDependents', () => ({ useClientDependents: () => (
   { id: 'dep-a', name: 'Dependente Fictício A', nickname: null },
   { id: 'dep-b', name: 'Dependente Fictício B', nickname: null },
 ], loading: false, error: '', reload: vi.fn() }) }));
+vi.mock('../../utils/rescheduleOccupancy', () => ({ fetchRescheduleOccupancy: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../hooks/useAgendaBlocks', () => ({ useAgendaBlocks: () => ({ data: [] }) }));
 vi.mock('../../services/publicBooking', () => ({ getFirstAvailableProfessional: vi.fn() }));
 vi.mock('../../components/ui', async () => {
@@ -381,5 +382,86 @@ describe('AppointmentWizard: dependentes e sequência', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar Atendimento' }));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('O horário com Ana já está ocupado. Escolha outro horário ou outro profissional.', 'warning'));
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe('Agenda • ocupação e CRM', () => {
+  const fromCRM = {
+    ...props, initialDate: new Date(2026, 8, 28), initialClientId: 'cli-bruno', initialServiceId: 's-corte',
+    initialProfessionalId: 'pro-bob', initialTime: '10:00', shopTimeZone: 'Europe/Lisbon',
+  };
+
+  it('mantém cliente e serviço e envia o instante e preço revisados no fuso da loja', async () => {
+    mutateAsync.mockResolvedValue({ success: true, booking_id: 'apt' });
+    render(<AppointmentWizard {...fromCRM} />);
+    await next();
+    const service = screen.getByRole('button', { name: /Corte Social/ });
+    expect(service).toHaveAttribute('aria-pressed', 'true');
+    service.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(service).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.keyboard(' ');
+    expect(service).toHaveAttribute('aria-pressed', 'true');
+    await next();
+    await next();
+    fireEvent.change(screen.getByLabelText('Preço final'), { target: { value: '80' } });
+    fireEvent.change(screen.getByLabelText('Desconto (%)'), { target: { value: '10' } });
+    expect(screen.getByTestId('wizard-footer-total')).toHaveTextContent('72,00');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar Atendimento' }));
+    expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      appointmentTime: new Date('2026-09-28T09:00:00Z'), clientId: 'cli-bruno', serviceIds: ['s-corte'], totalPrice: 72,
+    }));
+  });
+
+  it('recusa avançar com horário pré-preenchido ocupado e permite escolher outro', async () => {
+    const { fetchRescheduleOccupancy } = await import('../../utils/rescheduleOccupancy');
+    vi.mocked(fetchRescheduleOccupancy).mockResolvedValueOnce([{
+      appointment_time: '2026-09-28T09:00:00Z', duration_minutes: 60, professional_id: 'pro-bob', status: 'Confirmed',
+    }]);
+    render(<AppointmentWizard {...fromCRM} />);
+    await next();
+    await next();
+    expect(await screen.findByRole('button', { name: '10:00 Ocupado' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '10:30 Ocupado' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '11:00' }));
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled();
+  });
+
+  it('não traz o horário como livre durante falha de consulta e permite repetir', async () => {
+    const { fetchRescheduleOccupancy } = await import('../../utils/rescheduleOccupancy');
+    vi.mocked(fetchRescheduleOccupancy).mockRejectedValueOnce(new Error('offline'));
+    render(<AppointmentWizard {...fromCRM} />);
+    await next();
+    await next();
+    expect(screen.queryByRole('button', { name: '10:00' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByRole('button', { name: '10:00' })).toBeEnabled();
+  });
+
+  it('descarta o cadastro parcial ao trocar um horário livre por bloqueio', async () => {
+    const key = 'agendix:draft:v1:company-1:staff-user:appointment:new-client';
+    const slot = { ...fromCRM, initialClientId: undefined, onBlockSlot: vi.fn() };
+    const view = render(<AppointmentWizard {...slot} />);
+    await userEvent.click(screen.getByText('Cadastrar Novo Cliente'));
+    fireEvent.change(screen.getByLabelText('Nome completo'), { target: { value: 'Pessoa fictícia' } });
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    expect(sessionStorage.getItem(key)).toContain('Pessoa fictícia');
+    await userEvent.click(screen.getByText('Bloquear este horário'));
+    view.unmount();
+    expect(sessionStorage.getItem(key)).toBeNull();
+    render(<AppointmentWizard {...slot} />);
+    await userEvent.click(screen.getByText('Cadastrar Novo Cliente'));
+    expect(screen.getByLabelText('Nome completo')).toHaveValue('');
+  });
+
+  it('mostra bloqueio somente como ação opcional na primeira etapa de um horário', async () => {
+    const block = vi.fn();
+    render(<AppointmentWizard {...fromCRM} onBlockSlot={block} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bloquear este horário' }));
+    expect(block).toHaveBeenCalledOnce();
+    await next();
+    expect(screen.queryByRole('button', { name: 'Bloquear este horário' })).toBeNull();
   });
 });

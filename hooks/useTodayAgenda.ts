@@ -37,6 +37,7 @@ export function useTodayAgenda() {
     upcoming,
     loading: query.isLoading,
     refetch: query.refetch,
+    query,
   };
 }
 

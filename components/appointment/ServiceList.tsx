@@ -101,7 +101,8 @@ export const ServiceList: React.FC<ServiceListProps> = ({
                 {searchQuery && (
                     <button
                         onClick={() => setSearchQuery('')}
-                        className="px-4 py-2 rounded-lg font-bold text-sm transition-all bg-theme-accent text-[var(--color-bg)] hover:brightness-110"
+                        type="button"
+                        className="min-h-11 px-4 py-2 rounded-lg font-bold text-sm transition-all bg-theme-accent text-[var(--color-on-accent)] hover:brightness-110"
                     >
                         Limpar pesquisa
                     </button>
@@ -130,11 +131,13 @@ export const ServiceList: React.FC<ServiceListProps> = ({
                 {categoryServices.map(service => {
                     const isSelected = selectedServiceIds.includes(service.id);
                     return (
-                        <div
+                        <button
                             key={service.id}
+                            type="button"
+                            aria-pressed={isSelected}
                             onClick={() => toggleService(service.id)}
                             className={`
-                                        relative cursor-pointer transition-all duration-200 group overflow-hidden flex items-center gap-3 sm:gap-4 px-3.5 py-3 sm:p-4
+                                        relative w-full text-left min-h-11 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)] transition-all duration-200 group overflow-hidden flex items-center gap-3 sm:gap-4 px-3.5 py-3 sm:p-4
                                         rounded-xl border
                                         ${isSelected
                                     ? 'bg-theme-card border-theme-accent shadow-[var(--shadow-card-accent)]'
@@ -142,41 +145,41 @@ export const ServiceList: React.FC<ServiceListProps> = ({
                                     `}
                         >
                             {/* Selection Indicator */}
-                            <div className={`
+                            <span className={`
                                         shrink-0 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 flex items-center justify-center transition-all
                                         ${isSelected
                                     ? 'bg-theme-accent border-theme-accent'
                                     : 'border-[var(--color-input-border)] bg-transparent'}
                                     `}>
-                                {isSelected && <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--color-bg)]" />}
-                            </div>
+                                {isSelected && <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--color-on-accent)]" />}
+                            </span>
 
                             {/* Service Info */}
-                            <div className="flex-1 min-w-0">
-                                <h4
+                            <span className="flex-1 min-w-0">
+                                <span
                                     title={service.name}
                                     className={`font-bold text-[15px] sm:text-base leading-snug line-clamp-2 break-words ${isSelected ? 'text-theme-accent' : 'text-theme-text'}`}
                                 >
                                     {service.name}
-                                </h4>
+                                </span>
                                 {service.description && (
-                                    <p className="text-theme-textSecondary text-xs mt-1 line-clamp-1">
+                                    <span className="text-theme-textSecondary text-xs mt-1 line-clamp-1">
                                         {service.description}
-                                    </p>
+                                    </span>
                                 )}
-                            </div>
+                            </span>
 
                             {/* Price and Duration */}
-                            <div className="shrink-0 text-right">
-                                <div className="text-base sm:text-lg font-mono font-bold text-theme-text whitespace-nowrap">
+                            <span className="shrink-0 text-right">
+                                <span className="text-base sm:text-lg font-mono font-bold text-theme-text whitespace-nowrap">
                                     {formatCurrency(service.price, currencyRegion)}
-                                </div>
-                                <div className="flex items-center justify-end gap-1 text-theme-textSecondary text-xs font-mono mt-1">
+                                </span>
+                                <span className="flex items-center justify-end gap-1 text-theme-textSecondary text-xs font-mono mt-1">
                                     <Clock className="w-3 h-3" />
                                     {service.duration_minutes}min
-                                </div>
-                            </div>
-                        </div>
+                                </span>
+                            </span>
+                        </button>
                     );
                 })}
             </div>
@@ -198,37 +201,41 @@ export const ServiceList: React.FC<ServiceListProps> = ({
                         : 'bg-theme-surface border-[var(--color-divider)]'}
                     `}
             >
-                <div className="flex items-center gap-3 sm:gap-4 mb-3">
-                    <div
+                <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-3">
+                    <button
+                        type="button"
+                        aria-label="Incluir serviço avulso"
+                        aria-pressed={isCustomService}
                         onClick={() => setIsCustomService(!isCustomService)}
-                        className={`
-                                shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center cursor-pointer transition-all
-                                ${isCustomService
-                                ? 'bg-theme-accent border-theme-accent'
-                                : 'border-[var(--color-input-border)] bg-transparent'}
-                            `}
+                        className="grid place-items-center w-11 h-11 shrink-0 rounded-lg"
                     >
-                        {isCustomService && <Check className="w-4 h-4 text-[var(--color-bg)]" />}
-                    </div>
+                        <span className={`w-6 h-6 rounded-full border-2 grid place-items-center transition-colors ${isCustomService
+                            ? 'bg-theme-accent border-theme-accent'
+                            : 'border-[var(--color-input-border)] bg-transparent'}`}>
+                            {isCustomService && <Check className="w-4 h-4 text-[var(--color-on-accent)]" />}
+                        </span>
+                    </button>
                     <input
+                        aria-label="Nome do serviço avulso"
                         value={customServiceName}
                         onChange={e => {
                             setCustomServiceName(e.target.value);
                             if (!isCustomService) setIsCustomService(true);
                         }}
-                        className="flex-1 min-w-0 bg-transparent border-none text-theme-text focus:outline-none placeholder:text-[var(--color-text-muted)] font-bold text-[15px] sm:text-base"
+                        className="min-h-11 flex-1 min-w-36 bg-transparent border-none text-theme-text focus:outline-none placeholder:text-[var(--color-text-muted)] font-bold text-[15px] sm:text-base"
                         placeholder="Descreva o serviço avulso..."
                     />
                     <div className="flex items-center gap-2">
                         <span className="text-[var(--color-text-muted)] font-mono">{currencySymbol}</span>
                         <input
                             type="number"
+                            aria-label="Preço do serviço avulso"
                             value={customServicePrice}
                             onChange={e => {
                                 setCustomServicePrice(e.target.value);
                                 if (!isCustomService) setIsCustomService(true);
                             }}
-                            className="w-20 bg-[var(--color-input-bg)] text-theme-text p-2 rounded border border-[var(--color-input-border)] focus:outline-none focus:border-theme-accent font-mono text-right"
+                            className="w-24 min-h-11 bg-[var(--color-input-bg)] text-theme-text p-2 rounded border border-[var(--color-input-border)] focus:outline-none focus:border-theme-accent font-mono text-right"
                             placeholder="0.00"
                         />
                     </div>

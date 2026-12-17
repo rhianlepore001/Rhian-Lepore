@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useWhatsAppTemplates } from '../../hooks/useWhatsAppTemplates';
 import { ArrowRight, CalendarClock } from 'lucide-react';
 import { Modal } from '../ui/Modal';
@@ -21,8 +21,8 @@ import {
 import { buildWhatsAppLink } from '../../utils/whatsappTemplates';
 import { requestWhatsAppHandoff } from '../whatsapp/WhatsAppHandoff';
 import { mapError } from '../../utils/mapError';
-import { slotOverlapsOccupying, type OccupyingAppointment } from '../../utils/agendaBlockRange';
-import { fetchRescheduleOccupancy } from '../../utils/rescheduleOccupancy';
+import { slotOverlapsBlocks, slotOverlapsOccupying, type OccupyingAppointment } from '../../utils/agendaBlockRange';
+import { useSlotOccupancy } from '../../hooks/useSlotOccupancy';
 import { isStaffEditForbiddenError, STAFF_EDIT_FORBIDDEN_MESSAGE } from '../../utils/staffAppointmentPermission';
 import {
   buildRescheduleWhatsAppMessage,
@@ -98,35 +98,22 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
   const [notifyWhatsApp, setNotifyWhatsApp] = useState(() => !!appointment.clientPhone?.trim());
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [fetchedOccupying, setFetchedOccupying] = useState<OccupyingAppointment[]>([]);
   const [forcedBusy, setForcedBusy] = useState<OccupyingAppointment[]>([]);
-  const [occupancyError, setOccupancyError] = useState<string | null>(null);
   const keepFormErrorRef = useRef(false);
 
   const dateStr = formatLocalDateString(selectedDate);
   const tenantId = companyId || user?.id || '';
-  const { data: blocks = [] } = useAgendaBlocks(open ? dateStr : null);
-
-  const loadOccupying = useCallback(async () => {
-    if (!open || !tenantId || !selectedProId) return;
-    try {
-      const rows = await fetchRescheduleOccupancy({
-        companyId: tenantId,
-        dateStr,
-        professionalId: selectedProId,
-        timeZone: shopTimeZone,
-        ignorePublicBookingId: appointment.public_booking_id,
-      });
-      setFetchedOccupying(rows);
-      setOccupancyError(null);
-    } catch {
-      setOccupancyError(RESCHEDULE_OCCUPANCY_ERROR);
-    }
-  }, [open, tenantId, selectedProId, dateStr, shopTimeZone, appointment.public_booking_id]);
-
-  useEffect(() => {
-    void loadOccupying();
-  }, [loadOccupying]);
+  const blockQuery = useAgendaBlocks(open ? dateStr : null);
+  const blocks = blockQuery.data ?? [];
+  const occupancy = useSlotOccupancy(open, {
+    companyId: tenantId,
+    dateStr,
+    professionalId: selectedProId,
+    timeZone: shopTimeZone,
+    ignorePublicBookingId: appointment.public_booking_id,
+  });
+  const checking = occupancy.loading || blockQuery.isLoading;
+  const checkFailed = occupancy.failed || blockQuery.isError;
 
   useEffect(() => {
     setForcedBusy([]);
@@ -140,19 +127,16 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
     }
     setFormError(null);
   }, [selectedTime]);
-  const occupying = useMemo(
-    () => [...fetchedOccupying, ...forcedBusy],
-    [fetchedOccupying, forcedBusy],
-  );
+  const occupying = [...occupancy.appointments, ...forcedBusy];
   const professionalName = teamMembers.find((m) => m.id === (appointment.professional_id || ''))?.name;
   const destName = teamMembers.find((m) => m.id === selectedProId)?.name;
   const hasPhone = !!appointment.clientPhone?.trim();
 
-  const unchanged = useMemo(() => (
+  const unchanged = (
     selectedProId === (appointment.professional_id || '')
     && selectedTime === initialTime
     && dateStr === initialDateStr
-  ), [selectedProId, appointment.professional_id, selectedTime, initialTime, dateStr, initialDateStr]);
+  );
 
   const selectedInstant = selectedTime
     ? zonedDateTimeToDate(dateStr, selectedTime, shopTimeZone)
@@ -168,8 +152,14 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
     appointment.id,
   );
 
+  const selectedIsBlocked = !!selectedTime && !!selectedProId && slotOverlapsBlocks(
+    dateStr, selectedTime, appointment.duration_minutes || 30, blocks, selectedProId, shopTimeZone,
+  );
+  const cannotConfirm = unchanged || !selectedTime || !selectedProId || submitting
+    || selectedIsBusy || selectedIsBlocked || checking || checkFailed;
+
   const handleConfirm = async () => {
-    if (unchanged || !selectedInstant || !selectedProId || submitting || selectedIsBusy) return;
+    if (cannotConfirm || !selectedInstant) return;
     setFormError(null);
     setSubmitting(true);
     try {
@@ -228,7 +218,7 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
           },
         ]);
         setSelectedTime('');
-        void loadOccupying();
+        occupancy.retry();
       }
     } finally {
       setSubmitting(false);
@@ -266,12 +256,12 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
       title={RESCHEDULE_MODAL_TITLE}
       size="2xl"
       preventClose={submitting}
-      bodyClassName="flex flex-col min-h-0 overflow-hidden p-5 md:p-6"
+      bodyClassName="min-h-0 overflow-y-auto overscroll-contain p-4 md:p-6"
       footer={(
         <div className={`flex flex-col w-full ${formError ? 'gap-2' : 'gap-3'}`}>
           <div className="md:hidden">{formError ? null : summaryBlock}</div>
           {hasPhone && whatsapp.isEnabled('reschedule') && (
-            <label className="flex items-start gap-2.5 text-sm cursor-pointer">
+            <label className="flex items-center min-h-11 gap-2.5 text-sm cursor-pointer">
               <input
                 type="checkbox"
                 className="mt-0.5 w-4 h-4 rounded border-[var(--color-input-border)] accent-[var(--color-accent)]"
@@ -294,7 +284,7 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
             variant="primary"
             className="w-full"
             onClick={() => { void handleConfirm(); }}
-            disabled={unchanged || !selectedTime || !selectedProId || submitting || selectedIsBusy}
+            disabled={cannotConfirm}
             loading={submitting}
             data-testid="reschedule-confirm"
           >
@@ -303,7 +293,7 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
         </div>
       )}
     >
-      <div data-testid="reschedule-modal-body" className="flex flex-col min-h-0 flex-1 gap-4">
+      <div data-testid="reschedule-modal-body" className="flex flex-col gap-3">
         <div
           data-testid="reschedule-current"
           className="flex items-start gap-3 rounded-xl border border-theme-accent/40 bg-[var(--color-accent-dim)] px-3.5 py-1.5 shrink-0"
@@ -324,11 +314,14 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
           </p>
         )}
 
-        {occupancyError && (
-          <p data-testid="reschedule-occupancy-error" className={`text-xs leading-snug ${colors.textMuted} shrink-0`}>
-            {occupancyError}
-          </p>
-        )}
+        {checking ? <p role="status" className="text-sm text-theme-textSecondary">Consultando horários…</p>
+          : checkFailed ? <div role="alert" data-testid="reschedule-occupancy-error" className="space-y-2 text-sm text-theme-text">
+            <p>{RESCHEDULE_OCCUPANCY_ERROR}</p>
+            <Button variant="outline" onClick={() => {
+              if (occupancy.failed) occupancy.retry();
+              if (blockQuery.isError) void blockQuery.refetch();
+            }}>Tentar novamente</Button>
+          </div> : null}
 
         <ScheduleSelection
           teamMembers={teamMembers}
@@ -348,9 +341,10 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
           businessHours={businessHours}
           shopTimeZone={shopTimeZone}
           blocks={blocks}
+          hideTimes={checking || checkFailed}
           durationMinutes={appointment.duration_minutes || 30}
           lockProfessional={lockProfessional}
-          timeGridClass="grid grid-cols-3 sm:grid-cols-4 gap-2"
+          timeGridClass="grid grid-cols-3 gap-2"
           compact
           occupyingAppointments={occupying}
           ignoreAppointmentId={appointment.id}

@@ -42,7 +42,10 @@ describe('Agenda preserves mounted wizard during refetch', () => {
       for (const method of ['select', 'eq', 'neq', 'gte', 'lte', 'lt', 'gt', 'in', 'order', 'not', 'limit', 'is']) query[method] = () => query;
       return query;
     });
-    vi.mocked(supabase.rpc).mockResolvedValue({ data: [], error: null } as any);
+    vi.mocked(supabase.rpc).mockImplementation(((name: string) => Promise.resolve({
+      data: name === 'get_team_roster_v1' ? [{ id: 'pro-fictional', name: 'Profissional Fictício', active: true }] : [],
+      error: null,
+    })) as any);
     // A Agenda usa React Query para os dados fixos (clientes, serviços, equipe).
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/agenda?date=2026-12-15']}><Driver /><Agenda /></MemoryRouter></QueryClientProvider>);

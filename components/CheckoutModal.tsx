@@ -118,6 +118,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [durationMinutes, setDurationMinutes] = useState('');
   const [durationEdited, setDurationEdited] = useState(false);
   const [errors, setErrors] = useState<{ paymentMethod?: string; receivedBy?: string; duration?: string }>({});
+  const fields = useRef<HTMLDivElement>(null);
+  const focusInvalid = useRef(false);
+  useEffect(() => {
+    if (!focusInvalid.current) return;
+    focusInvalid.current = false;
+    const field = fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    field?.focus({ preventScroll: true });
+    (field?.closest('fieldset') ?? field)?.scrollIntoView?.({ block: 'center' });
+  }, [errors]);
+
   const [cart, setCart] = useState<CartLine[]>([]);
   const [selectedProductId, setSelectedProductId] = useState('');
   const initializedFor = useRef<string | null>(null);
@@ -283,6 +293,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
 
     if (Object.keys(newErrors).length > 0) {
+      focusInvalid.current = true;
       setErrors(newErrors);
       return;
     }
@@ -359,7 +370,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         </div>
       }
     >
-      <div className="space-y-5">
+      <div ref={fields} className="space-y-5">
         <div className="text-sm text-theme-text"><p>Atendido(a): {appointment?.attendee_name || appointment?.clientName}</p><p>Responsável pela cobrança: {appointment?.clientName}</p></div>
         {discount.hasActiveSubscription && discount.plan && (
           <div
@@ -417,8 +428,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           disabled={loading}
           error={errors.duration}
           source="agenda"
-          onChange={value => { setDurationMinutes(value); setDurationEdited(true); }}
-          onRestore={() => { setDurationMinutes(String(appointment?.duration_minutes ?? '')); setDurationEdited(false); }}
+          onChange={value => { setDurationMinutes(value); setDurationEdited(true); setErrors(prev => ({ ...prev, duration: undefined })); }}
+          onRestore={() => { setDurationMinutes(String(appointment?.duration_minutes ?? '')); setDurationEdited(false); setErrors(prev => ({ ...prev, duration: undefined })); }}
         />
 
         {availableProducts.length > 0 && (
@@ -431,7 +442,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 aria-label="Adicionar produto"
                 value={selectedProductId}
                 onChange={(e) => setSelectedProductId(e.target.value)}
-                className={`flex-1 min-w-0 ${colors.inputBg} ${colors.inputBorder} border rounded-xl px-3 py-2.5 ${colors.text} text-sm focus:outline-none focus:border-[var(--color-input-focus)]`}
+                className={`flex-1 min-h-11 min-w-0 ${colors.inputBg} ${colors.inputBorder} border rounded-xl px-3 py-2.5 ${colors.text} text-sm focus:outline-none focus:border-[var(--color-input-focus)]`}
               >
                 <option value="">Selecionar produto...</option>
                 {availableProducts.map(product => (
@@ -450,23 +461,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   const product = getProductById(line.productId);
                   if (!product) return null;
                   return (
-                    <li key={line.productId} className="flex items-center justify-between gap-2 text-sm">
+                    <li key={line.productId} className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
                       <span className={`${colors.text} truncate`}>{product.name}</span>
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          aria-label="Diminuir quantidade"
+                          aria-label={`Diminuir quantidade de ${product.name}`}
                           onClick={() => updateCartQuantity(line.productId, -1)}
-                          className={`p-1 rounded-lg ${colors.surfaceHover} ${colors.textSecondary}`}
+                          className={`grid h-11 w-11 place-items-center rounded-lg ${colors.surfaceHover} ${colors.textSecondary}`}
                         >
                           <Minus size={14} />
                         </button>
                         <span className={`${font.mono} ${colors.text} w-6 text-center`}>{line.quantity}</span>
                         <button
                           type="button"
-                          aria-label="Aumentar quantidade"
+                          aria-label={`Aumentar quantidade de ${product.name}`}
                           onClick={() => updateCartQuantity(line.productId, 1)}
-                          className={`p-1 rounded-lg ${colors.surfaceHover} ${colors.textSecondary}`}
+                          className={`grid h-11 w-11 place-items-center rounded-lg ${colors.surfaceHover} ${colors.textSecondary}`}
                         >
                           <Plus size={14} />
                         </button>
@@ -502,15 +513,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         </div>
 
         {!discount.fullyCovered && (
-          <div>
-            <p className={`block text-xs ${font.mono} uppercase mb-2 ${errors.paymentMethod ? status.danger : colors.textSecondary}`}>
-              Forma de Pagamento <span className={status.danger}>*</span>
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <fieldset className="min-w-0">
+            <legend className={`block text-xs ${font.mono} uppercase mb-2 ${colors.textSecondary}`}>
+              Forma de pagamento <span className={status.danger} aria-hidden="true">*</span>
+            </legend>
+            {errors.paymentMethod && !paymentMethod && (
+              <p id="checkout-payment-error" role="alert" className={`${status.danger} text-sm mb-2`}>{errors.paymentMethod}</p>
+            )}
+            <div className="grid grid-cols-2 gap-2">
               {paymentMethods.map(({ value, label }) => (
                 <label
                   key={value}
-                  className={`flex items-center gap-2 cursor-pointer rounded-xl px-3 py-2.5 border transition-all duration-200 ${
+                  className={`flex min-h-11 items-center gap-2 cursor-pointer rounded-xl px-2 py-2.5 border text-sm focus-within:ring-2 focus-within:ring-[var(--color-focus-ring)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--color-modal-bg)] ${
                     paymentMethod === value
                       ? `${accent.border} ${accent.bgDim} ${accent.text} ${accent.shadow}`
                       : errors.paymentMethod
@@ -522,7 +536,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     type="radio"
                     name="payment-method"
                     value={value}
-                    aria-label={label}
+                    required
+                    aria-invalid={!!errors.paymentMethod && !paymentMethod}
+                    aria-describedby={errors.paymentMethod && !paymentMethod ? 'checkout-payment-error' : undefined}
                     checked={paymentMethod === value}
                     onChange={() => {
                       setPaymentMethod(value);
@@ -537,10 +553,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </label>
               ))}
             </div>
-            {errors.paymentMethod && (
-              <p className={`${status.danger} text-xs mt-1`}>{errors.paymentMethod}</p>
-            )}
-          </div>
+          </fieldset>
         )}
 
         {showMachineFee && (
@@ -558,9 +571,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 max="100"
                 placeholder="Ex: 2.5"
                 value={machineFeePercent}
-                onChange={(event) => setMachineFeePercent(event.target.value)}
+                aria-invalid={!!errors.paymentMethod}
+                aria-describedby={errors.paymentMethod ? 'checkout-fee-error' : undefined}
+                onChange={(event) => {
+                  setMachineFeePercent(event.target.value);
+                  setErrors(prev => ({ ...prev, paymentMethod: undefined }));
+                }}
                 className={`w-full ${colors.inputBg} ${colors.inputBorder} border rounded-xl px-3 py-2.5 ${colors.text} focus:outline-none focus:border-[var(--color-input-focus)]`}
               />
+              {errors.paymentMethod && (
+                <p id="checkout-fee-error" role="alert" className={`${status.danger} text-sm mt-1`}>{errors.paymentMethod}</p>
+              )}
             </div>
             <div className={`p-3 rounded-xl ${status.successBg} ${status.successBorder} border flex justify-between items-center`}>
               <span className={`text-xs ${colors.textSecondary} ${font.mono} uppercase`}>Valor que você recebe</span>
@@ -581,12 +602,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <select
             id="checkout-received-by"
             aria-label="Recebido por"
+            required
+            aria-invalid={!!errors.receivedBy}
+            aria-describedby={errors.receivedBy ? 'checkout-recipient-error' : undefined}
             value={receivedBy}
             onChange={(event) => {
               setReceivedBy(event.target.value);
               setErrors((prev) => ({ ...prev, receivedBy: undefined }));
             }}
-            className={`w-full ${colors.inputBg} border rounded-xl px-3 py-2.5 ${colors.text} focus:outline-none focus:border-[var(--color-input-focus)] ${
+            className={`w-full min-h-11 ${colors.inputBg} border rounded-xl px-3 py-2.5 ${colors.text} focus:outline-none focus:border-[var(--color-input-focus)] ${
               errors.receivedBy ? status.dangerBorder : colors.inputBorder
             }`}
           >
@@ -599,7 +623,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             ))}
           </select>
           {errors.receivedBy && (
-            <p className={`${status.danger} text-xs mt-1`}>{errors.receivedBy}</p>
+            <p id="checkout-recipient-error" role="alert" className={`${status.danger} text-sm mt-1`}>{errors.receivedBy}</p>
           )}
         </div>
       </div>

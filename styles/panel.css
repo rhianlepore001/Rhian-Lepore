@@ -1,0 +1,85 @@
+body[data-panel-active] {
+  --font-sans: var(--font-body);
+  --color-input-focus: var(--color-accent);
+  --color-focus-ring: var(--color-accent);
+  --color-accent-dim: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  --color-accent-border: color-mix(in srgb, var(--color-accent) 64%, transparent);
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 8%);
+  --shadow-card-mobile: var(--shadow-card);
+  --shadow-card-hover: 0 3px 8px rgb(0 0 0 / 12%);
+  --shadow-card-accent: var(--shadow-card);
+  --shadow-card-glow: var(--shadow-card);
+  --shadow-btn-primary: var(--shadow-card);
+  --shadow-lite-glass: var(--shadow-card);
+  --shadow-promax-glass: var(--shadow-card-hover);
+  --shadow-promax-depth: var(--shadow-card-hover);
+  --bg-gradient: var(--color-bg);
+}
+
+body[data-panel-active]::before {
+  content: none;
+  animation: none;
+}
+
+[data-mode="light"] body[data-panel-active] {
+  --color-on-accent: #fff;
+  --color-text-secondary: #403e47;
+  --color-text-muted: #514f59;
+  --color-input-border: #77747e;
+  --color-border-strong: #817e87;
+}
+
+[data-theme="barber"][data-mode="light"] body[data-panel-active] {
+  --color-bg: #f7f5f0;
+  --color-surface: #efeae0;
+  --color-accent: #805b0e;
+  --color-accent-hover: #694906;
+}
+
+[data-theme="beauty"][data-mode="light"] body[data-panel-active] {
+  --color-bg: #f9f8fb;
+  --color-surface: #efedf5;
+  --color-accent: #6d28d9;
+}
+
+[data-mode="dark"] body[data-panel-active] {
+  --color-card-elevated: var(--color-surface);
+  --color-modal-bg: var(--color-surface);
+  --color-on-accent: var(--color-bg);
+  --color-text-secondary: #d3ced8;
+  --color-text-muted: #bcb7c3;
+  --color-input-border: #8d8797;
+  --color-border-strong: #827e89;
+  --color-success: #55d8a3;
+  --color-info: #87beff;
+  --color-danger: #ff9a9a;
+}
+
+[data-theme="barber"][data-mode="dark"] body[data-panel-active] {
+  --color-bg: #11100e;
+  --color-card: #1b1916;
+  --color-surface: #28241f;
+  --color-accent: #d4ac54;
+}
+
+[data-theme="beauty"][data-mode="dark"] body[data-panel-active] {
+  --color-bg: #13111c;
+  --color-card: #1e1b2a;
+  --color-surface: #282536;
+  --color-accent: #b79afd;
+}
+
+[data-panel] {
+  scroll-padding-block: calc(var(--safe-top) + 5.5rem) calc(var(--safe-bottom) + 5rem);
+}
+
+body[data-panel-active] :where([data-panel], [role="dialog"], [role="menu"])
+  :is(button, a, input, select, summary, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+body[data-panel-active] :is(button, a):focus-visible.bg-theme-accent {
+  outline-color: var(--color-on-accent);
+  outline-offset: -4px;
+}

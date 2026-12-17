@@ -6,6 +6,8 @@ const state: {
   profile: Record<string, unknown> | null;
   settings: Record<string, unknown> | null;
 } = { profile: null, settings: null };
+const refetchSettings = vi.fn();
+const refetchProfile = vi.fn();
 const updateSettings = vi.fn().mockResolvedValue({});
 const updateProfile = vi.fn().mockResolvedValue({});
 const updateApproval = vi.fn().mockResolvedValue('saved');
@@ -15,9 +17,9 @@ const updateLeadMinutes = vi.fn().mockResolvedValue('saved');
 const updatePolicyText = vi.fn().mockResolvedValue('saved');
 
 vi.mock('../../hooks/useSettings', () => ({
-  useBusinessSettings: () => ({ data: state.settings }),
+  useBusinessSettings: () => ({ data: state.settings, refetch: refetchSettings }),
   useUpdateBusinessSettings: () => ({ mutateAsync: updateSettings }),
-  useProfileFields: () => ({ data: state.profile }),
+  useProfileFields: () => ({ data: state.profile, refetch: refetchProfile }),
   useUpdateProfileFields: () => ({ mutateAsync: updateProfile }),
   useUpdateOnlineBookingRequiresApproval: () => ({ mutateAsync: updateApproval }),
   useUpdateBookingLeadTimeMinutes: () => ({ mutateAsync: updateLeadMinutes }),
@@ -53,6 +55,7 @@ vi.mock('../../hooks/useBrutalTheme', () => ({
   useBrutalTheme: () => ({
     accent: { bgDim: '', border: '', text: '', bg: '' },
     colors: { text: '', textSecondary: '', textMuted: '', inputBg: '', border: '', divider: '' },
+    status: { danger: '', dangerBg: '' },
     classes: { label: 'label', input: 'input' },
   }),
 }));
@@ -67,6 +70,25 @@ describe('PublicBookingSettings — Aprovar agendamentos online', () => {
     vi.clearAllMocks();
     state.profile = { business_slug: 'corte-fino', business_name: 'Corte Fino', public_booking_enabled: true, booking_lead_time_hours: 2 };
     state.settings = { client_cancel_cutoff_hours: 2, cancellation_policy: 'flexible' };
+  });
+
+  it('não oferece o link durante ativação ou desativação ainda não salva', () => {
+    state.profile!.public_booking_enabled = false;
+    render(<PublicBookingSettings />);
+    fireEvent.click(screen.getByLabelText('Ativar Reservas Online'));
+    expect(screen.getByText(/Salve as alterações para ativar/)).toBeVisible();
+    expect(screen.queryByText('link')).toBeNull();
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('oferece nova tentativa sem mostrar controles quando o perfil não carrega', () => {
+    state.profile = null;
+    render(<PublicBookingSettings />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar');
+    expect(screen.queryByText('link')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(refetchSettings).toHaveBeenCalledOnce();
+    expect(refetchProfile).toHaveBeenCalledOnce();
   });
 
   it('sem a coluna (linha antiga) aparece ligado: manual é o padrão', () => {

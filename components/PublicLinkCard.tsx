@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { isReservedSiteSlug } from '../lib/establishment/model';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { useToast } from './ui/Toast';
 import { mapError } from '../utils/mapError';
-import { Link as LinkIcon, Copy, ExternalLink, Check, AlertTriangle, Loader2 } from 'lucide-react';
+import { Link as LinkIcon, Copy, Share2, ExternalLink, Check, AlertTriangle, Loader2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useBrutalTheme } from '../hooks/useBrutalTheme';
 import { useBusinessCopy } from '../hooks/useBusinessCopy';
+import { buildPublicBookingLink } from '../utils/publicBookingLink';
+import { copyTextToClipboard } from '../utils/clipboard';
 import { supabase } from '../lib/supabase';
 
 interface PublicLinkCardProps {
@@ -19,6 +21,11 @@ interface PublicLinkCardProps {
 export const PublicLinkCard: React.FC<PublicLinkCardProps> = ({ businessSlug, publicBookingEnabled = true, onSlugCreated }) => {
     const { user } = useAuth();
     const [copied, setCopied] = useState(false);
+    const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => {
+        if (resetTimer.current) clearTimeout(resetTimer.current);
+    }, []);
+
     const [slugInput, setSlugInput] = useState('');
     const [slugError, setSlugError] = useState<string | null>(null);
     const [slugAvailable, setSlugAvailable] = useState(false);
@@ -121,7 +128,7 @@ export const PublicLinkCard: React.FC<PublicLinkCardProps> = ({ businessSlug, pu
                         <AlertTriangle className={`w-6 h-6 ${accent.text} flex-shrink-0 mt-1`} />
                         <div className="flex-1">
                             <h3 className={`${colors.text} ${font.heading} text-lg uppercase mb-1`}>
-                                Configure seu Link de Agendamento
+                                Crie seu link de agendamento
                             </h3>
                             <p className={`${colors.textSecondary} text-sm`}>
                                 Crie um link personalizado para seus clientes agendarem online
@@ -130,15 +137,16 @@ export const PublicLinkCard: React.FC<PublicLinkCardProps> = ({ businessSlug, pu
                     </div>
 
                     <div className={`space-y-3 ${colors.surface} p-4 rounded-lg ${colors.border} border`}>
-                        <label className={`${colors.text} ${font.mono} text-sm block`}>
+                        <label htmlFor="booking-slug" className={`${colors.text} ${font.mono} text-sm block`}>
                             Escolha seu identificador único
                         </label>
 
                         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
-                            <span className={`${colors.textMuted} text-sm ${font.mono} whitespace-nowrap`}>
-                                {window.location.origin}/#/book/
+                            <span className={`${colors.textMuted} text-sm ${font.mono} break-all`}>
+                                {buildPublicBookingLink('')}
                             </span>
                             <input
+                                id="booking-slug"
                                 type="text"
                                 value={slugInput}
                                 onChange={handleSlugChange}
@@ -150,9 +158,9 @@ export const PublicLinkCard: React.FC<PublicLinkCardProps> = ({ businessSlug, pu
 
                         {slugInput && !slugError && (
                             <div className={`${colors.card} p-3 rounded ${colors.border} border`}>
-                                <p className={`text-xs ${colors.textMuted} mb-1`}>Preview do seu link:</p>
+                                <p className={`text-xs ${colors.textMuted} mb-1`}>Prévia do link</p>
                                 <code className={`text-sm ${accent.text} ${font.mono} break-all`}>
-                                    {window.location.origin}/#/book/{slugInput}
+                                    {buildPublicBookingLink(slugInput)}
                                 </code>
                             </div>
                         )}
@@ -165,8 +173,8 @@ export const PublicLinkCard: React.FC<PublicLinkCardProps> = ({ businessSlug, pu
                         )}
 
                         {slugError && !checkingAvailability && (
-                            <p className={`${status.danger} text-sm flex items-center gap-2`}>
-                                <span>❌</span> {slugError}
+                            <p role="alert" className={`${status.danger} text-sm flex items-center gap-2`}>
+                                {slugError}
                             </p>
                         )}
 
@@ -185,7 +193,7 @@ export const PublicLinkCard: React.FC<PublicLinkCardProps> = ({ businessSlug, pu
                             loading={saving}
                             icon={!saving ? <LinkIcon className="w-4 h-4" /> : undefined}
                         >
-                            {saving ? 'Salvando...' : 'Criar Link'}
+                            {saving ? 'Salvando...' : 'Criar link'}
                         </Button>
 
                         <p className={`text-xs ${colors.textMuted} text-center`}>
@@ -197,53 +205,30 @@ export const PublicLinkCard: React.FC<PublicLinkCardProps> = ({ businessSlug, pu
         );
     }
 
-    const publicLink = `${window.location.origin}/#/book/${businessSlug}`;
+    const publicLink = buildPublicBookingLink(businessSlug);
 
     const handleCopy = async () => {
-        if (navigator.share && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-            try {
-                await navigator.share({
-                    title: 'Meu Link de Agendamento - AgendiX',
-                    text: 'Agende seu horário online:',
-                    url: publicLink
-                });
-                markBookingStepDone();
-                return;
-            } catch (error) {
-                // Erro ao compartilhar
-            }
+        if (!await copyTextToClipboard(publicLink)) {
+            showToast('Não foi possível copiar. Selecione o endereço e copie manualmente.', 'error');
+            return;
         }
+        setCopied(true);
+        if (resetTimer.current) clearTimeout(resetTimer.current);
+        resetTimer.current = setTimeout(() => setCopied(false), 2000);
+        markBookingStepDone();
+        showToast('Link copiado.', 'success');
+    };
 
+    const handleShare = async () => {
         try {
-            if (navigator.clipboard && window.isSecureContext) {
-                await navigator.clipboard.writeText(publicLink);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-                markBookingStepDone();
-            } else {
-                throw new Error('Clipboard API unavailable');
+            await navigator.share({ title: 'Agende seu horário', url: publicLink });
+        } catch (error) {
+            if ((error as Error)?.name !== 'AbortError') {
+                showToast('Não foi possível compartilhar. Use Copiar link.', 'error');
             }
-        } catch (err) {
-            try {
-                const textArea = document.createElement("textarea");
-                textArea.value = publicLink;
-                textArea.style.position = "fixed";
-                textArea.style.left = "-9999px";
-                textArea.style.top = "0";
-                document.body.appendChild(textArea);
-                textArea.focus();
-                textArea.select();
-                const successful = document.execCommand('copy');
-                document.body.removeChild(textArea);
-                if (successful) {
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                    markBookingStepDone();
-                }
-            } catch (fallbackErr) {
-                console.error('Fallback copy failed', fallbackErr);
-            }
+            return;
         }
+        markBookingStepDone();
     };
 
     if (!publicBookingEnabled) {
@@ -254,9 +239,9 @@ export const PublicLinkCard: React.FC<PublicLinkCardProps> = ({ businessSlug, pu
                         <AlertTriangle className={`w-6 h-6 ${accent.text}`} />
                     </div>
                     <div>
-                        <h3 className={`${colors.text} ${font.heading} text-lg uppercase mb-1`}>Agendamento Público Desativado</h3>
+                        <h3 className={`${colors.text} ${font.heading} text-lg uppercase mb-1`}>Reservas online desativadas</h3>
                         <p className={`${colors.textSecondary} text-sm`}>
-                            Ative o agendamento público acima para permitir que clientes agendem através do seu link.
+                            Ative as reservas online abaixo e salve as alterações para compartilhar o link.
                         </p>
                     </div>
                 </div>
@@ -266,37 +251,36 @@ export const PublicLinkCard: React.FC<PublicLinkCardProps> = ({ businessSlug, pu
 
     return (
         <Card variant="outlined" className="mb-6">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="flex items-start gap-4">
-                    <div className={`p-3 ${accent.bgDim} rounded-lg`}>
-                        <LinkIcon className={`w-6 h-6 ${accent.text}`} />
-                    </div>
-                    <div>
-                        <h3 className={`${colors.text} ${font.heading} text-lg uppercase mb-1`}>Seu Link de Agendamento</h3>
-                        <p className={`${colors.textSecondary} text-sm mb-3`}>Compartilhe este link com seus clientes para agendamentos online.</p>
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <code className={`${colors.surface} ${colors.border} border rounded-lg px-3 py-2 ${accent.text} text-sm ${font.mono} break-all`}>
-                                {publicLink}
-                            </code>
-                            <Button
-                                variant="primary"
-                                size="sm"
-                                onClick={handleCopy}
-                                icon={copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                            >
-                                {copied ? 'Copiado!' : 'Copiar'}
-                            </Button>
-                            <a
-                                href={publicLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className={`flex items-center gap-2 px-4 py-2 ${colors.surfaceHover} ${colors.border} border ${colors.text} text-sm font-bold uppercase tracking-wider transition-all rounded-lg`}
-                            >
-                                <ExternalLink className="w-4 h-4" />
-                                Visualizar
-                            </a>
-                        </div>
-                    </div>
+            <div className="space-y-3">
+                <h3 className={`flex items-center gap-2 ${colors.text} ${font.heading} text-lg`}>
+                    <LinkIcon className={`w-5 h-5 shrink-0 ${accent.text}`} aria-hidden="true" />
+                    Link de agendamento
+                </h3>
+                <code className={`block select-all ${colors.surface} ${colors.border} border rounded-lg px-3 py-2 ${colors.text} text-sm ${font.mono} break-all`}>
+                    {publicLink}
+                </code>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        variant="primary"
+                        onClick={handleCopy}
+                        icon={copied ? <Check /> : <Copy />}
+                    >
+                        {copied ? 'Link copiado' : 'Copiar link'}
+                    </Button>
+                    {typeof navigator.share === 'function' && (
+                        <Button variant="secondary" onClick={handleShare} icon={<Share2 />}>
+                            Compartilhar
+                        </Button>
+                    )}
+                    <a
+                        href={publicLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`flex items-center justify-center gap-2 min-h-12 md:min-h-11 px-3 py-2 ${colors.surfaceHover} ${colors.border} border ${colors.text} text-sm font-semibold rounded-lg`}
+                    >
+                        <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                        Visualizar<span className="sr-only"> em nova aba</span>
+                    </a>
                 </div>
             </div>
         </Card>

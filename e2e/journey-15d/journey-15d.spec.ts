@@ -78,7 +78,7 @@ test('D1–D15 — cenários mock e smoke de superfícies', async ({ page, conte
     await run('D05-criar-atendimento', 5, 'Cria atendimento pela UI e persiste no mock', async () => {
       await page.goto(agendaUrl(BASE, 5));
       await page.locator('#btn-new-appointment').click();
-      await page.getByTestId('agenda-choice-new-appointment').click();
+      await expect(page.getByRole('heading', { name: 'Escolha o cliente' })).toBeVisible();
       await page.getByRole('button', { name: /Buscar cliente/i }).click();
       await page.getByText('Cliente Journey', { exact: true }).click();
       await page.getByRole('button', { name: 'Continuar', exact: true }).click();

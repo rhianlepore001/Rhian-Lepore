@@ -38,6 +38,7 @@ export const Sidebar: React.FC = () => {
     return (
       <Link
         key={path}
+        aria-current={isActive ? 'page' : undefined}
         to={path}
         onClick={(e) => {
           // Impede o <a href="#..."> de mudar o hash fora do React Router
@@ -46,7 +47,7 @@ export const Sidebar: React.FC = () => {
           goTo(path);
         }}
         className={`
-          ${classes.sidebarItem}
+          min-h-11 ${classes.sidebarItem}
           ${isActive ? classes.sidebarItemActive : classes.sidebarItemInactive}
           ${isActive ? '' : colors.border}
         `}
@@ -80,7 +81,6 @@ export const Sidebar: React.FC = () => {
         {/* Header mobile */}
         <div className={`h-16 flex items-center justify-between px-6 md:hidden border-b ${colors.divider} ${colors.card}`}>
           <div className="relative group">
-            <div className={`absolute -inset-2 ${accent.bgDim} blur-xl rounded-full opacity-60`} />
             <div className="relative flex items-center gap-2.5">
               <img
                 src={isLight ? "/img/logo-agendix-light-256.webp" : "/img/logo-agendix-icon-256.webp"}
@@ -103,9 +103,9 @@ export const Sidebar: React.FC = () => {
               e.preventDefault();
               goTo('/');
             }}
-            className="relative flex items-center hover:opacity-80 transition-opacity group"
+            aria-label="AgendiX, início"
+            className="relative flex min-h-11 items-center hover:opacity-80 transition-opacity group"
           >
-            <div className={`absolute -inset-3 ${accent.bgDim} blur-xl rounded-full opacity-50 group-hover:opacity-100 transition-opacity duration-500`} />
             <div className="relative flex items-center gap-3">
               <img
                 src={isLight ? "/img/logo-agendix-light-256.webp" : "/img/logo-agendix-icon-256.webp"}
@@ -118,7 +118,7 @@ export const Sidebar: React.FC = () => {
         </div>
 
         {/* Navigation — agrupada por seção (Operação / Crescimento / Sistema) */}
-        <nav className="flex-1 py-3 overflow-y-auto space-y-1 px-3">
+        <nav aria-label="Navegação principal" className="flex-1 py-3 overflow-y-auto space-y-1 px-3">
           {['Operação', 'Crescimento', 'Sistema'].map((group) => {
             const groupItems = visibleItems.filter((item) => (item.group ?? 'Operação') === group);
             if (groupItems.length === 0) return null;
@@ -143,7 +143,7 @@ export const Sidebar: React.FC = () => {
               navigate('/login', { replace: true });
               closeSidebar();
             }}
-            className={`w-full group flex items-center px-4 py-2.5 text-sm font-sans font-medium ${colors.textMuted} hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] rounded-xl border border-transparent hover:border-[var(--color-danger-border)] transition-all duration-200`}
+            className={`w-full min-h-11 group flex items-center px-4 py-2.5 text-sm font-sans font-medium ${colors.textMuted} hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] rounded-xl border border-transparent hover:border-[var(--color-danger-border)] transition-all duration-200`}
           >
             <LogOut className={`w-5 h-5 mr-3 transition-colors ${colors.textMuted} group-hover:text-[var(--color-danger)]`} />
             Sair

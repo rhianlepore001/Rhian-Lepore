@@ -14,6 +14,9 @@ export interface WizardProps {
     /** Chamado após criar; `created` identifica o agendamento para a agenda focar nele. */
     onSuccess: (date: Date, created?: { id?: string; professionalId: string }) => void;
     initialDate?: Date;
+    onBlockSlot?: () => void;
+    initialClientId?: string;
+    initialServiceId?: string;
     /** Pré-seleção ao abrir a partir da grade da Agenda */
     initialProfessionalId?: string;
     initialTime?: string;

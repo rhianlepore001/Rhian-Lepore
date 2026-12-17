@@ -38,18 +38,13 @@ export const StepTeam: React.FC<StepTeamProps> = ({ onNext, onBack, accentColor 
     return (
         <div className="space-y-6">
             <div className="bg-[var(--color-card)]/50 rounded-lg p-4 border border-[var(--color-border)]">
-                <p className="text-[var(--color-text-muted)] text-sm mb-4">
-                    Adicione os profissionais que trabalham com você. Se você também atende clientes, adicione seu perfil de profissional aqui.
-                </p>
-
                 {loading ? (
                     <div className="text-center py-4 text-[var(--color-text-muted)]">Carregando...</div>
                 ) : members.length === 0 ? (
-                    <div className="text-center py-10 px-6 border-2 border-dashed border-[var(--color-border)] rounded-xl bg-black/20">
-                        <Users className="w-10 h-10 text-[var(--color-text-muted)] mx-auto mb-4" />
-                        <h4 className="text-[var(--color-text)] font-bold mb-2">Quem fará os atendimentos?</h4>
-                        <p className="text-[var(--color-text-muted)] text-sm mb-6 max-w-xs mx-auto">
-                            O sistema precisa de pelo menos um profissional para gerar sua agenda e link de agendamento.
+                    <div className="rounded-xl bg-[var(--color-card)] p-2 text-center">
+                        <Users className="mx-auto mb-3 h-8 w-8 text-[var(--color-text)]" aria-hidden="true" />
+                        <p className="mx-auto mb-4 max-w-xs text-sm text-[var(--color-text)]">
+                            Se você trabalha só, cadastre seu próprio perfil. Você pode adicionar outras pessoas depois.
                         </p>
 
                         <div className="flex flex-col gap-3">
@@ -61,7 +56,7 @@ export const StepTeam: React.FC<StepTeamProps> = ({ onNext, onBack, accentColor 
                                 id="wizard-add-team"
                                 className="w-full py-3 px-4 font-bold rounded-lg transition-all flex items-center justify-center gap-2 bg-theme-accent text-[var(--color-on-accent)] hover:brightness-110 shadow-[var(--shadow-btn-primary)]"
                             >
-                                Sou eu quem atende (Dono + Profissional)
+                                Sou eu quem atende
                             </button>
 
                             <button
@@ -69,7 +64,7 @@ export const StepTeam: React.FC<StepTeamProps> = ({ onNext, onBack, accentColor 
                                     setIsOwnerMode(false);
                                     setIsModalOpen(true);
                                 }}
-                                className="w-full py-3 px-4 bg-transparent border border-[var(--color-border)] text-[var(--color-text-muted)] font-bold rounded-lg hover:bg-[var(--color-card)] hover:text-[var(--color-text)] transition-colors"
+                                className="w-full py-3 px-4 bg-transparent border border-[var(--color-border)] text-[var(--color-text)] font-bold rounded-lg hover:bg-[var(--color-card)] hover:text-[var(--color-text)] transition-colors"
                             >
                                 Tenho uma equipe
                             </button>

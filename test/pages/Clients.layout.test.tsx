@@ -131,3 +131,32 @@ it('sincroniza o filtro selecionado quando ?filter= muda na URL', async () => {
   });
 });
 
+
+it('navega pelas abas com o teclado e retorna à busca ao limpar filtros', async () => {
+  render(<MemoryRouter initialEntries={['/clientes?filter=VIP&search=inexistente']}><Clients /></MemoryRouter>);
+  const reset = await screen.findByRole('button', { name: 'Limpar filtros' });
+  fireEvent.click(reset);
+  expect(screen.getByRole('searchbox')).toHaveFocus();
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+  const all = screen.getByRole('tab', { name: 'Todos' });
+  fireEvent.keyDown(all, { key: 'ArrowRight' });
+  const vip = screen.getByRole('tab', { name: 'VIP' });
+  expect(vip).toHaveFocus();
+  expect(vip).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tabpanel', { name: 'VIP' })).toHaveAttribute('id', vip.getAttribute('aria-controls'));
+  expect(screen.getByRole('link', { name: 'Fernanda Carvalho' })).toBeVisible();
+  fireEvent.keyDown(vip, { key: 'Home' });
+  expect(all).toHaveFocus();
+});
+
+it('remove a busca e o filtro quando a URL volta ao cadastro completo', async () => {
+  render(<MemoryRouter initialEntries={['/clientes?filter=Novos&search=exemplo']}>
+    <Link to="/clientes">Listar todos</Link>
+    <Clients />
+  </MemoryRouter>);
+  await screen.findByRole('button', { name: 'Limpar filtros' });
+  fireEvent.click(screen.getByRole('link', { name: 'Listar todos' }));
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+  expect(screen.getByRole('tab', { name: 'Todos' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('link', { name: 'Fernanda Carvalho' })).toBeVisible();
+});

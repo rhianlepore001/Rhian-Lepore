@@ -18,7 +18,8 @@ const AUTH = {
 
 const deleteMutate = vi.fn();
 
-const { mockOverview } = vi.hoisted(() => ({
+const { mockOverview, mockHistory } = vi.hoisted(() => ({
+  mockHistory: vi.fn(),
   mockOverview: vi.fn(),
 }));
 
@@ -27,7 +28,7 @@ vi.mock('@/contexts/AuthContext', () => ({
 }));
 
 vi.mock('@/hooks/useFinance', () => ({
-  useMonthlyHistory: () => ({ data: [], refetch: vi.fn() }),
+  useMonthlyHistory: () => mockHistory(),
   useFinanceDropdowns: () => ({ data: { services: [], clients: [], professionals: [] } }),
   useDeleteFinanceTransaction: () => ({ mutateAsync: deleteMutate, isPending: false }),
   useMarkExpenseAsPaid: () => ({ mutateAsync: vi.fn() }),
@@ -54,7 +55,7 @@ vi.mock('@/services/queue', () => ({
 vi.mock('@/components/HelpButtons', () => ({ InfoButton: () => null }));
 vi.mock('@/components/CommissionsManagement', () => ({ CommissionsManagement: () => null }));
 vi.mock('@/components/finance/FinanceCashflowChart', () => ({ FinanceCashflowChart: () => null }));
-vi.mock('@/components/MonthlyHistory', () => ({ MonthlyHistory: () => null }));
+vi.mock('@/components/MonthlyHistory', () => ({ MonthlyHistory: () => <p>Histórico carregado</p> }));
 vi.mock('@/hooks/useTenantLocale', () => ({
   useTenantLocale: () => ({ region: 'BR', currencyRegion: 'BR', currencySymbol: 'R$' }),
 }));
@@ -71,9 +72,9 @@ function stats(transactions: unknown[]) {
   };
 }
 
-function mount() {
+function mount(route = '/financeiro') {
   return render(
-    <MemoryRouter initialEntries={['/financeiro']}>
+    <MemoryRouter initialEntries={[route]}>
       <ToastProvider>
         <Finance />
       </ToastProvider>
@@ -84,6 +85,7 @@ function mount() {
 describe('Finance — exclusão', () => {
   beforeEach(() => {
     AUTH.role = 'owner';
+    mockHistory.mockReturnValue({ data: [], refetch: vi.fn() });
     AUTH.user = { id: 'owner-1' };
     deleteMutate.mockReset().mockResolvedValue({ ok: true, kind: 'manual' });
     const nowIso = new Date().toISOString();
@@ -127,6 +129,37 @@ describe('Finance — exclusão', () => {
       error: null,
       refetch: vi.fn(),
     });
+  });
+
+  it('distingue erro do histórico vazio e permite tentar de novo', () => {
+    const refetch = vi.fn();
+    mockHistory.mockReturnValue({ isError: true, refetch });
+    mount('/financeiro?tab=history');
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar o histórico');
+    expect(screen.queryByText('Histórico carregado')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it('distingue a primeira carga da atualização do histórico', () => {
+    mockHistory.mockReturnValue({ isPending: true, refetch: vi.fn() });
+    const first = mount('/financeiro?tab=history');
+    expect(screen.getByText('Carregando histórico…')).toBeVisible();
+    expect(screen.queryByText('Histórico carregado')).toBeNull();
+    first.unmount();
+    mockHistory.mockReturnValue({ data: [], isFetching: true, refetch: vi.fn() });
+    mount('/financeiro?tab=history');
+    expect(screen.getByText('Atualizando histórico…')).toBeVisible();
+    expect(screen.getByText('Histórico carregado')).toBeVisible();
+  });
+
+  it('abre detalhes pelo botão da coluna de serviço sem aninhar excluir', () => {
+    mount();
+    const button = screen.getByRole('button', { name: /Corte.*Ver detalhes/ });
+    expect(button.closest('tr')).not.toHaveAttribute('role', 'button');
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Detalhes da entrada');
+    expect(deleteMutate).not.toHaveBeenCalled();
   });
 
   it('dono vê Excluir e a confirmação do serviço', async () => {

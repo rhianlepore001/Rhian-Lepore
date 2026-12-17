@@ -218,6 +218,19 @@ export function createDemoClient() {
       case 'get_full_dates_v2': case 'get_full_dates': case 'get_active_booking_by_phone': case 'get_public_client_by_phone': case 'get_client_booking_cancellations': data = []; break;
       case 'get_available_slots_v2': case 'get_available_slots': data = demoSlots(t, args); break;
       case 'get_first_available_professional': data = t.team_members[0].id; break;
+      case 'reschedule_appointment': {
+        const appointment = t.appointments.find(row => row.id === args.p_appointment_id);
+        const professional = t.team_members.find(row => row.id === args.p_new_professional_id);
+        if (!appointment || !['Pending', 'Confirmed'].includes(appointment.status) || !professional || !Number.isFinite(Date.parse(args.p_new_time))) {
+          return unsupported('remarcação inválida');
+        }
+        const booking = t.public_bookings.find(row => row.id === appointment.public_booking_id);
+        const changes = { appointment_time: args.p_new_time, professional_id: professional.id };
+        Object.assign(appointment, changes);
+        if (booking) Object.assign(booking, changes);
+        data = { success: true };
+        break;
+      }
       case 'create_secure_booking': {
         const service = t.services.filter(s => (args.p_service_ids ?? []).includes(s.id));
         let client = t.clients.find(c => c.id === args.p_client_id);

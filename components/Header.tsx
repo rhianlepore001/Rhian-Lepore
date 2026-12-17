@@ -31,6 +31,7 @@ export const Header: React.FC = () => {
   const notificationsRef = useRef<HTMLDivElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
+  const notificationsButtonRef = useRef<HTMLButtonElement>(null);
 
   const closeProfile = () => {
     setShowProfileModal(false);
@@ -53,11 +54,21 @@ export const Header: React.FC = () => {
       }
     };
 
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (showProfileMenu) profileButtonRef.current?.focus();
+      if (showNotifications) notificationsButtonRef.current?.focus();
+      setShowNotifications(false);
+      setShowProfileMenu(false);
+    };
+
     if (showNotifications || showProfileMenu) {
+      document.addEventListener('keydown', handleEscape);
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
     };
   }, [showNotifications, showProfileMenu]);
 
@@ -89,7 +100,7 @@ export const Header: React.FC = () => {
 
           <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1 overflow-hidden">
             {isSettingsRoute ? (
-              <Link to="/" className="flex items-center gap-3 group hover:opacity-90 transition-all ml-1 md:ml-0 min-w-0" title="Voltar ao início">
+              <Link to="/" aria-label="Voltar ao início" className="flex min-h-11 items-center gap-3 group hover:opacity-90 transition-all ml-1 md:ml-0 min-w-0" title="Voltar ao início">
                 <ArrowLeft className={`w-5 h-5 shrink-0 ${accent.text} opacity-70 group-hover:opacity-100 transition-all duration-300 group-hover:-translate-x-1`} />
                 {/* Marca recortada e leve (96 px, ~6–16 KB) por modo de cor. O PNG antigo de 1024 px
                     tinha o desenho branco e deslocado + halo com blur: no claro virava um borrão. */}
@@ -101,7 +112,7 @@ export const Header: React.FC = () => {
                   decoding="async"
                   className="h-7 w-7 shrink-0 object-contain"
                 />
-                <span className={`font-heading text-base font-bold tracking-tight leading-none ${colors.text}`}>AgendiX</span>
+                <span className={`hidden sm:inline font-heading text-base font-bold tracking-tight leading-none ${colors.text}`}>AgendiX</span>
               </Link>
             ) : (
               <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
@@ -177,7 +188,8 @@ export const Header: React.FC = () => {
             <div className="relative" ref={notificationsRef}>
               <button
                 id="header-notifications-btn"
-                onClick={() => setShowNotifications(!showNotifications)}
+                ref={notificationsButtonRef}
+                onClick={() => { setShowProfileMenu(false); setShowNotifications(!showNotifications); }}
                 className="relative p-1.5 h-11 w-11 inline-flex items-center justify-center hover:bg-theme-surface rounded-lg border border-transparent hover:border-[var(--color-divider)] transition-colors"
                 aria-label={unreadCount > 0 ? `Abrir notificações, ${unreadLabel}` : 'Abrir notificações'}
                 aria-expanded={showNotifications}
@@ -210,16 +222,14 @@ export const Header: React.FC = () => {
               )}
             </div>
 
-            <div className="hidden sm:block">
-              <BugReportButton />
-            </div>
+            <BugReportButton />
 
             {/* Profile Dropdown */}
             <div className="relative" ref={profileMenuRef}>
               <button
                 id="header-profile-btn"
                 ref={profileButtonRef}
-                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                onClick={() => { setShowNotifications(false); setShowProfileMenu(!showProfileMenu); }}
                 aria-expanded={showProfileMenu}
                 className={`inline-flex items-center justify-center gap-3 h-11 w-11 md:h-auto md:w-auto md:min-h-[44px] pl-0 md:pl-6 md:border-l-2 ${colors.divider} hover:opacity-80 transition-opacity`}
               >
@@ -247,7 +257,7 @@ export const Header: React.FC = () => {
                     onClick={() => { setShowProfileModal(true); setShowProfileMenu(false); }}
                     className={`w-full text-left px-4 py-3 text-sm ${colors.text} hover:bg-[var(--color-card-hover)] flex items-center gap-2`}
                   >
-                    <UserIcon className="w-4 h-4" /> Meu Perfil
+                    <UserIcon className="w-4 h-4" /> Meu perfil
                   </button>
                   {role !== 'staff' && (
                     <button

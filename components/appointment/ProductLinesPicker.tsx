@@ -92,6 +92,7 @@ export const ProductLinesPicker: React.FC<ProductLinesPickerProps> = ({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="min-w-11 md:!min-h-11"
                   onClick={() => setQty(product.id, qty - 1, product.stock_quantity)}
                   disabled={qty <= 0}
                   aria-label={`Diminuir ${product.name}`}
@@ -104,6 +105,7 @@ export const ProductLinesPicker: React.FC<ProductLinesPickerProps> = ({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="min-w-11 md:!min-h-11"
                   onClick={() => setQty(product.id, qty + 1, product.stock_quantity)}
                   disabled={qty >= product.stock_quantity}
                   aria-label={`Aumentar ${product.name}`}

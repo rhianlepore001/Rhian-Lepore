@@ -39,7 +39,7 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
     // só com "Todos" não ajuda — não renderiza.
     if (!categories || categories.length === 0) return null;
 
-    const chipBase = 'px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-colors border';
+    const chipBase = 'min-h-11 px-3.5 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors border';
     const chipActive = 'bg-theme-accent text-[var(--color-on-accent)] border-theme-accent';
     const chipInactive = 'bg-[var(--color-card-hover)] text-theme-textSecondary border-transparent hover:bg-[var(--color-divider)] hover:text-theme-text';
 

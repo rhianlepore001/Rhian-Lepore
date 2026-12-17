@@ -242,7 +242,7 @@ export const FinanceCashflowChart = memo(function FinanceCashflowChart({
           width="100%"
           height={svgH}
           viewBox={`0 0 ${svgW} ${svgH}`}
-          role="img"
+          role="group"
           aria-label={aria}
           data-testid="finance-cashflow-svg"
           style={{ display: 'block' }}
@@ -323,7 +323,7 @@ export const FinanceCashflowChart = memo(function FinanceCashflowChart({
               onPointerEnter={mode === 'day' ? activateFromTarget : undefined}
               onFocus={activateFromTarget}
               onKeyDown={onKey}
-              style={{ outline: 'none', cursor: 'pointer' }}
+              className="cursor-pointer focus-visible:stroke-[var(--color-focus-ring)] focus-visible:stroke-2"
             />
           ))}
         </svg>

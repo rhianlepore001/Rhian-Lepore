@@ -20,6 +20,7 @@ export interface AgendaDayScrollerTheme {
 
 export interface AgendaDayScrollerProps extends AgendaDayScrollerTheme {
   selectedDate: Date;
+  today?: Date;
   onSelectDate: (date: Date) => void;
   /** Dias antes/depois do início da semana selecionada (default 21 ≈ 3 semanas). */
   rangeDays?: number;
@@ -75,6 +76,7 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
   onSelectDate,
   colors,
   accent,
+  today = new Date(),
   rangeDays = 21,
 }) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -133,7 +135,7 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
     return raw.charAt(0).toUpperCase() + raw.slice(1);
   }, [selectedDate]);
 
-  const isSelectedToday = isSameCalendarDay(selectedDate, new Date());
+  const isSelectedToday = isSameCalendarDay(selectedDate, today);
 
   const closeMonthPicker = useCallback(() => {
     setMonthOpen(false);
@@ -142,13 +144,13 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
 
   const jumpToMonth = useCallback((month: number, year: number) => {
     setMonthOpen(false);
-    onSelectDate(resolveMonthJump(month, year));
-  }, [onSelectDate]);
+    onSelectDate(resolveMonthJump(month, year, today));
+  }, [onSelectDate, today]);
 
   const jumpToToday = useCallback(() => {
     setMonthOpen(false);
-    onSelectDate(startOfDay(new Date()));
-  }, [onSelectDate]);
+    onSelectDate(startOfDay(today));
+  }, [onSelectDate, today]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse') return;
@@ -162,7 +164,7 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
       pointerId: e.pointerId,
     };
     setIsDragging(true);
-    root.setPointerCapture(e.pointerId);
+
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -170,7 +172,10 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
     const root = scrollerRef.current;
     if (!drag.active || !root || e.pointerType !== 'mouse') return;
     const dx = e.clientX - drag.startX;
-    if (Math.abs(dx) > 4) drag.moved = true;
+    if (!drag.moved && Math.abs(dx) > 4) {
+      drag.moved = true;
+      root.setPointerCapture(e.pointerId);
+    }
     root.scrollLeft = drag.scrollLeft - dx;
   };
 
@@ -205,12 +210,13 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
     e.preventDefault();
     const next = startOfDay(selectedDate);
     next.setDate(next.getDate() + (e.key === 'ArrowRight' ? 1 : -1));
+    scrollerRef.current?.querySelector<HTMLButtonElement>(`[data-day="${formatLocalDateString(next)}"]`)?.focus({ preventScroll: true });
     onSelectDate(next);
   };
 
   return (
     <div data-testid="agenda-day-scroller" className="relative">
-      <div className="mb-1 flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-2 min-w-0">
         <button
           ref={monthBtnRef}
           type="button"
@@ -220,7 +226,7 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
           aria-controls={monthOpen ? pickerId : undefined}
           onClick={() => setMonthOpen((v) => !v)}
           className={[
-            'inline-flex max-w-full items-center gap-1.5 rounded-xl px-1.5 py-1 -ml-1.5',
+            'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl px-1.5 py-1 -ml-1.5',
             'text-sm font-heading tracking-wide transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
             'focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]',
@@ -241,7 +247,7 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
             data-testid="agenda-hoje-chip"
             onClick={jumpToToday}
             className={[
-              'inline-flex shrink-0 items-center min-h-[32px] px-2.5 text-xs font-semibold rounded-full border',
+              'inline-flex shrink-0 items-center min-h-11 px-2.5 text-xs font-semibold rounded-full border',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]',
               'focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]',
               colors.border,
@@ -273,7 +279,6 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
           role="listbox"
           aria-label="Calendário de dias"
           aria-orientation="horizontal"
-          tabIndex={0}
           onKeyDown={handleKeyNav}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -291,7 +296,7 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
           {days.map((d) => {
             const key = formatLocalDateString(d);
             const isSelected = key === selectedKey;
-            const isToday = d.toDateString() === new Date().toDateString();
+            const isToday = isSameCalendarDay(d, today);
             const dayName = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
             const dayNum = d.getDate();
             const isMonthStart = dayNum === 1;
@@ -302,12 +307,13 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
                 type="button"
                 role="option"
                 aria-selected={isSelected}
+                tabIndex={isSelected ? 0 : -1}
                 data-day={key}
                 data-testid={isSelected ? 'agenda-day-selected' : undefined}
                 onClick={() => handleDayClick(d)}
                 className={[
                   'snap-start shrink-0 flex flex-col items-center justify-center',
-                  'w-11 h-14 rounded-2xl border transition-[transform,background-color,color,box-shadow,border-color] duration-200',
+                  'w-11 h-12 rounded-xl border transition-[transform,background-color,color,box-shadow,border-color] duration-200',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]',
                   isSelected
                     ? `${accent.bg} text-[var(--color-on-accent)] border-transparent shadow-[var(--shadow-card-accent)] scale-[1.02]`
@@ -315,7 +321,7 @@ export const AgendaDayScroller: React.FC<AgendaDayScrollerProps> = ({
                   !isSelected && isToday ? `ring-1 ring-current ${accent.text}` : '',
                 ].join(' ')}
               >
-                <span className="text-xs font-medium capitalize leading-none mb-1.5 opacity-90">
+                <span className="text-xs font-medium capitalize leading-none mb-1">
                   {dayName}
                 </span>
                 <span

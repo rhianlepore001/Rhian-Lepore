@@ -28,6 +28,12 @@ interface BugReportModalProps {
   capturedContext?: BugContext | null;
 }
 
+function manualReportContext(context: BugContext): BugContext {
+  const section = context.hash.match(/^#\/([a-z-]+)(?=[/?#]|$)/i)?.[1];
+  const hash = section ? `#/${section}` : '#/';
+  return { ...context, route: hash, pathname: '/', search: '', hash, url: window.location.origin + '/' + hash, consoleErrors: [] };
+}
+
 const TITLES: Record<'bug' | 'idea' | 'question', string> = {
   bug: 'Reportar problema',
   idea: 'Sugerir melhoria',
@@ -37,7 +43,7 @@ const TITLES: Record<'bug' | 'idea' | 'question', string> = {
 const PLACEHOLDERS: Record<'bug' | 'idea' | 'question', string> = {
   bug: 'Descreva o que aconteceu (opcional): o que você fez, o que esperava e o que ocorreu de errado.',
   idea: 'Descreva sua ideia de melhoria (opcional): qual problema ela resolve e como imaginaria funcionar.',
-  question: 'Escreva sua dúvida (opcional) e enviaremos junto com o print da tela.',
+  question: 'Escreva sua dúvida (opcional).',
 };
 
 export const BugReportModal: React.FC<BugReportModalProps> = ({
@@ -59,6 +65,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   const [context, setContext] = useState<BugContext | null>(capturedContext ?? null);
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [includeImage, setIncludeImage] = useState(false);
   const annotatorRef = useRef<ScreenshotAnnotatorRef>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -111,7 +118,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
     }
     setSubmitting(true);
 
-    const annotatedScreenshot = annotatorRef.current?.getAnnotatedDataUrl() ?? screenshot;
+    const annotatedScreenshot = includeImage && screenshot ? annotatorRef.current?.getAnnotatedDataUrl() ?? screenshot : null;
 
     let screenshotPath: string | null = null;
     if (annotatedScreenshot) {
@@ -132,7 +139,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
       userId: user.id,
       type: inferType(reportType),
       description: description.trim() || null,
-      context: context ?? captureContext(),
+      context: manualReportContext(context ?? captureContext()),
       screenshotPath,
     });
     setSubmitting(false);
@@ -142,9 +149,9 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
     }
     showToast('Report enviado com sucesso. Obrigado pelo feedback!', 'success');
     onClose();
-  }, [user, companyId, screenshot, reportType, description, context, showToast, onClose]);
+  }, [user, companyId, includeImage, screenshot, reportType, description, context, showToast, onClose]);
 
-  const okContext = context ?? captureContext();
+  const okContext = manualReportContext(context ?? captureContext());
   const contextRows: Array<{ label: string; value: string }> = [
     { label: 'Rota', value: okContext.route || okContext.pathname || '—' },
     { label: 'Tela', value: `${okContext.viewportWidth}×${okContext.viewportHeight}px` },
@@ -202,7 +209,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
 
           <div className="flex-1 overflow-y-auto p-5 md:p-6 space-y-5">
             <div>
-              <span className={`block mb-2 ${classes.label}`}>Print da tela</span>
+              <span className={`block mb-2 ${classes.label}`}>Print da tela (prévia local)</span>
               <div
                 className={[
                   'w-full aspect-video flex items-center justify-center overflow-hidden border',
@@ -239,6 +246,13 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
                   </span>
                 )}
               </div>
+              {screenshot && (
+                <label className={`mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm ${colors.text}`}>
+                  <input type="checkbox" className="h-5 w-5 shrink-0" checked={includeImage}
+                    onChange={event => setIncludeImage(event.target.checked)} disabled={submitting} />
+                  Enviar esta imagem ao suporte. Confira se há dados de clientes ou valores visíveis.
+                </label>
+              )}
               <input
                 ref={fileInputRef}
                 type="file"

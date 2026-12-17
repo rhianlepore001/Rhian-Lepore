@@ -112,9 +112,9 @@ export const AgendaPublicBookings: React.FC<AgendaPublicBookingsProps> = ({
         aria-expanded={expanded}
         aria-controls={listId}
         onClick={() => setExpanded((open) => !open)}
-        className={`flex min-h-12 w-full items-center gap-3 rounded-xl border p-2.5 text-left transition-colors hover:bg-[var(--color-card-hover)] ${colors.card} ${colors.border}`}
+        className={`flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 py-1 text-left transition-colors hover:bg-[var(--color-card-hover)] ${colors.card} ${colors.border}`}
       >
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${accent.bgDim} ${accent.text}`}>
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${accent.bgDim} ${accent.text}`}>
           <CalendarClock className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">

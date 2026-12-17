@@ -249,7 +249,7 @@ export const ServiceModal: React.FC<ServiceModalProps> = ({
                             <div className={`p-4 border-b ${colors.divider} ${accent.bgDim}`}>
                                 <div className="flex items-center gap-2 mb-3">
                                     <Sparkles className={`w-4 h-4 ${accent.text}`} />
-                                    <span className={`text-xs font-bold uppercase tracking-wider ${colors.textSecondary} ${font.label}`}>Sugestões Rápidas:</span>
+                                    <span className={`text-xs font-bold uppercase tracking-wider ${colors.text} ${font.label}`}>Sugestões rápidas</span>
                                 </div>
                                 <div className="flex gap-2 overflow-x-auto pb-2 custom-scrollbar">
                                     {suggestions.map((s, i) => (

@@ -1,6 +1,6 @@
 # AgendiX — Design System MASTER
 
-> Fonte da verdade para tokens visuais, padrões de componentes e regras do projeto.
+> Referência geral de tokens e componentes. Para o painel operacional, prevalece [PAINEL.md](PAINEL.md) nas decisões de aparência e interação. Os requisitos de segurança e permissões permanecem inalterados.
 > **Nunca** use valores hardcoded quando um token existir aqui.
 
 ---

@@ -21,6 +21,7 @@ vi.mock('../../hooks/useBrutalTheme', () => ({
 }));
 vi.mock('../../hooks/useBusinessCopy', () => ({ useBusinessCopy: () => ({ establishmentFallback: 'barbearia' }) }));
 vi.mock('../../hooks/useScheduling', () => ({ useCreateAppointment: () => ({ mutateAsync }) }));
+vi.mock('../../utils/rescheduleOccupancy', () => ({ fetchRescheduleOccupancy: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../hooks/useAgendaBlocks', () => ({ useAgendaBlocks: () => ({ data: [] }) }));
 vi.mock('../../services/publicBooking', () => ({ getFirstAvailableProfessional: vi.fn() }));
 vi.mock('../../components/ui', () => ({ useToast: () => ({ showToast }) }));

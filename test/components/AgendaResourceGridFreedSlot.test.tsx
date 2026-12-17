@@ -44,6 +44,8 @@ describe('AgendaResourceGrid — falta/cancelado liberam o horário', () => {
     const { onEmptySlotClick, onSelectAppointment, slot } = setup([apt('NoShow')]);
     const plus = within(slot('08:00')).getByRole('button', { name: 'Novo agendamento às 08:00 com Mario Silva' });
     expect(plus).toHaveAttribute('data-freed-slot', 'true');
+    expect(plus.className).toContain('w-1/2');
+    expect(screen.getByTestId('agenda-col-m1').className).toContain('min-w-24');
     await userEvent.click(plus);
     expect(onEmptySlotClick).toHaveBeenCalledWith('m1', '08:00');
     const chip = screen.getByRole('button', { name: /Aline — Corte às 08:00/ });
@@ -85,6 +87,8 @@ describe('AgendaResourceGrid — falta/cancelado liberam o horário', () => {
     expect(activeChip.className).toMatch(/\bleft-\[33%\]/);
     expect(noShowChip.className).toMatch(/\bz-\[1\]/);
     expect(noShowChip.className).toMatch(/\bright-\[68%\]/);
+    expect(activeChip.className).toContain('left-1/2');
+    expect(noShowChip.className).toContain('right-1/2');
     expect(activeChip).toHaveAttribute('data-shares-slot', 'true');
     expect(noShowChip.compareDocumentPosition(activeChip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(activeChip);

@@ -26,6 +26,23 @@ it('cria um atendimento apenas em memória e não o preserva em novo seed', asyn
   expect(stored.data.duration_minutes).toBe(30);
   expect((await createDemoClient().from('appointments').select('*').eq('id', result.data.booking_id)).data).toEqual([]);
 });
+it('remarca no tenant da demo e perde as alterações ao reiniciar a simulação', async () => {
+  const client = createDemoClient();
+  const members = (await client.from('team_members').select('*')).data;
+  const original = '2035-01-03T17:00:00.000Z';
+  const moved = '2035-01-03T19:00:00.000Z';
+  const { data: created } = await client.rpc('create_secure_booking', {
+    p_customer_name: 'Teste local', p_professional_id: members[0].id, p_appointment_time: original,
+  });
+  const args = { p_appointment_id: created.booking_id, p_new_professional_id: members[1].id, p_new_time: moved };
+  window.location.hash = '#/demo/beauty';
+  expect(() => client.rpc('reschedule_appointment', args)).toThrow(/simulação/);
+  window.location.hash = '#/demo/barber';
+  expect((await client.rpc('reschedule_appointment', args)).error).toBeNull();
+  const read = (demo: typeof client) => demo.from('appointments').select('*').eq('id', created.booking_id).single();
+  expect((await read(client)).data).toMatchObject({ professional_id: members[1].id, appointment_time: moved });
+  expect((await read(createDemoClient())).data).toBeNull();
+});
 it('valida hora de cadeira com o mesmo schema do produto', async () => {
   const { data } = await createDemoClient().rpc('get_staff_performance_v1', { p_start: '2026-11-01', p_end: '2026-11-30' });
   expect(staffPerformanceResultSchema.safeParse(data).success).toBe(true);

@@ -154,7 +154,7 @@ export const BusinessHoursEditor: React.FC<BusinessHoursEditorProps> = ({
                             key={day.key}
                             className={`
                                 rounded-xl border transition-all duration-200
-                                ${isOpen ? `${colors.inputBg} ${colors.border}` : `${colors.inputBg} ${colors.border} opacity-70`}
+                                ${colors.inputBg} ${colors.border}
                             `}
                         >
                             {/* Day Header */}

@@ -34,7 +34,7 @@ export const MonthStepper: React.FC<MonthStepperProps> = ({ month, year, onChang
     else onChange(month + 1, year);
   };
 
-  const arrow = `inline-flex h-11 w-10 md:h-9 md:w-9 items-center justify-center ${radius.button} transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-accent)]`;
+  const arrow = `inline-flex h-11 w-11 items-center justify-center ${radius.button} transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-accent)]`;
 
   return (
     <div
@@ -54,9 +54,9 @@ export const MonthStepper: React.FC<MonthStepperProps> = ({ month, year, onChang
       </button>
       <span
         className={`px-1 text-sm font-semibold tabular-nums whitespace-nowrap ${colors.text}`}
-        aria-live="polite"
-        aria-label={full}
+        role="status"
       >
+        <span className="sr-only">{full}</span>
         <span className="min-[400px]:hidden" aria-hidden="true">{short}</span>
         <span className="hidden min-[400px]:inline" aria-hidden="true">{full}</span>
       </span>

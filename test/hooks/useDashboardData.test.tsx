@@ -1,6 +1,8 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
+import * as dashboardService from '@/services/dashboard';
+import { useTodayAgenda } from '@/hooks/useTodayAgenda';
 import { useDashboardData } from '@/hooks/useDashboardData';
 import { supabase } from '@/lib/supabase';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -114,6 +116,36 @@ describe('useDashboardData', () => {
         expect(result.current.profit).toBe(5000);
         expect(result.current.appointments).toHaveLength(1);
         expect(result.current.appointments[0].clientName).toBe('Client 1');
+    });
+
+    it('distingue falha da receita e da agenda de um zero bem-sucedido', async () => {
+        const revenue = vi.spyOn(dashboardService, 'fetchTodayRevenue')
+            .mockRejectedValueOnce(new Error('Offline')).mockResolvedValue(0);
+        const appointments = vi.spyOn(dashboardService, 'fetchTodayAppointments')
+            .mockRejectedValueOnce(new Error('Offline')).mockResolvedValue([]);
+        try {
+            const { result } = renderHook(() => ({
+                dashboard: useDashboardData(),
+                agenda: useTodayAgenda(),
+            }), { wrapper: createWrapper() });
+            await waitFor(() => {
+                expect(result.current.dashboard.revenueQuery.isError).toBe(true);
+                expect(result.current.agenda.query.isError).toBe(true);
+            });
+            await Promise.all([
+                result.current.dashboard.revenueQuery.refetch(),
+                result.current.agenda.refetch(),
+            ]);
+            await waitFor(() => {
+                expect(result.current.dashboard.revenueQuery.isSuccess).toBe(true);
+                expect(result.current.dashboard.revenueQuery.data).toBe(0);
+                expect(result.current.agenda.query.isSuccess).toBe(true);
+                expect(result.current.agenda.appointments).toEqual([]);
+            });
+        } finally {
+            revenue.mockRestore();
+            appointments.mockRestore();
+        }
     });
 
     it('should handle errors during fetch', async () => {

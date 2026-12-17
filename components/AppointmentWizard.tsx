@@ -31,7 +31,10 @@ import { ScheduleSelection } from './appointment/ScheduleSelection';
 import { AppointmentReview } from './appointment/AppointmentReview';
 import { StepHeading } from './appointment/StepHeading';
 import { logger } from '../utils/Logger';
-import { combineDateAndTime, formatLocalDateString } from '../utils/date';
+import { formatLocalDateString } from '../utils/date';
+import { dateStringToLocalDate, formatTimeInTimeZone, getTodayInTimeZone, zonedDateTimeToDate } from '../utils/businessTimezone';
+import { slotOverlapsBlocks, slotOverlapsOccupying } from '../utils/agendaBlockRange';
+import { useSlotOccupancy } from '../hooks/useSlotOccupancy';
 import { capBookingDuration } from '../utils/serviceDuration';
 import { useCreateAppointment } from '../hooks/useScheduling';
 import { getFirstAvailableProfessional } from '../services/publicBooking';
@@ -50,7 +53,10 @@ import {
 export const AppointmentWizard: React.FC<WizardProps> = ({
     onClose: closeForm,
     onSuccess,
-    initialDate = new Date(),
+    initialDate,
+    onBlockSlot,
+    initialClientId,
+    initialServiceId,
     initialProfessionalId = '',
     initialTime = '',
     slotContext,
@@ -79,13 +85,16 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
     const [customServicePrice, setCustomServicePrice] = useState('');
 
     // Data State — profissional/horário podem vir pré-preenchidos da grade
-    const [selectedClientId, setSelectedClientId] = useState<string>('');
+    const timeZone = shopTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const [selectedClientId, setSelectedClientId] = useState(() =>
+        initialClientId && clients.some(client => client.id === initialClientId) ? initialClientId : '');
     const [dependentId, setDependentId] = useState('');
     const [attendeeName, setAttendeeName] = useState('');
     const [extraAttendees, setExtraAttendees] = useState<(AttendeeSelection & { key: string })[]>([]);
-    const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+    const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() =>
+        initialServiceId && services.some(service => service.id === initialServiceId) ? [initialServiceId] : []);
     const [selectedProId, setSelectedProId] = useState<string>(initialProfessionalId);
-    const [selectedDate, setSelectedDate] = useState<Date>(initialDate);
+    const [selectedDate, setSelectedDate] = useState<Date>(() => initialDate ?? dateStringToLocalDate(getTodayInTimeZone(timeZone)));
     const [selectedTime, setSelectedTime] = useState<string>(initialTime);
 
     // Admin Overrides & Review State
@@ -98,11 +107,17 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
     const [autoAssigningPro, setAutoAssigningPro] = useState(false);
     const [selectedProductLines, setSelectedProductLines] = useState<ProductLineSelection[]>([]);
 
-    const onClose = () => { formDraft.clear(); discardFormDraft(companyId, user?.id, 'appointment:new-client'); closeForm(); };
+    const clearDrafts = () => {
+        formDraft.clear();
+        discardFormDraft(companyId, user?.id, 'appointment:new-client');
+    };
+    const onClose = () => { clearDrafts(); closeForm(); };
     // Cada passo começa do topo (antes herdava a rolagem do passo anterior)
     const contentRef = useRef<HTMLDivElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
         if (contentRef.current) contentRef.current.scrollTop = 0;
+        titleRef.current?.focus({ preventScroll: true });
     }, [step]);
 
     const { data: catalogProducts = [], isLoading: productsLoading } = useProducts({
@@ -135,7 +150,8 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
     const selectedServicesDetails = services.filter(s => selectedServiceIds.includes(s.id));
     const basePrice = selectedServicesDetails.reduce((sum, s) => sum + s.price, 0);
 
-    const formDraft = useDraftFields('appointment:wizard', {
+    const draftKey = initialClientId ? `appointment:wizard:crm:${initialClientId}:${initialServiceId ?? ''}` : 'appointment:wizard';
+    const formDraft = useDraftFields(draftKey, {
         step: [step, setStep],
         selectedClientId: [selectedClientId, setSelectedClientId],
         selectedServiceIds: [selectedServiceIds, setSelectedServiceIds],
@@ -206,10 +222,7 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
         (async () => {
             try {
                 const duration = durationMinutes;
-                // Mesmo instante que o handleSubmit grava (data/hora locais do
-                // dispositivo da equipe). Antes: data em UTC + offset fixo por
-                // região, que em PT no verão checava 1h depois do horário real.
-                const appointmentTimeISO = combineDateAndTime(formatLocalDateString(selectedDate), selectedTime).toISOString();
+                const appointmentTimeISO = zonedDateTimeToDate(formatLocalDateString(selectedDate), selectedTime, timeZone).toISOString();
                 const proId = await getFirstAvailableProfessional(
                     businessId,
                     appointmentTimeISO,
@@ -234,12 +247,26 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
         user?.id,
         selectedDate,
         durationMinutes,
+        timeZone,
     ]);
 
-    const { data: agendaBlocks = [] } = useAgendaBlocks(formatLocalDateString(selectedDate));
+    const dateStr = formatLocalDateString(selectedDate);
+    const blockQuery = useAgendaBlocks(dateStr);
+    const agendaBlocks = blockQuery.data ?? [];
+    const occupancy = useSlotOccupancy(step >= 3, {
+        companyId: companyId ?? user?.id ?? '',
+        dateStr, professionalId: selectedProId, timeZone,
+    });
+    const checking = occupancy.loading || blockQuery.isLoading;
+    const checkFailed = occupancy.failed || blockQuery.isError;
+    const conflict = !!selectedTime && !!selectedProId && (
+        slotOverlapsBlocks(dateStr, selectedTime, durationMinutes, agendaBlocks, selectedProId, timeZone)
+        || slotOverlapsOccupying(dateStr, selectedTime, durationMinutes, occupancy.appointments, selectedProId, timeZone)
+    );
+    const scheduleUnavailable = checking || checkFailed || conflict || !selectedProId || !selectedTime;
 
     const handleSubmit = async () => {
-        if (!selectedClientId || !selectedDate || !selectedTime || !selectedProId) return;
+        if (!selectedClientId || scheduleUnavailable || loading) return;
         const personIds = [dependentId || 'self', ...extraAttendees.map(person => person.dependentId || 'self')];
         if (new Set(personIds).size !== personIds.length || extraAttendees.some(person => !person.serviceIds.length) || (extraAttendees.length > 0 && isCustomService) || durationMinutes > 1440) {
             showToast('Escolha uma pessoa diferente e os serviços de cada atendimento. Serviços personalizados devem ser agendados separadamente.', 'warning');
@@ -248,8 +275,7 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
         setLoading(true);
 
         try {
-            // Usar data LOCAL — toISOString().split('T')[0] rola o dia em fusos ≠ UTC
-            const dateTime = combineDateAndTime(formatLocalDateString(selectedDate), selectedTime);
+            const dateTime = zonedDateTimeToDate(formatLocalDateString(selectedDate), selectedTime, timeZone);
 
 
             const serviceNames = selectedServicesDetails.map(s => s.name).join(', ');
@@ -312,8 +338,8 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
             if (sendWhatsapp) {
                 const client = clients.find(c => c.id === selectedClientId);
                 if (client?.phone) {
-                    const formattedDate = dateTime.toLocaleDateString('pt-BR');
-                    const formattedTime = dateTime.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                    const formattedDate = dateTime.toLocaleDateString('pt-BR', { timeZone });
+                    const formattedTime = formatTimeInTimeZone(dateTime, timeZone);
                     const saved = whatsapp.templates.wizard_confirm;
                     const message = renderWhatsAppTemplate('wizard_confirm', isBeauty ? 'beauty' : 'barber', {
                         cliente: client.name,
@@ -354,8 +380,7 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
             // onSuccess do pai fecha o modal e refetcha a grade — NÃO chamar onClose
             // em seguida (ele fazia navigate(pathname) e apagava ?date= / estado).
             // id + profissional: a agenda vai até o card criado e o destaca
-            formDraft.clear();
-            discardFormDraft(companyId, user?.id, 'appointment:new-client');
+            clearDrafts();
             onSuccess(dateTime, { id: appointmentId, professionalId: selectedProId });
         } catch (error) {
             logger.error('Erro ao criar agendamento:', error);
@@ -374,9 +399,9 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
 
     const groupReviewRows: GroupReviewRow[] = (() => {
         if (step !== 4 || extraAttendees.length === 0 || !selectedTime) return [];
-        const start = combineDateAndTime(formatLocalDateString(selectedDate), selectedTime);
+        const start = zonedDateTimeToDate(formatLocalDateString(selectedDate), selectedTime, timeZone);
         const holderName = clients.find(client => client.id === selectedClientId)?.name || 'Titular';
-        const timeOf = (date: Date) => date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const timeOf = (date: Date) => formatTimeInTimeZone(date, timeZone);
         const sequence = buildAttendeeSequence(start, [
             { dependentId: dependentId || null, name: attendeeName || holderName, serviceIds: selectedServiceIds, professionalId: selectedProId },
             ...extraAttendees.filter(person => person.serviceIds.length).map(person => ({ ...person, professionalId: person.professionalId || selectedProId })),
@@ -405,7 +430,7 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
                 {/* HEADER */}
                 <div className={`relative px-4 py-4 sm:p-6 flex items-center justify-between border-b border-[var(--color-divider)] shrink-0`}>
                     <div>
-                        <h2 id="appointment-wizard-title" className={`text-2xl font-heading ${colors.text} uppercase tracking-wider`}>
+                        <h2 ref={titleRef} tabIndex={-1} id="appointment-wizard-title" className={`text-xl font-semibold ${colors.text}`}>
                             Novo Atendimento
                         </h2>
                         {slotContext && (
@@ -423,10 +448,11 @@ export const AppointmentWizard: React.FC<WizardProps> = ({
                             </div>
                         )}
                         {(() => {
-const STEPS = ['Cliente', 'Serviços', 'Horário', 'Confirmar'];
+                            const STEPS = ['Cliente', 'Serviços', 'Horário', 'Confirmar'];
                              const accentRing = 'ring-[var(--color-input-focus)] ring-offset-[var(--color-modal-bg)]';
                              return (
                                 <div className="flex items-center gap-0 mt-2 w-full max-w-xs">
+                                    <span role="status" className="sr-only">Etapa {step} de 4. {STEPS[step - 1]}</span>
                                     {STEPS.map((label, idx) => {
                                         const n = idx + 1;
                                         const isDone = step > n;
@@ -459,7 +485,7 @@ const STEPS = ['Cliente', 'Serviços', 'Horário', 'Confirmar'];
                             );
                         })()}
                     </div>
-                    <button aria-label="Fechar" onClick={onClose} className={`p-2 hover:bg-[var(--color-card-hover)] rounded-full transition-colors ${colors.text}`}>
+                    <button aria-label="Fechar" onClick={onClose} className={`h-11 w-11 grid place-items-center shrink-0 hover:bg-[var(--color-card-hover)] rounded-full transition-colors ${colors.text}`}>
                         <X className="w-6 h-6" />
                     </button>
                     <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--color-accent-border)]" aria-hidden="true" />
@@ -483,6 +509,15 @@ const STEPS = ['Cliente', 'Serviços', 'Horário', 'Confirmar'];
                             currencyRegion={currencyRegion}
                             cardBg={cardBg}
                         />
+                    )}
+
+                    {step === 1 && onBlockSlot && initialTime && (
+                        <div className="max-w-xl mx-auto mt-3">
+                            <Button variant="ghost" fullWidth className="min-h-11" onClick={() => {
+                                clearDrafts();
+                                onBlockSlot();
+                            }}>Bloquear este horário</Button>
+                        </div>
                     )}
 
                     {/* STEP 2: SERVICES */}
@@ -568,6 +603,20 @@ const STEPS = ['Cliente', 'Serviços', 'Horário', 'Confirmar'];
                         {!isCustomService && extraAttendees.length < 9 && <Button variant="ghost" onClick={() => setExtraAttendees(rows => [...rows, { key: crypto.randomUUID(), dependentId: null, name: clients.find(client => client.id === selectedClientId)?.name || 'Titular', serviceIds: [] }])}>{extraAttendees.length ? 'Adicionar mais uma pessoa' : 'Adicionar outra pessoa'}</Button>}
                     </div>}
 
+                    {step >= 3 && selectedProId && (
+                        checking ? <p role="status" className="text-sm text-theme-textSecondary mb-3">Consultando horários…</p>
+                        : checkFailed ? <div role="alert" className="text-sm text-theme-text mb-3">
+                            <p>Não foi possível verificar os horários.</p>
+                            <Button variant="outline" onClick={() => {
+                                if (occupancy.failed) occupancy.retry();
+                                if (blockQuery.isError) void blockQuery.refetch();
+                            }}>Tentar novamente</Button>
+                        </div>
+                        : conflict ? <p role="alert" className="text-sm text-theme-text mb-3">
+                            Esse horário está indisponível. {step === 4 ? 'Volte e escolha outro horário.' : 'Escolha outro horário.'}
+                        </p> : null
+                    )}
+
                     {/* STEP 3: SCHEDULE */}
                     {step === 3 && (
                         <ScheduleSelection
@@ -586,8 +635,10 @@ const STEPS = ['Cliente', 'Serviços', 'Horário', 'Confirmar'];
                             selectedServiceIds={selectedServiceIds}
                             user={user}
                             businessHours={businessHours}
-                            shopTimeZone={shopTimeZone}
+                            shopTimeZone={timeZone}
                             blocks={agendaBlocks}
+                            hideTimes={checking || checkFailed}
+                            occupyingAppointments={occupancy.appointments}
                             durationMinutes={durationMinutes}
                         />
                     )}
@@ -652,7 +703,8 @@ const STEPS = ['Cliente', 'Serviços', 'Horário', 'Confirmar'];
                         <button
                             type="button"
                             onClick={() => setStep(prev => (prev - 1) as any)}
-                            className={`${colors.text} hover:opacity-70 px-4 py-2 flex items-center gap-2 transition-opacity`}
+                            disabled={loading}
+                            className={`${colors.text} hover:opacity-70 min-h-11 px-2 py-2 flex items-center gap-1 transition-opacity`}
                         >
                             <ChevronLeft className="w-4 h-4" /> Voltar
                         </button>
@@ -666,7 +718,7 @@ const STEPS = ['Cliente', 'Serviços', 'Horário', 'Confirmar'];
                                 disabled={
                                     (step === 1 && !selectedClientId) ||
                                     (step === 2 && (selectedServiceIds.length === 0 && !(isCustomService && customServiceName.trim()) || extraAttendees.some(person => !person.serviceIds.length) || new Set([dependentId || 'self', ...extraAttendees.map(person => person.dependentId || 'self')]).size !== 1 + extraAttendees.length || (isCustomService && extraAttendees.length > 0))) ||
-                                    (step === 3 && (!selectedTime || (!selectedProId && autoAssigningPro) || (!selectedProId && teamMembers.length === 0)))
+                                    (step === 3 && (scheduleUnavailable || autoAssigningPro))
                                 }
                                 className="px-8"
                             >
@@ -676,8 +728,8 @@ const STEPS = ['Cliente', 'Serviços', 'Horário', 'Confirmar'];
                             <Button
                                 variant="primary"
                                 onClick={handleSubmit}
-                                disabled={loading}
-                                className="px-8"
+                                disabled={loading || scheduleUnavailable || !selectedClientId}
+                                className="min-w-0"
                             >
                                 {loading ? <Loader2 className="animate-spin" /> : 'Confirmar Atendimento'}
                             </Button>

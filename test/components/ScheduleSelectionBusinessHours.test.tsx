@@ -45,6 +45,21 @@ function setup(props: Partial<React.ComponentProps<typeof ScheduleSelection>> = 
 const timeBtn = (t: string) => screen.queryByRole('button', { name: t });
 
 describe('ScheduleSelection — horários seguem o expediente, encaixe fora dele continua possível', () => {
+  it('usa o mesmo relógio para o expediente e a ocupação quando o dispositivo está em outro fuso', () => {
+    const tokyo = DEVICE_TZ !== 'Asia/Tokyo';
+    setup({
+      shopTimeZone: tokyo ? 'Asia/Tokyo' : 'America/Sao_Paulo',
+      occupyingAppointments: [{
+        id: 'existing', professional_id: 'p1', duration_minutes: 30, status: 'Confirmed',
+        appointment_time: tokyo ? '2026-09-28T00:00:00Z' : '2026-09-28T12:00:00Z',
+      }],
+    });
+    expect(screen.getByRole('button', { name: '09:00 Ocupado' })).toBeDisabled();
+    expect(timeBtn('09:30')).toBeEnabled();
+    expect(timeBtn('17:30')).toBeEnabled();
+    expect(timeBtn('18:00')).toBeNull();
+  });
+
   it('segunda 09–18: mostra só os horários do expediente', () => {
     setup();
     expect(timeBtn('09:00')).toBeInTheDocument();

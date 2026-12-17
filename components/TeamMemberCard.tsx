@@ -62,7 +62,7 @@ export const TeamMemberCard: React.FC<TeamMemberCardProps> = ({ member, onEdit, 
                 <p className={`flex items-center gap-2 text-[15px] font-semibold leading-5 ${member.active ? colors.text : colors.textMuted}`}>
                     <span className="truncate">{member.name}</span>
                     {member.is_owner && roleLabel !== 'Dono' && (
-                        <span className={`shrink-0 rounded-md ${accent.bgDim} ${accent.text} px-1.5 py-px text-xs font-semibold leading-4`}>
+                        <span className={`shrink-0 rounded-md ${accent.bgDim} ${colors.text} px-1.5 py-px text-xs font-semibold leading-4`}>
                             Dono
                         </span>
                     )}

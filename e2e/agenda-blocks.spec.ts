@@ -38,14 +38,14 @@ async function navAgenda(page: Page): Promise<void> {
 test.describe('Agenda — bloqueio por colaborador', () => {
   test.setTimeout(180_000);
 
-  test('desktop: + oferece Novo atendimento e Bloquear agenda', async ({ page }) => {
+  test('desktop: opções da agenda oferece bloqueio separado de Novo agendamento', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await loginOwner(page);
     await navAgenda(page);
 
-    await page.locator('#btn-new-appointment').click();
+    await page.getByRole('button', { name: 'Mais opções da agenda' }).click();
     await expect(page.getByTestId('agenda-create-choice')).toBeVisible({ timeout: 8_000 });
-    await expect(page.getByTestId('agenda-choice-new-appointment')).toBeVisible();
+    await expect(page.getByTestId('agenda-choice-new-appointment')).toHaveCount(0);
     await expect(page.getByTestId('agenda-choice-block')).toContainText(/Bloquear agenda/i);
 
     await page.getByTestId('agenda-choice-block').click();
@@ -54,7 +54,7 @@ test.describe('Agenda — bloqueio por colaborador', () => {
     await expect(page.getByTestId('agenda-block-professional')).toBeVisible();
   });
 
-  test('mobile 390: slot vazio oferece Bloquear a partir daqui com horário preenchido', async ({ page }) => {
+  test('mobile 390: slot vazio oferece Bloquear este horário com horário preenchido', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await loginOwner(page);
     await navAgenda(page);
@@ -66,9 +66,8 @@ test.describe('Agenda — bloqueio por colaborador', () => {
     const slotTime = timeMatch?.[1] ?? '';
 
     await emptySlot.click();
-    await expect(page.getByTestId('agenda-create-choice')).toBeVisible({ timeout: 8_000 });
-    await expect(page.getByTestId('agenda-choice-block')).toContainText(/Bloquear a partir daqui/i);
-    await page.getByTestId('agenda-choice-block').click();
+    await expect(page.getByTestId('agenda-create-choice')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Bloquear este horário' }).click();
     await expect(page.getByTestId('agenda-block-form')).toBeVisible({ timeout: 8_000 });
     if (slotTime) {
       await expect(page.getByTestId('agenda-block-start-time')).toHaveValue(slotTime);

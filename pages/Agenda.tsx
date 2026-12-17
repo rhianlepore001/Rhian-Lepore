@@ -10,9 +10,8 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { Modal as UiModal } from '../components/ui/Modal';
-import { PageHeader } from '../components/ui/PageHeader';
 import { useToast } from '../components/ui/Toast';
-import { Calendar, Clock, Plus, User, Check, X, ChevronLeft, ChevronRight, History, AlertTriangle, Loader2, Trash2, Edit2, Tag, Scissors, Info, DollarSign, Phone, Ban, MoonStar, CalendarClock } from 'lucide-react';
+import { Ellipsis, Calendar, Clock, Plus, User, Check, X, ChevronLeft, ChevronRight, History, AlertTriangle, Loader2, Trash2, Edit2, Tag, Scissors, Info, DollarSign, Phone, Ban, MoonStar, CalendarClock } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useBrutalTheme } from '../hooks/useBrutalTheme';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -49,7 +48,7 @@ import { formatCurrency, formatPhone } from '../utils/formatters';
 import { buildWhatsAppLink } from '../utils/whatsappTemplates';
 import { formatDateForInput, formatLocalDateString, combineDateAndTime } from '../utils/date';
 import { buildAgendaDayWindow } from '../utils/agendaDayWindow';
-import { resolveBusinessTimezone, formatTimeInTimeZone, getDateStringInTimeZone, dateStringToLocalDate } from '../utils/businessTimezone';
+import { addDaysToDateString, zonedDateTimeToIso, getTodayInTimeZone, resolveBusinessTimezone, formatTimeInTimeZone, getDateStringInTimeZone, dateStringToLocalDate } from '../utils/businessTimezone';
 import { readCancelCutoffHours } from '../utils/clientCancelCutoff';
 import { useBusinessSettings } from '../hooks/useSettings';
 import { useAgendaStaticData } from '../hooks/useAgendaStaticData';
@@ -127,7 +126,7 @@ interface Client {
 }
 
 // Helper para obter a data inicial (da URL ou hoje)
-const getInitialDate = (searchParams: URLSearchParams): Date => {
+const getInitialDate = (searchParams: URLSearchParams, timeZone: string): Date => {
     const dateParam = searchParams.get('date');
     if (dateParam) {
         const date = new Date(dateParam);
@@ -138,8 +137,13 @@ const getInitialDate = (searchParams: URLSearchParams): Date => {
             return localDate;
         }
     }
-    return new Date();
+    return dateStringToLocalDate(getTodayInTimeZone(timeZone));
 };
+
+function agendaLoadMessage(error: unknown) {
+    const mapped = mapError(error, 'Confira sua conexão e tente novamente.');
+    return mapped.code === '#unknown' ? mapped.message : formatUserFacingError(mapped);
+}
 
 export const Agenda: React.FC = () => {
     const { user, region, role, companyId, teamMemberId } = useAuth();
@@ -158,6 +162,7 @@ export const Agenda: React.FC = () => {
     // Dados fixos (não dependem do dia): React Query, cache por empresa (~5 min).
     const staticData = useAgendaStaticData(effectiveUserId);
     const teamMembers = useMemo<TeamMember[]>(() => staticData.team.data ?? [], [staticData.team.data]);
+    const hasSchedulingTeam = teamMembers.length > 0 && (!isStaff || Boolean(teamMemberId));
     const clients = useMemo<Client[]>(() => staticData.clients.data ?? [], [staticData.clients.data]);
     const allServices = staticData.services.data;
     const services = useMemo<Service[]>(
@@ -179,14 +184,17 @@ export const Agenda: React.FC = () => {
     const [refreshing, setRefreshing] = useState(true);
     const [dayLoaded, setDayLoaded] = useState(false);
     const initialLoading = !dayLoaded || staticData.isLoading;
-    const hasLoadedData = dayLoaded && !staticData.isLoading;
+    const [loadedDay, setLoadedDay] = useState('');
     const [dayFetchError, setFetchError] = useState<string | null>(null);
     const fetchError = dayFetchError
-        ?? (staticData.error ? formatUserFacingError(mapError(staticData.error, 'Não foi possível carregar a agenda.')) : null);
+        ?? (staticData.error ? agendaLoadMessage(staticData.error) : null);
     const dayRequestRef = useRef(0);
-    const [selectedDate, setSelectedDate] = useState(getInitialDate(searchParams));
+    const [selectedDate, setSelectedDate] = useState(getInitialDate(searchParams, shopTimeZone));
     const agendaDateStr = formatLocalDateString(selectedDate);
-    const { data: agendaBlocks = [] } = useAgendaBlocks(agendaDateStr);
+    const blockQuery = useAgendaBlocks(agendaDateStr);
+    const { data: agendaBlocks = [] } = blockQuery;
+    const agendaError = fetchError ?? (blockQuery.isError ? 'Não foi possível verificar os bloqueios deste dia.' : null);
+    const [crmPrefill, setCrmPrefill] = useState<{ clientId: string; serviceId?: string } | null>(null);
     const createBlock = useCreateAgendaBlock();
     const deleteBlock = useDeleteAgendaBlock();
     const [showNewAppointmentModal, setShowNewAppointmentModal] = useState(false);
@@ -215,7 +223,7 @@ export const Agenda: React.FC = () => {
     const [showHistoryModal, setShowHistoryModal] = useState(false);
     const [showAllAppointmentsModal, setShowAllAppointmentsModal] = useState(false);
     const [historyAppointments, setHistoryAppointments] = useState<Appointment[]>([]);
-    const [historyMonth, setHistoryMonth] = useState(new Date());
+    const [historyMonth, setHistoryMonth] = useState(() => dateStringToLocalDate(getTodayInTimeZone(shopTimeZone)));
     // Filtro de profissionais (multi-select). [] = "Todos" (owner e staff).
     const [selectedProfessionalIds, setSelectedProfessionalIds] = useState<string[]>([]);
     // Após criar: rolar até o card novo e destacá-lo
@@ -279,7 +287,7 @@ export const Agenda: React.FC = () => {
             } : null);
         }]
     }, { enabled: showNewAppointmentModal || showBlockForm || !!editingAppointment || !!checkoutAppointment,
-      ready: hasLoadedData, notify: false,
+      ready: !initialLoading && !agendaError, notify: false,
       restore: data => ({ ...data,
         blockProfessionalId: teamMembers.some(m => m.id === data.blockProfessionalId) ? data.blockProfessionalId : '',
       }),
@@ -300,9 +308,9 @@ export const Agenda: React.FC = () => {
     // Atualiza selectedDate se o parâmetro de URL mudar. Compara por valor (dia)
     // para não recriar o objeto Date e disparar uma segunda busca ao abrir.
     useEffect(() => {
-        const next = getInitialDate(searchParams);
+        const next = getInitialDate(searchParams, shopTimeZone);
         setSelectedDate(prev => formatLocalDateString(prev) === formatLocalDateString(next) ? prev : next);
-    }, [searchParams]);
+    }, [searchParams, shopTimeZone]);
 
     usePendingPublicBookingsLive(
         user && effectiveUserId ? effectiveUserId : null,
@@ -340,7 +348,7 @@ export const Agenda: React.FC = () => {
         if (user && effectiveUserId) {
             void fetchDayData();
         }
-    }, [user?.id, agendaDateStr, effectiveUserId]);
+    }, [user?.id, agendaDateStr, effectiveUserId, shopTimeZone]);
 
     // Solicitações públicas pendentes não dependem do dia: uma vez + realtime.
     useEffect(() => {
@@ -418,14 +426,14 @@ export const Agenda: React.FC = () => {
             dependent_id: apt.dependent_id,
             attendee_name: apt.attendee_name,
             service: apt.service,
-            time: new Date(apt.appointment_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            date: new Date(apt.appointment_time).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
-            rawDate: new Date(apt.appointment_time).toISOString().split('T')[0],
+            time: formatTimeInTimeZone(apt.appointment_time, shopTimeZone),
+            date: new Date(apt.appointment_time).toLocaleDateString('pt-BR', { timeZone: shopTimeZone, day: '2-digit', month: '2-digit' }),
+            rawDate: getDateStringInTimeZone(apt.appointment_time, shopTimeZone),
             status: apt.status,
             price: apt.price,
             appointment_time: apt.appointment_time
         }));
-    }, [user?.id]);
+    }, [user?.id, effectiveUserId, shopTimeZone]);
 
 
     // Price Calculation & Sync Effect
@@ -463,7 +471,33 @@ export const Agenda: React.FC = () => {
         const isNewQuery = searchParams.get('new') === 'true';
         const isBlockQuery = searchParams.get('block') === 'true';
 
+        if (clientIdParam || isNewQuery) {
+            if (staticData.isLoading || staticData.error) return;
+            if (!hasSchedulingTeam) {
+                const next = new URLSearchParams(searchParams);
+                next.delete('clientId');
+                next.delete('service');
+                next.delete('new');
+                navigate({ search: next.toString() }, { replace: true });
+                return;
+            }
+        }
+
+        if (clientIdParam) {
+            const client = clients.find(c => c.id === clientIdParam);
+            const service = services.find(s => s.name === serviceNameParam);
+            setCrmPrefill(client ? { clientId: client.id, serviceId: service?.id } : null);
+            setWizardPrefill(null);
+            setShowNewAppointmentModal(true);
+            const next = new URLSearchParams(searchParams);
+            next.delete('clientId');
+            next.delete('service');
+            next.delete('new');
+            navigate({ search: next.toString() }, { replace: true });
+            return;
+        }
         if (isNewQuery) {
+            setCrmPrefill(null);
             setWizardPrefill(null);
             setShowNewAppointmentModal(true);
             const next = new URLSearchParams(searchParams);
@@ -494,17 +528,7 @@ export const Agenda: React.FC = () => {
             }
         }
 
-        if (clientIdParam && clients.length > 0) {
-            setSelectedClient(clientIdParam);
-            if (serviceNameParam && services.length > 0) {
-                const matchedService = services.find(s => s.name === serviceNameParam);
-                if (matchedService) {
-                    setSelectedServices([matchedService.id]);
-                }
-            }
-            setShowNewAppointmentModal(true);
-        }
-    }, [searchParams, clients, services, canOpenBlockFromPlus, isStaff, teamMemberId, selectedProfessionalIds, teamMembers]);
+    }, [searchParams, clients, services, staticData.isLoading, staticData.error, hasSchedulingTeam, canOpenBlockFromPlus, isStaff, teamMemberId, selectedProfessionalIds, teamMembers]);
 
     /** Busca os dados do dia (agendamentos). Ignora respostas de dias anteriores. */
     const fetchDayData = async (dateOverride?: Date, withPublicBookings = false) => {
@@ -516,13 +540,16 @@ export const Agenda: React.FC = () => {
                 fetchAppointments(dateOverride, requestId),
                 withPublicBookings ? fetchPublicBookings() : Promise.resolve(),
             ]);
-            if (requestId === dayRequestRef.current) setDayLoaded(true);
+            if (requestId === dayRequestRef.current) {
+                setLoadedDay(formatLocalDateString(dateOverride ?? selectedDate));
+                setDayLoaded(true);
+            }
         } catch (error) {
             logger.error('Error fetching agenda data', error);
             if (requestId === dayRequestRef.current) {
                 // Não deixa os agendamentos de outro dia visíveis após falha.
                 setDayAppointments([]);
-                setFetchError(formatUserFacingError(mapError(error, 'Não foi possível carregar a agenda.')));
+                setFetchError(agendaLoadMessage(error));
             }
         } finally {
             if (requestId === dayRequestRef.current) setRefreshing(false);
@@ -533,17 +560,17 @@ export const Agenda: React.FC = () => {
     const fetchData = (dateOverride?: Date) => fetchDayData(dateOverride, true);
 
     const retryFetch = () => {
-        void staticData.refetchAll();
+        if (blockQuery.isError) void blockQuery.refetch();
+        if (staticData.error) void staticData.refetchAll();
         void fetchData();
     };
 
     const fetchAppointments = async (dateOverride?: Date, requestId?: number) => {
         if (!user) return;
         const day = dateOverride ?? selectedDate;
-        const startOfDay = new Date(day);
-        startOfDay.setHours(0, 0, 0, 0);
-        const endOfDay = new Date(day);
-        endOfDay.setHours(23, 59, 59, 999);
+        const dayKey = formatLocalDateString(day);
+        const startOfDay = zonedDateTimeToIso(dayKey, '00:00', shopTimeZone);
+        const nextDay = zonedDateTimeToIso(addDaysToDateString(dayKey, 1), '00:00', shopTimeZone);
 
         // Agendamentos do dia (o preço base vem do cache de serviços, sem busca em série)
         const { data, error } = await supabase
@@ -551,8 +578,8 @@ export const Agenda: React.FC = () => {
             .select('*, clients(name, id, phone)')
             .eq('user_id', effectiveUserId)
             .neq('origin', 'queue')
-            .gte('appointment_time', startOfDay.toISOString())
-            .lte('appointment_time', endOfDay.toISOString())
+            .gte('appointment_time', startOfDay)
+            .lt('appointment_time', nextDay)
             .in('status', ['Confirmed', 'Pending', 'Completed', 'Cancelled', 'NoShow']) // Agenda v2: todos os status visíveis na grade com cores
             .order('appointment_time');
 
@@ -636,7 +663,7 @@ export const Agenda: React.FC = () => {
     const fetchHistoryAppointments = async () => {
         if (!user) return;
         const startOfMonth = new Date(historyMonth.getFullYear(), historyMonth.getMonth(), 1);
-        const endOfMonth = new Date(historyMonth.getFullYear(), historyMonth.getMonth() + 1, 0, 23, 59, 59);
+        const nextMonth = new Date(historyMonth.getFullYear(), historyMonth.getMonth() + 1, 1);
 
         // 1. Fetch all services to map names to prices later
         const { data: allServices } = await supabase
@@ -651,8 +678,8 @@ export const Agenda: React.FC = () => {
             .select('*, clients(name)')
             .eq('user_id', effectiveUserId)
             .neq('origin', 'queue')
-            .gte('appointment_time', startOfMonth.toISOString())
-            .lte('appointment_time', endOfMonth.toISOString())
+            .gte('appointment_time', zonedDateTimeToIso(formatLocalDateString(startOfMonth), '00:00', shopTimeZone))
+            .lt('appointment_time', zonedDateTimeToIso(formatLocalDateString(nextMonth), '00:00', shopTimeZone))
             .in('status', ['Completed', 'Cancelled', 'NoShow']) // faltas ficam no histórico
             .order('appointment_time', { ascending: false });
 
@@ -1055,23 +1082,8 @@ export const Agenda: React.FC = () => {
         setHistoryMonth(newMonth);
     };
 
-    const getAppointmentsForProfessional = (professionalId: string) => {
-        return appointments.filter(apt => apt.professional_id === professionalId);
-    };
-
     const getPendingBookingsForProfessional = (professionalId: string) => {
         return publicBookings.filter(booking => booking.professional_id === professionalId);
-    };
-
-    const openNewAppointmentAt = (professionalId: string, time: string) => {
-        // "+" ao lado de uma falta: mesmo comportamento do "Usar este horário".
-        const noShow = findNoShowCoveringSlot(appointments, professionalId, selectedDate, time);
-        setWizardPrefill({
-            professionalId,
-            time,
-            slotContext: noShow ? noShowSlotContext(noShow) : undefined,
-        });
-        setShowNewAppointmentModal(true);
     };
 
     const defaultBlockProfessionalId = () => {
@@ -1081,34 +1093,29 @@ export const Agenda: React.FC = () => {
     };
 
     const openEmptySlot = (professionalId: string, time: string) => {
-        const noShow = findNoShowCoveringSlot(appointments, professionalId, selectedDate, time);
+        const noShow = findNoShowCoveringSlot(appointments, professionalId, selectedDate, time, shopTimeZone);
         setWizardPrefill({
             professionalId,
             time,
-            slotContext: noShow ? noShowSlotContext(noShow) : undefined,
+            slotContext: noShow ? noShowSlotContext(noShow, shopTimeZone) : undefined,
         });
-        const canBlockHere = canCreateAgendaBlock({
-            role,
-            scope: blockScope,
-            teamMemberId,
-            professionalId,
-        });
-        if (canBlockHere) {
-            setBlockProfessionalId(professionalId);
-            setBlockInitialTime(time);
-            setChoiceFromSlot(true);
-            setShowCreateChoice(true);
-        } else {
-            setShowNewAppointmentModal(true);
-        }
+        setChoiceFromSlot(true);
+        setCrmPrefill(null);
+        setShowNewAppointmentModal(true);
     };
 
-    const openBlockFormFromChoice = () => {
+    const openBlockFormFromChoice = (fromSlot = false) => {
+        setChoiceFromSlot(fromSlot);
         setShowCreateChoice(false);
         setBlockConflicts(undefined);
         setBlockFormError(null);
         setBlockServerAdjust(null);
-        if (!choiceFromSlot) {
+        if (fromSlot && wizardPrefill) {
+            setBlockInitialTime(wizardPrefill.time);
+            setBlockProfessionalId(wizardPrefill.professionalId);
+            setShowNewAppointmentModal(false);
+            setWizardPrefill(null);
+        } else {
             setBlockInitialTime(undefined);
             setBlockProfessionalId(defaultBlockProfessionalId());
         }
@@ -1179,7 +1186,9 @@ export const Agenda: React.FC = () => {
      * (qualquer cliente). A falta não é alterada; criar é liberado para toda a equipe.
      */
     const handleUseNoShowSlot = (apt: { clientName?: string | null; professional_id?: string | null; appointment_time: string; status?: string | null; duration_minutes?: number | null }) => {
-        const prefill = buildNoShowSlotPrefill(apt, teamMembers);
+        setChoiceFromSlot(false);
+        setCrmPrefill(null);
+        const prefill = buildNoShowSlotPrefill(apt, teamMembers, shopTimeZone);
         setShowingDetailsAppointment(null);
         setShowHistoryModal(false);
         setWizardPrefill({
@@ -1196,6 +1205,7 @@ export const Agenda: React.FC = () => {
         dateStr: formatLocalDateString(selectedDate),
         businessHours: businessSettings?.business_hours,
         shopTimeZone,
+        viewTimeZone: shopTimeZone,
         appointments,
     });
     const timeSlots = dayWindow.slots;
@@ -1298,10 +1308,18 @@ export const Agenda: React.FC = () => {
         return { hasDiscount: false, basePrice: apt.basePrice, discountAmount: 0, discountPercentage: 0, isCustomPriceHigher: false };
     };
 
-    const formOpen = showNewAppointmentModal || !!editingAppointment || !!checkoutAppointment || showBlockForm;
-    if (initialLoading && !formOpen) {
+    const formOpen = showNewAppointmentModal || !!editingAppointment || !!checkoutAppointment || showBlockForm || !!reschedulingAppointment;
+    const modalActive = formOpen || !!detailsApt || showCreateChoice || !!selectedBlock;
+    useEffect(() => {
+        if (!modalActive) return;
+        const panel = document.querySelector<HTMLElement>('[data-panel]');
+        if (!panel || panel.inert) return;
+        panel.inert = true;
+        return () => { panel.inert = false; };
+    }, [modalActive]);
+    if (initialLoading && !agendaError && !formOpen) {
         return (
-            <div className={`flex items-center justify-center h-screen ${colors.bg}`} role="status" aria-busy="true">
+            <div className={`flex items-center justify-center min-h-[40dvh] ${colors.bg}`} role="status" aria-busy="true">
                 <div className="flex flex-col items-center gap-3">
                     <Loader2 className={`w-8 h-8 animate-spin ${accent.text}`} aria-hidden="true" />
                     <div className={`${colors.textSecondary} text-xl`}>Carregando agenda...</div>
@@ -1310,12 +1328,12 @@ export const Agenda: React.FC = () => {
         );
     }
 
-    if (fetchError && !hasLoadedData && !formOpen) {
+    if (agendaError && !dayLoaded && !formOpen) {
         return (
-            <div className={`${colors.bg} min-h-screen flex items-center justify-center px-4`}>
+            <div className={`${colors.bg} min-h-[40dvh] flex items-center justify-center px-4`}>
                 <ErrorState
                     title="Não foi possível carregar a agenda"
-                    message={fetchError}
+                    message={agendaError}
                     onRetry={retryFetch}
                 />
             </div>
@@ -1323,57 +1341,35 @@ export const Agenda: React.FC = () => {
     }
 
     return (
-        <div className="flex flex-col gap-3 min-w-0 w-full" aria-busy={refreshing}>
-            <div className="shrink-0 pt-1">
-                <PageHeader
-                    title="Agenda"
-                    className="pb-1 md:pb-2"
-                    subtitle={<span className="hidden md:inline">Gerencie os agendamentos por profissional</span>}
-                    action={
-                        <div className="flex flex-wrap gap-2 w-full md:flex-nowrap md:gap-3 md:w-auto">
-                            <Button
-                                id="btn-new-appointment"
-                                variant="primary"
-                                icon={<Plus />}
-                                className="w-full md:w-auto max-md:min-h-12"
-                                onClick={() => {
-                                    setWizardPrefill(null);
-                                    if (canOpenBlockFromPlus) {
-                                        setChoiceFromSlot(false);
-                                        setShowCreateChoice(true);
-                                    } else {
-                                        setShowNewAppointmentModal(true);
-                                    }
-                                }}
-                            >
-                                Novo Agendamento
-                            </Button>
-                            <Button
-                                variant="secondary"
-                                icon={<History />}
-                                onClick={() => setShowHistoryModal(true)}
-                                className="flex-1 md:flex-none max-md:min-h-12 max-md:flex-col max-md:!gap-1 max-md:!px-2 max-md:!text-xs"
-                                aria-label="Histórico"
-                            >
-                                Histórico
-                            </Button>
-                            <AgendaPublicLinkBar
-                                businessSlug={businessSlug}
-                                publicBookingEnabled={publicBookingEnabled}
-                                isStaff={isStaff}
-                            />
-                            <Button
-                                variant="secondary"
-                                icon={<Calendar />}
-                                onClick={() => setShowAllAppointmentsModal(true)}
-                                className="flex-1 md:flex-none max-md:min-h-12 max-md:flex-col max-md:!gap-1 max-md:!px-2 max-md:!text-xs"
-                                aria-label="Todos os agendamentos"
-                            >
-                                Agendamentos
-                            </Button>
-                        </div>
-                    }
-                />
+        <div className="flex flex-col gap-2 min-w-0 w-full md:gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <h1 className={`mr-auto font-heading text-xl font-bold md:text-3xl ${colors.text}`}>Agenda</h1>
+                {hasSchedulingTeam && (
+                    <Button
+                        id="btn-new-appointment"
+                        variant="primary"
+                        icon={<Plus />}
+                        className="max-md:!px-3"
+                        aria-label="Novo Agendamento"
+                        onClick={() => {
+                            setChoiceFromSlot(false);
+                            setCrmPrefill(null);
+                            setWizardPrefill(null);
+                            setShowNewAppointmentModal(true);
+                        }}
+                    >
+                        Novo agendamento
+                    </Button>
+                )}
+                <button
+                    type="button"
+                    className={`inline-flex h-12 w-12 items-center justify-center rounded-xl border ${colors.card} ${colors.border} ${colors.text}`}
+                    aria-label="Mais opções da agenda"
+                    aria-haspopup="dialog"
+                    onClick={() => { setChoiceFromSlot(false); setShowCreateChoice(true); }}
+                >
+                    <Ellipsis aria-hidden="true" />
+                </button>
             </div>
 
             {/* --- Agendamentos Atrasados (Overdue) --- */}
@@ -1406,7 +1402,7 @@ export const Agenda: React.FC = () => {
                                                         <p className={`${colors.text} font-bold text-sm truncate`}>{attendeeLabel(apt)}</p>
                                                         <p className={`${colors.textSecondary} text-xs truncate`}>{apt.service}</p>
                                                         <p className={`${colors.textMuted} text-xs`}>
-                                                            {new Date(apt.appointment_time).toLocaleDateString('pt-BR')} às {new Date(apt.appointment_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                                            {new Date(apt.appointment_time).toLocaleDateString('pt-BR', { timeZone: shopTimeZone })} às {formatTimeInTimeZone(apt.appointment_time, shopTimeZone)}
                                                             {professional && ` | Profissional: ${professional.name}`}
                                                         </p>
                                                     </div>
@@ -1454,6 +1450,7 @@ export const Agenda: React.FC = () => {
             <div className="shrink-0">
             <AgendaDayScroller
                 selectedDate={selectedDate}
+                today={dateStringToLocalDate(getTodayInTimeZone(shopTimeZone))}
                 onSelectDate={(d) => navigate(`/agenda?date=${formatLocalDateString(d)}`)}
                 colors={colors}
                 accent={accent}
@@ -1488,13 +1485,20 @@ export const Agenda: React.FC = () => {
 
             {/* Grid Time View */}
             <div data-testid="agenda-day-grid" className="min-w-0 w-full">
-            {teamMembers.length === 0 ? (
+            {agendaError ? (
+                <ErrorState title="Não foi possível atualizar a agenda" message={agendaError} onRetry={retryFetch} />
+            ) : refreshing || loadedDay !== agendaDateStr || blockQuery.isLoading ? (
+                <div role="status" className={`flex items-center justify-center gap-2 py-12 ${colors.textSecondary}`}>
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                    Atualizando horários…
+                </div>
+            ) : teamMembers.length === 0 ? (
                 <div>
                     <Card variant="outlined">
                         <EmptyState
                             icon={User}
-                            message="Nenhum profissional cadastrado. Adicione profissionais à sua equipe para começar a organizar agendamentos."
-                            ctaLabel="Adicionar Profissionais"
+                            message={isStaff ? 'Nenhum profissional disponível. Consulte o responsável pela agenda.' : 'Cadastre quem vai atender. Se você trabalha só, escolha “Sou eu quem atende” no seu perfil profissional.'}
+                            ctaLabel={isStaff ? undefined : 'Adicionar profissional'}
                             onCta={() => navigate('/configuracoes/equipe')}
                         />
                     </Card>
@@ -1522,7 +1526,15 @@ export const Agenda: React.FC = () => {
                             </p>
                         </div>
                     )}
+                    {!appointments.some(apt => apt.professional_id
+                        ? displayedMembers.some(member => member.id === apt.professional_id)
+                        : showUnassigned) && (
+                        <p role="status" className={`mb-2 text-sm ${colors.textSecondary}`}>
+                            {showUnassigned ? 'Nenhum agendamento neste dia.' : 'Nenhum agendamento para a seleção.'} Escolha um horário livre para agendar.
+                        </p>
+                    )}
                     <AgendaResourceGrid
+                        timeZone={shopTimeZone}
                         members={displayedMembers}
                         allMembers={teamMembers}
                         appointments={appointments}
@@ -1551,12 +1563,7 @@ export const Agenda: React.FC = () => {
                             professionalId,
                         })}
                     />
-                    <AgendaStatusLegend
-                        emptyHint={
-                            (showUnassigned ? appointments.filter(a => !a.professional_id).length : 0)
-                            + displayedMembers.reduce((s, m) => s + getAppointmentsForProfessional(m.id).length, 0) === 0
-                        }
-                    />
+                    <AgendaStatusLegend />
                 </div>
             )}
             </div>
@@ -1571,7 +1578,7 @@ export const Agenda: React.FC = () => {
                     {/* onDeactivate não pode fechar o modal: sob StrictMode o cleanup do effect do
                         FocusTrap desativa o trap logo após montar, fechando o modal no mesmo clique
                         que o abriu. Esc fecha via onKeyDown abaixo; fundo escuro fecha via onClick acima. */}
-                    <FocusTrap active focusTrapOptions={{ escapeDeactivates: false, allowOutsideClick: true, initialFocus: false, fallbackFocus: '[aria-labelledby="appointment-details-title"]' }}>
+                    <FocusTrap active focusTrapOptions={{ escapeDeactivates: false, allowOutsideClick: true, initialFocus: '[aria-labelledby="appointment-details-title"]', fallbackFocus: '[aria-labelledby="appointment-details-title"]' }}>
                     <div
                         role="dialog"
                         aria-modal="true"
@@ -1579,7 +1586,7 @@ export const Agenda: React.FC = () => {
                         tabIndex={-1}
                         onKeyDown={(e) => { if (e.key === 'Escape') setShowingDetailsAppointment(null); }}
                         onClick={(e) => e.stopPropagation()}
-                        className={`w-full max-w-md max-h-[90vh] overflow-y-auto p-0 relative transition-all animate-in fade-in zoom-in duration-300 ${colors.card} ${colors.border} ${radius.modal} ${shadow.modal}`}>
+                        className={`w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain p-0 relative transition-all animate-in fade-in zoom-in duration-300 ${colors.card} ${colors.border} ${radius.modal} ${shadow.modal}`}>
                         {/* Header */}
                         <div className={`p-6 border-b ${colors.divider} ${colors.surface}`}>
                             <div className="flex justify-between items-start">
@@ -1598,7 +1605,8 @@ export const Agenda: React.FC = () => {
                                 </div>
                                 <button
                                     onClick={() => setShowingDetailsAppointment(null)}
-                                    className={`p-1 rounded-full transition-colors ${colors.textMuted} hover:text-theme-text hover:bg-theme-surface`}
+                                    aria-label="Fechar detalhes"
+                                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${colors.textMuted} hover:text-theme-text hover:bg-theme-surface`}
                                 >
                                     <X className="w-6 h-6" />
                                 </button>
@@ -1656,10 +1664,10 @@ export const Agenda: React.FC = () => {
                                         <span className={`text-xs font-mono uppercase tracking-widest font-bold`}>Data e Hora</span>
                                     </div>
                                     <p className={`${colors.text} font-medium text-sm`}>
-                                        {new Date(detailsApt.appointment_time).toLocaleDateString('pt-BR')}
+                                        {new Date(detailsApt.appointment_time).toLocaleDateString('pt-BR', { timeZone: shopTimeZone })}
                                     </p>
                                     <p className={`font-mono font-bold mt-0.5 ${accent.text}`}>
-                                        {new Date(detailsApt.appointment_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                        {formatTimeInTimeZone(detailsApt.appointment_time, shopTimeZone)}
                                     </p>
                                 </div>
                                 <div>
@@ -1854,7 +1862,7 @@ export const Agenda: React.FC = () => {
                                                             {apt.status === 'Completed' ? 'CONCLUÍDO' : isNoShow ? 'FALTOU' : 'CANCELADO'}
                                                         </span>
                                                         <span className={`${colors.textMuted} text-xs`}>
-                                                            {new Date(apt.appointment_time).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às {new Date(apt.appointment_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                                            {new Date(apt.appointment_time).toLocaleDateString('pt-BR', { timeZone: shopTimeZone, day: '2-digit', month: '2-digit' })} às {formatTimeInTimeZone(apt.appointment_time, shopTimeZone)}
                                                         </span>
                                                     </div>
                                                     <p className={`${colors.text} font-bold text-base mb-1`}>{attendeeLabel(apt)}</p>
@@ -1915,21 +1923,19 @@ export const Agenda: React.FC = () => {
             <AgendaCreateChoice
                 open={showCreateChoice}
                 onClose={() => setShowCreateChoice(false)}
-                canBlock={choiceFromSlot
-                    ? canCreateAgendaBlock({
-                        role,
-                        scope: blockScope,
-                        teamMemberId,
-                        professionalId: wizardPrefill?.professionalId ?? blockProfessionalId,
-                    })
-                    : canOpenBlockFromPlus}
-                source={choiceFromSlot ? 'slot' : 'plus'}
-                onNewAppointment={() => {
+                canBlock={canOpenBlockFromPlus}
+                onBlockAgenda={() => openBlockFormFromChoice()}
+            >
+                <Button variant="secondary" icon={<Calendar />} onClick={() => {
                     setShowCreateChoice(false);
-                    setShowNewAppointmentModal(true);
-                }}
-                onBlockAgenda={openBlockFormFromChoice}
-            />
+                    setShowAllAppointmentsModal(true);
+                }}>Todos os agendamentos</Button>
+                <Button variant="secondary" icon={<History />} onClick={() => {
+                    setShowCreateChoice(false);
+                    setShowHistoryModal(true);
+                }}>Histórico</Button>
+                <AgendaPublicLinkBar businessSlug={businessSlug} publicBookingEnabled={publicBookingEnabled} isStaff={isStaff} />
+            </AgendaCreateChoice>
 
             <AgendaBlockForm
                 open={showBlockForm}
@@ -1977,15 +1983,16 @@ export const Agenda: React.FC = () => {
                     onClose={() => {
                         openFormsDraft.clear();
                         setShowNewAppointmentModal(false);
+                        setCrmPrefill(null);
                         setWizardPrefill(null);
                     }}
                     onSuccess={async (date, created) => {
-                        const newDateStr = formatLocalDateString(date);
+                        const newDateStr = getDateStringInTimeZone(date, shopTimeZone);
                         openFormsDraft.clear();
                         setShowNewAppointmentModal(false);
+                        setCrmPrefill(null);
                         setWizardPrefill(null);
-                        const nextDate = new Date(date);
-                        nextDate.setHours(0, 0, 0, 0);
+                        const nextDate = dateStringToLocalDate(newDateStr);
                         setSelectedDate(nextDate);
                         // Vai até o agendamento criado: dia certo, coluna visível
                         // (filtro de profissional), rola até o card e destaca ~2s.
@@ -1995,7 +2002,7 @@ export const Agenda: React.FC = () => {
                         focusCreated({
                             id: created?.id,
                             professionalId: created?.professionalId,
-                            time: `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`,
+                            time: formatTimeInTimeZone(date, shopTimeZone),
                         });
                         navigate(`/agenda?date=${newDateStr}`, { replace: true });
                         // Refetch com a data do agendamento (evita closure stale de selectedDate)
@@ -2008,6 +2015,11 @@ export const Agenda: React.FC = () => {
                             'success',
                         );
                     }}
+                    initialClientId={crmPrefill?.clientId}
+                    initialServiceId={crmPrefill?.serviceId}
+                    onBlockSlot={choiceFromSlot && wizardPrefill && canCreateAgendaBlock({
+                        role, scope: blockScope, teamMemberId, professionalId: wizardPrefill.professionalId,
+                    }) ? () => openBlockFormFromChoice(true) : undefined}
                     initialDate={wizardPrefill?.date ?? selectedDate}
                     initialProfessionalId={wizardPrefill?.professionalId}
                     initialTime={wizardPrefill?.time}

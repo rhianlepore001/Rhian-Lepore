@@ -4,6 +4,8 @@
  * dia e horário; cliente e serviço ficam em branco. A falta nunca é alterada.
  * Vale também para falta já encerrada (dia passado): encaixe lançado depois.
  */
+import { dateStringToLocalDate, formatTimeInTimeZone, getDateStringInTimeZone, zonedDateTimeToDate } from './businessTimezone';
+import { formatLocalDateString } from './date';
 import { isNoShowStatus } from './appointmentStatus';
 
 export interface NoShowSlotSource {
@@ -35,9 +37,9 @@ export function localHHMM(iso: string): string {
 }
 
 /** "Horário liberado pela falta de Aline Lima às 14:00". */
-export function noShowSlotContext(apt: Pick<NoShowSlotSource, 'clientName' | 'appointment_time'>): string {
+export function noShowSlotContext(apt: Pick<NoShowSlotSource, 'clientName' | 'appointment_time'>, timeZone?: string): string {
   const who = apt.clientName?.trim() || 'um cliente';
-  const at = localHHMM(apt.appointment_time);
+  const at = timeZone ? formatTimeInTimeZone(apt.appointment_time, timeZone) : localHHMM(apt.appointment_time);
   return at ? `Horário liberado pela falta de ${who} às ${at}` : `Horário liberado pela falta de ${who}`;
 }
 
@@ -45,6 +47,7 @@ export function noShowSlotContext(apt: Pick<NoShowSlotSource, 'clientName' | 'ap
 export function buildNoShowSlotPrefill(
   apt: NoShowSlotSource,
   teamMembers: Array<{ id: string }>,
+  timeZone?: string,
 ): NoShowSlotPrefill {
   const start = new Date(apt.appointment_time);
   const date = new Date(start);
@@ -53,9 +56,9 @@ export function buildNoShowSlotPrefill(
     apt.professional_id && teamMembers.some((m) => m.id === apt.professional_id) ? apt.professional_id : '';
   return {
     professionalId,
-    date,
-    time: localHHMM(apt.appointment_time),
-    slotContext: noShowSlotContext(apt),
+    date: timeZone ? dateStringToLocalDate(getDateStringInTimeZone(start, timeZone)) : date,
+    time: timeZone ? formatTimeInTimeZone(start, timeZone) : localHHMM(apt.appointment_time),
+    slotContext: noShowSlotContext(apt, timeZone),
   };
 }
 
@@ -70,11 +73,12 @@ export function findNoShowCoveringSlot<T extends NoShowSlotSource>(
   professionalId: string,
   day: Date,
   time: string,
+  timeZone?: string,
 ): T | undefined {
   const [h, m] = time.split(':').map(Number);
   const slot = new Date(day);
   slot.setHours(h, m || 0, 0, 0);
-  const slotMs = slot.getTime();
+  const slotMs = timeZone ? zonedDateTimeToDate(formatLocalDateString(day), time, timeZone).getTime() : slot.getTime();
   return appointments.find((a) => {
     if (!isNoShowStatus(a.status) || a.professional_id !== professionalId) return false;
     const start = new Date(a.appointment_time).getTime();

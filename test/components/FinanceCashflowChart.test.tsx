@@ -1,22 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { FinanceCashflowChart } from '@/components/finance/FinanceCashflowChart';
-import { UIProvider } from '@/contexts/UIContext';
-import { AuthProvider } from '@/contexts/AuthContext';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { bucketDaysByWeeks, type DayBucket } from '@/utils/financeCashflow';
-
-const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-function wrap(ui: React.ReactNode) {
-  return (
-    <QueryClientProvider client={qc}>
-      <AuthProvider>
-        <UIProvider>{ui}</UIProvider>
-      </AuthProvider>
-    </QueryClientProvider>
-  );
-}
 
 function daysFixture(): DayBucket[] {
   return [
@@ -32,17 +17,15 @@ describe('FinanceCashflowChart', () => {
       { key: '01', label: '1', day: 1, receita: 0, despesas: 0, sobrou: 0 },
     ];
     render(
-      wrap(
-        <FinanceCashflowChart
-          days={empty}
-          weeks={bucketDaysByWeeks(empty, 2026, 8)}
-          totals={{ receita: 0, despesas: 0, sobrou: 0 }}
-          currencyRegion="PT"
-          periodLabel="Setembro 2026"
-          monthIndex={8}
-          variant="week"
-        />,
-      ),
+      <FinanceCashflowChart
+        days={empty}
+        weeks={bucketDaysByWeeks(empty, 2026, 8)}
+        totals={{ receita: 0, despesas: 0, sobrou: 0 }}
+        currencyRegion="PT"
+        periodLabel="Setembro 2026"
+        monthIndex={8}
+        variant="week"
+      />,
     );
     expect(screen.getByTestId('finance-cashflow-empty')).toBeInTheDocument();
   });
@@ -50,17 +33,15 @@ describe('FinanceCashflowChart', () => {
   it('renderiza barras com width/height válidos e números grandes acima', () => {
     const days = daysFixture();
     render(
-      wrap(
-        <FinanceCashflowChart
-          days={days}
-          weeks={bucketDaysByWeeks(days, 2026, 8)}
-          totals={{ receita: 331, despesas: 30, sobrou: 301 }}
-          currencyRegion="PT"
-          periodLabel="Setembro 2026"
-          monthIndex={8}
-          variant="week"
-        />,
-      ),
+      <FinanceCashflowChart
+        days={days}
+        weeks={bucketDaysByWeeks(days, 2026, 8)}
+        totals={{ receita: 331, despesas: 30, sobrou: 301 }}
+        currencyRegion="PT"
+        periodLabel="Setembro 2026"
+        monthIndex={8}
+        variant="week"
+      />,
     );
     expect(screen.getByTestId('finance-cashflow-chart')).toBeInTheDocument();
     expect(screen.getByTestId('finance-cashflow-totals')).toBeInTheDocument();
@@ -78,17 +59,15 @@ describe('FinanceCashflowChart', () => {
   it('ao tocar uma semana mostra o resumo no tooltip', () => {
     const days = daysFixture();
     render(
-      wrap(
-        <FinanceCashflowChart
-          days={days}
-          weeks={bucketDaysByWeeks(days, 2026, 8)}
-          totals={{ receita: 331, despesas: 30, sobrou: 301 }}
-          currencyRegion="PT"
-          periodLabel="Setembro 2026"
-          monthIndex={8}
-          variant="week"
-        />,
-      ),
+      <FinanceCashflowChart
+        days={days}
+        weeks={bucketDaysByWeeks(days, 2026, 8)}
+        totals={{ receita: 331, despesas: 30, sobrou: 301 }}
+        currencyRegion="PT"
+        periodLabel="Setembro 2026"
+        monthIndex={8}
+        variant="week"
+      />,
     );
     fireEvent.pointerDown(screen.getByTestId('cashflow-hit-0'));
     const tip = screen.getByTestId('finance-cashflow-tooltip');
@@ -102,5 +81,12 @@ describe('FinanceCashflowChart', () => {
     for (const pair of pairs) expect(pair.className).toMatch(/whitespace-nowrap/);
     expect(pairs[0].parentElement?.className).toMatch(/flex-wrap/);
     expect(pairs[0].parentElement?.className).toMatch(/gap-x-3/);
+    const hit = screen.getByTestId('cashflow-hit-0');
+    expect(hit).toHaveAccessibleName();
+    expect(hit.closest('svg')).toHaveAttribute('role', 'group');
+    fireEvent.keyDown(hit, { key: 'Escape' });
+    expect(screen.queryByTestId('finance-cashflow-tooltip-range')).toBeNull();
+    fireEvent.keyDown(hit, { key: 'Enter' });
+    expect(screen.getByTestId('finance-cashflow-tooltip-range')).toBeInTheDocument();
   });
 });

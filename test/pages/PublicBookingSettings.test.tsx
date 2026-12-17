@@ -21,7 +21,9 @@ vi.mock('../../contexts/AuthContext', () => ({
 }));
 
 vi.mock('../../components/ui', () => ({
-  Button: ({ children, ...rest }: { children: React.ReactNode }) => <button {...rest}>{children}</button>,
+  Button: ({ children, onClick, disabled }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+    <button onClick={onClick} disabled={disabled}>{children}</button>
+  ),
   useToast: () => ({ showToast: vi.fn() }),
 }));
 

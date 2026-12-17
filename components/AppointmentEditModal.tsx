@@ -344,10 +344,14 @@ export const AppointmentEditModal: React.FC<AppointmentEditModalProps> = ({
 
     return createPortal(
         <div className={`fixed inset-0 ${colors.overlay} flex items-center justify-center md:left-64 p-4`} style={{ zIndex: 'var(--z-modal)' }}>
-            <FocusTrap active={true}>
+            <FocusTrap active focusTrapOptions={{ escapeDeactivates: false, fallbackFocus: '[aria-labelledby="appointment-modal-title"]' }}>
                 <div
-                    className={`${modalStyles} w-full max-w-md max-h-[90vh] overflow-y-auto flex flex-col`}
+                    className={`${modalStyles} w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain`}
                     role="dialog"
+                    tabIndex={-1}
+                    onKeyDown={event => {
+                        if (event.key === 'Escape' && !event.defaultPrevented && !loading) onClose();
+                    }}
                     aria-modal="true"
                     aria-labelledby="appointment-modal-title"
                 >
@@ -355,7 +359,7 @@ export const AppointmentEditModal: React.FC<AppointmentEditModalProps> = ({
                     <h3 id="appointment-modal-title" className={`font-heading text-xl uppercase ${colors.text}`}>Editar Agendamento</h3>
                     <button
                         onClick={onClose}
-                        className={closeButtonStyles}
+                        className={`${closeButtonStyles} min-h-11 min-w-11 shrink-0`}
                         aria-label="Fechar janela de edição"
                         title="Fechar"
                     >
@@ -447,20 +451,21 @@ export const AppointmentEditModal: React.FC<AppointmentEditModalProps> = ({
 
                     {/* Custom Service Edit */}
                     <div className={`p-4 rounded-xl border transition-all ${isCustomService ? `border-[var(--color-accent-border)] bg-[var(--color-surface)]` : `${colors.border} bg-transparent`}`}>
-                        <div className="flex items-center gap-3 mb-2">
+                        <label className="flex min-h-11 cursor-pointer items-center gap-3 mb-2">
                             <input
                                 type="checkbox"
                                 checked={isCustomService}
                                 onChange={e => setIsCustomService(e.target.checked)}
                                 className={`w-4 h-4 rounded ${colors.inputBorder} ${accent.text} focus:ring-theme-accent`}
                             />
-                            <label className={`text-xs uppercase font-bold ${accent.text}`}>Serviço Personalizado</label>
-                        </div>
+                            <span className={`text-xs uppercase font-bold ${accent.text}`}>Serviço personalizado</span>
+                        </label>
                         {isCustomService && (
                             <input
                                 value={customServiceName}
                                 onChange={e => setCustomServiceName(e.target.value)}
                                 className={inputStyles}
+                                aria-label="Nome do serviço extra"
                                 placeholder="Nome do serviço extra..."
                                 disabled={loading}
                             />

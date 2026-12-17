@@ -90,7 +90,7 @@ export const ClientSelection: React.FC<ClientSelectionProps> = ({
                 <div className="space-y-4">
                     <SearchableSelect
                         label=""
-                        placeholder="🔍 Buscar cliente por nome ou telefone..."
+                        placeholder="Buscar cliente por nome ou telefone"
                         options={clients.map(c => ({
                             id: c.id,
                             name: c.name,
@@ -124,8 +124,9 @@ export const ClientSelection: React.FC<ClientSelectionProps> = ({
                         <User className="w-5 h-5" /> Novo Cadastro
                     </h4>
                     <div>
-                        <label className="text-sm text-theme-textSecondary block mb-1">Nome Completo</label>
+                        <label htmlFor="wizard-client-name" className="text-sm text-theme-textSecondary block mb-1">Nome completo</label>
                         <input
+                            id="wizard-client-name"
                             autoFocus
                             value={newClientName}
                             onChange={e => setNewClientName(e.target.value)}

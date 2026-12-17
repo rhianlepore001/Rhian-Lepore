@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { HelpCircle } from 'lucide-react';
 import { useBrutalTheme } from '../hooks/useBrutalTheme';
 import { useUI } from '../contexts/UIContext';
@@ -14,6 +14,7 @@ export const BugReportButton: React.FC = () => {
   const { classes, accent, radius } = useBrutalTheme();
   const { setModalOpen } = useUI();
 
+  const trigger = useRef<HTMLButtonElement>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [reportType, setReportType] = useState<ReportType>('bug');
@@ -22,6 +23,7 @@ export const BugReportButton: React.FC = () => {
   const [capturedContext, setCapturedContext] = useState<BugContext | null>(null);
 
   const closeMenu = useCallback(() => {
+    trigger.current?.focus();
     setShowMenu(false);
     setModalOpen(false);
   }, [setModalOpen]);
@@ -77,6 +79,7 @@ export const BugReportButton: React.FC = () => {
       <button
         type="button"
         data-bug-report-chrome
+        ref={trigger}
         onClick={handleToggleMenu}
         disabled={capturing}
         aria-label="Ajuda e reportar problema"

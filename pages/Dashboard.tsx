@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect, lazy, Suspense } from 'react';
-import { Calendar, Sparkles, Target } from 'lucide-react';
+import { Calendar, Target } from 'lucide-react';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { isDemoMode } from '../lib/demo/mode';
 import { supabase } from '../lib/supabase';
@@ -84,7 +85,10 @@ export const Dashboard: React.FC = () => {
   }, [user?.id, unfinishedBannerDismissed, isStaff, companyId]);
 
   const {
-    loading: statsLoading,
+    revenueQuery,
+    profileQuery,
+    actionsQuery,
+    statsQuery,
     dailyGoal,
     updateDailyGoal,
     profitMetrics,
@@ -92,10 +96,12 @@ export const Dashboard: React.FC = () => {
     statsReady,
   } = useDashboardData();
 
-  const { appointments, next, upcoming, loading: agendaLoading } = useTodayAgenda();
-  const { data: queueWaiting = 0 } = useQueueWaitingCount();
-  const { data: occupancy } = useOccupancyRate('today');
-  const { earnings: staffEarnings, loading: staffEarningsLoading } = useStaffEarnings();
+  const { appointments, next, upcoming, loading: agendaLoading, query: agendaQuery } = useTodayAgenda();
+  const queueQuery = useQueueWaitingCount();
+  const occupancyQuery = useOccupancyRate('today');
+  const { data: queueWaiting = 0 } = queueQuery;
+  const { data: occupancy } = occupancyQuery;
+  const { earnings: staffEarnings, query: earningsQuery } = useStaffEarnings();
   const { accent, colors, font, status, isBeauty } = useBrutalTheme();
   const { data: clubStats } = useMembershipStats();
   const { region: currencyRegion } = useTenantLocale();
@@ -105,7 +111,7 @@ export const Dashboard: React.FC = () => {
   const todayRevenue = profitMetrics.todayRevenue ?? 0;
   const weeklyGrowth = Math.round(profitMetrics.weeklyGrowth || 0);
   const dailyGoalProgress =
-    dailyGoal != null && dailyGoal > 0
+    revenueQuery.isSuccess && profileQuery.isSuccess && dailyGoal != null && dailyGoal > 0
       ? Math.min(100, Math.round((todayRevenue / dailyGoal) * 100))
       : null;
   const iconClass = `flex h-11 w-11 items-center justify-center rounded-2xl ${accent.bgDim} ${accent.text}`;
@@ -252,9 +258,43 @@ export const Dashboard: React.FC = () => {
   ]);
 
   const openAgenda = () => navigate('/agenda');
-  const loadingStrip = isStaff
-    ? agendaLoading || staffEarningsLoading
-    : statsLoading || agendaLoading;
+  const sources: Record<string, UseQueryResult> = {
+    agenda: agendaQuery,
+    queue: queueQuery,
+    free: occupancyQuery,
+    revenue: revenueQuery,
+    done: agendaQuery,
+    pending: agendaQuery,
+    commission: earningsQuery,
+  };
+  const kpis = (isStaff ? staffKpis : ownerKpis).map((item) => {
+    const source = sources[item.id];
+    if (source.isSuccess && !source.isPaused) {
+      if (item.id === 'free' && !occupancy?.hourlySlots) {
+        return { ...item, value: '—', hint: 'Sem expediente informado' };
+      }
+      return item;
+    }
+    return {
+      ...item,
+      value: '—',
+      hint: source.isLoading ? 'Carregando…' : 'Indisponível',
+      progress: null,
+    };
+  });
+  const panels = [
+    { label: 'agenda de hoje', query: agendaQuery },
+    { label: 'fila', query: queueQuery },
+    ...(isStaff ? [{ label: 'comissões', query: earningsQuery }] : [
+      { label: 'receita', query: revenueQuery },
+      { label: 'horários livres', query: occupancyQuery },
+      { label: 'meta', query: profileQuery },
+      { label: 'oportunidades', query: actionsQuery },
+      { label: 'estatísticas', query: statsQuery },
+    ]),
+  ];
+  const failed = panels.filter(({ query }) => query.isError || query.isPaused);
+  const agendaUnavailable = agendaQuery.isError || agendaQuery.isPaused;
 
   return (
     <div className="space-y-6 md:space-y-8">
@@ -262,7 +302,7 @@ export const Dashboard: React.FC = () => {
         title={`Olá, ${firstName}`}
         subtitle={todayLabel}
         action={
-          !isStaff ? (
+          !isStaff && (next || agendaUnavailable) ? (
             <Button
               variant="primary"
               icon={<Calendar className="h-4 w-4" />}
@@ -285,7 +325,22 @@ export const Dashboard: React.FC = () => {
 
       <SmartNotificationsBanner />
 
-      <NextAppointmentHero
+      {failed.length > 0 && (
+        <div role="alert" className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${colors.card} ${colors.border}`}>
+          <p className={`text-sm ${colors.text}`}>
+            Não foi possível atualizar {failed.map(({ label }) => label).join(', ')}.
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => failed.forEach(({ query }) => { void query.refetch(); })}
+            loading={failed.some(({ query }) => query.isFetching)}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+
+      {!agendaUnavailable && <NextAppointmentHero
         next={next}
         upcoming={upcoming}
         loading={agendaLoading}
@@ -296,20 +351,20 @@ export const Dashboard: React.FC = () => {
         onPrimaryAction={openAgenda}
         onOpenAgenda={isStaff ? openAgenda : () => navigate('/agenda?new=true')}
         emptyCtaLabel={isStaff ? 'Abrir agenda' : 'Agendar'}
-      />
+      />}
 
-      <TodayKpiStrip items={isStaff ? staffKpis : ownerKpis} loading={loadingStrip} />
+      <TodayKpiStrip items={kpis} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.85fr)] lg:items-start">
         <div className="space-y-4">
-          <TodayAgendaList
+          {!agendaUnavailable && <TodayAgendaList
             appointments={appointments}
             nextId={next?.id ?? null}
             loading={agendaLoading}
             showPrice={!isStaff}
             formatPrice={(p) => formatCurrency(p, currencyRegion)}
             onOpenAll={openAgenda}
-          />
+          />}
 
           {!isStaff && <SetupCopilot />}
 
@@ -383,7 +438,11 @@ export const Dashboard: React.FC = () => {
                   Insights →
                 </button>
               </div>
-              {actionItems.length === 0 ? (
+              {!actionsQuery.isSuccess ? (
+                <p className={`text-sm ${colors.textSecondary}`}>
+                  {actionsQuery.isLoading ? 'Carregando oportunidades…' : 'Oportunidades indisponíveis.'}
+                </p>
+              ) : actionItems.length === 0 ? (
                 <p className={`text-sm ${colors.textSecondary}`}>
                   Nenhuma ação urgente agora. Mantenha a agenda cheia.
                 </p>
@@ -410,7 +469,7 @@ export const Dashboard: React.FC = () => {
             </Card>
           )}
 
-          {!isStaff && (
+          {!isStaff && profileQuery.isSuccess && revenueQuery.isSuccess && (
             <Card variant="outlined">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
@@ -458,7 +517,7 @@ export const Dashboard: React.FC = () => {
             </Card>
           )}
 
-          {!isStaff && <DailyTipCard weeklyGrowth={statsReady ? weeklyGrowth : null} />}
+          {!isStaff && <DailyTipCard weeklyGrowth={statsReady && statsQuery.isSuccess ? weeklyGrowth : null} />}
         </div>
       </div>
 

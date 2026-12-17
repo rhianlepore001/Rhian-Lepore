@@ -75,11 +75,8 @@ test.describe('follow-up bloqueio — copy M2 e bloqueio no passado', () => {
         });
         await login(page, role);
         await page.goto('/#/agenda');
-        await page.locator('#btn-new-appointment').click();
-        const blockChoice = page.getByTestId('agenda-choice-block');
-        if (await blockChoice.isVisible().catch(() => false)) {
-          await blockChoice.click();
-        }
+        await page.getByRole('button', { name: 'Mais opções da agenda' }).click();
+        await page.getByTestId('agenda-choice-block').click();
         await expect(page.getByTestId('agenda-block-form')).toBeVisible({ timeout: 15000 });
         await page.getByTestId('agenda-block-kind-full_day').click();
         await shot(page, `${role}-${width}-3-form.png`);

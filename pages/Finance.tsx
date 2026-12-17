@@ -193,7 +193,14 @@ const [searchParams, setSearchParams] = useSearchParams();
     enabled: !!user && activeTab === 'overview',
   });
 
-  const { data: monthlyHistoryData, refetch: refetchMonthlyHistory } = useMonthlyHistory(
+  const {
+    data: monthlyHistoryData,
+    refetch: refetchMonthlyHistory,
+    isPending: historyPending,
+    isFetching: historyFetching,
+    isError: historyError,
+    isPaused: historyPaused,
+  } = useMonthlyHistory(
     queryUserId,
     12,
     activeTab === 'history' && !isStaff,
@@ -518,7 +525,7 @@ const [searchParams, setSearchParams] = useSearchParams();
     {
       key: 'service',
       header: 'Descrição / serviço',
-      render: (t) => <span className={`font-medium ${colors.text}`}>{t.serviceName}</span>,
+      render: (t) => <span className={`font-medium ${colors.text}`}>{t.serviceName}<span className="sr-only"> · Ver detalhes de {t.date} às {t.time}</span></span>,
     },
     {
       key: 'professional',
@@ -579,6 +586,7 @@ const [searchParams, setSearchParams] = useSearchParams();
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="md:min-h-11"
                   icon={<Check className="h-3.5 w-3.5" />}
                   onClick={(e) => {
                     e.preventDefault();
@@ -592,6 +600,7 @@ const [searchParams, setSearchParams] = useSearchParams();
               <Button
                 variant="ghost"
                 size="sm"
+                className="md:min-h-11"
                 data-testid="finance-delete"
                 icon={<Trash2 className="h-3.5 w-3.5" />}
                 onClick={(e) => {
@@ -708,6 +717,7 @@ const [searchParams, setSearchParams] = useSearchParams();
       {/* Abas: controle segmentado de uma linha. Staff só tem a Visão geral (sem controle). */}
       {!isStaff && (
         <TabNav
+          className="[&>button]:min-h-11"
           ariaLabel="Seções do financeiro"
           panelId="finance-panel"
           tabs={[
@@ -926,6 +936,7 @@ const [searchParams, setSearchParams] = useSearchParams();
                 stickyHeader
                 compact
                 onRowClick={(t) => setDetailTransaction(t)}
+                rowActionColumn="service"
                 selectedRowKey={detailTransaction?.id ?? null}
                 getRowClassName={(t) => (t.status === 'pending' ? `${status.warningBg}` : '')}
                 emptyState={{
@@ -949,7 +960,6 @@ const [searchParams, setSearchParams] = useSearchParams();
                   <button
                     type="button"
                     data-testid="finance-tx-card"
-                    aria-label={`${t.type === 'expense' ? 'Saída' : 'Entrada'} ${t.serviceName}`}
                     onClick={() => setDetailTransaction(t)}
                     className={`flex w-full overflow-hidden rounded-lg border text-left min-h-[44px] ${colors.border} ${colors.card}`}
                   >
@@ -989,7 +999,23 @@ const [searchParams, setSearchParams] = useSearchParams();
 
       {
         activeTab === 'history' && (
-          <MonthlyHistory data={monthlyHistory} currencyRegion={currencyRegion} />
+          historyError || historyPaused ? (
+            <ErrorState
+              title="Não foi possível carregar o histórico"
+              message="Confira sua conexão e tente novamente."
+              onRetry={() => { void refetchMonthlyHistory(); }}
+            />
+          ) : historyPending ? (
+            <div role="status" className={`space-y-3 text-sm ${colors.textSecondary}`}>
+              Carregando histórico…
+              <SkeletonCard className="min-h-[160px]" />
+            </div>
+          ) : (
+            <>
+              {historyFetching && <p role="status" className={`text-sm ${colors.textSecondary}`}>Atualizando histórico…</p>}
+              <MonthlyHistory data={monthlyHistory} currencyRegion={currencyRegion} />
+            </>
+          )
         )
       }
 
@@ -1270,7 +1296,7 @@ const [searchParams, setSearchParams] = useSearchParams();
               {canDeleteTransactions && (
                 <Button
                   variant="ghost"
-                  className="flex-1"
+                  className="flex-1 md:min-h-11"
                   data-testid="finance-delete"
                   icon={<Trash2 className="h-4 w-4" />}
                   onClick={() => {

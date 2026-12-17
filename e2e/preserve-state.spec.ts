@@ -6,8 +6,6 @@ test.use({ locale: 'pt-BR', timezoneId: 'Europe/Lisbon' });
 async function openWizard(page: Page) {
   await page.goto(`/#/agenda?date=2026-08-24`);
   await page.getByRole('button', { name: 'Novo Agendamento', exact: true }).click();
-  const choice = page.getByTestId('agenda-choice-new-appointment');
-  if (await choice.isVisible()) await choice.click();
   await expect(page.getByRole('heading', { name: 'Escolha o cliente' })).toBeVisible();
 }
 

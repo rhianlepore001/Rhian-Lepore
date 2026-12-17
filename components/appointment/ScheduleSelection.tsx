@@ -3,6 +3,7 @@ import { User, ChevronLeft, ChevronRight, ChevronDown, MoonStar, Lock } from 'lu
 import { StepHeading } from './StepHeading';
 import { splitWizardTimeSlots } from '../../utils/agendaDayWindow';
 import { formatLocalDateString } from '../../utils/date';
+import { dateStringToLocalDate, getTodayInTimeZone } from '../../utils/businessTimezone';
 import type { BusinessHours } from '../../types/settings';
 import { slotOverlapsBlocks, slotOverlapsOccupying, type OccupyingAppointment } from '../../utils/agendaBlockRange';
 
@@ -33,6 +34,7 @@ interface ScheduleSelectionProps {
     timeGridClass?: string;
     /** Remarcação: menos padding para a grade caber na primeira dobra. */
     compact?: boolean;
+    hideTimes?: boolean;
     occupyingAppointments?: OccupyingAppointment[];
     ignoreAppointmentId?: string;
     currentSlotTime?: string;
@@ -62,8 +64,9 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
     blocks = [],
     durationMinutes = 30,
     lockProfessional = false,
-    timeGridClass = 'grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3',
+    timeGridClass = 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-3 xl:grid-cols-4 gap-2',
     compact = false,
+    hideTimes = false,
     occupyingAppointments = [],
     ignoreAppointmentId,
     currentSlotTime,
@@ -80,6 +83,7 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
             dateStr,
             businessHours,
             shopTimeZone,
+            viewTimeZone: shopTimeZone,
             extraTimes: prefilledTime ? [prefilledTime] : [],
         }),
         [dateStr, businessHours, shopTimeZone, prefilledTime],
@@ -147,7 +151,7 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
             cancelAnimationFrame(outer);
             cancelAnimationFrame(inner);
         };
-    }, [dateStr, selectedProId, currentSlotTime, closed, offHoursVisible, compact, scrollSlot]);
+    }, [dateStr, selectedProId, currentSlotTime, closed, offHoursVisible, compact, scrollSlot, hideTimes]);
 
     useEffect(() => {
         if (!compact) return;
@@ -171,10 +175,6 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
         const selected = !blocked && !busy && selectedTime === time;
         const disabled = blocked || busy;
         const tag = blocked ? 'Bloqueado' : busy ? 'Ocupado' : current ? 'Atual' : null;
-        let aria = time;
-        if (blocked) aria = `${time} Bloqueado`;
-        else if (busy) aria = `${time} Ocupado`;
-        else if (current) aria = `${time} Atual`;
         const slotClass = blocked
             ? 'bg-theme-surface border-[var(--color-divider)] text-theme-textSecondary cursor-not-allowed'
             : busy
@@ -192,7 +192,6 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
                 disabled={disabled}
                 onClick={() => { if (!disabled) setSelectedTime(time); }}
                 aria-pressed={selected}
-                aria-label={aria}
                 data-time={time}
                 data-slot-state={tag ? tag.toLowerCase() : selected ? 'selected' : undefined}
                 className={`
@@ -234,18 +233,19 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
         setSelectedTime('');
     };
 
-    const isToday = selectedDate.toDateString() === new Date().toDateString();
+    const today = getTodayInTimeZone(tz);
+    const isToday = dateStr === today;
     const initials = (name: string) =>
         (name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('');
 
     return (
-        <div className={`flex flex-col md:flex-row md:items-start animate-in fade-in slide-in-from-right-4 duration-300 ${compact ? 'gap-3 md:gap-4 min-h-0 flex-1' : 'gap-6'}`}>
+        <div className={`flex flex-col md:flex-row md:items-start animate-in fade-in slide-in-from-right-4 duration-300 ${compact ? 'gap-3 md:gap-4' : 'gap-6'}`}>
             {/* Esquerda: profissional + data (fixa no desktop enquanto os horários rolam) */}
-            <div className={`md:w-[22rem] md:shrink-0 md:sticky md:top-0 shrink-0 ${compact ? 'space-y-2 md:space-y-3' : 'space-y-6'}`}>
+            <div className={`md:w-[44%] md:shrink-0 shrink-0 ${compact ? 'space-y-2 md:space-y-3' : 'space-y-6'}`}>
                 <section>
                     <StepHeading level="section" title="Escolha o profissional" compact={compact} className={compact ? 'max-md:sr-only' : ''} />
                     {/* Sem caixa de rolagem interna: todos os profissionais visíveis */}
-                    <div data-testid="wizard-pro-list" className={`grid gap-2 ${compact ? 'grid-cols-3 md:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-2'}`}>
+                    <div data-testid="wizard-pro-list" className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-2'}`}>
                         {teamMembers.map(member => {
                             const active = selectedProId === member.id;
                             return (
@@ -286,7 +286,7 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
                             type="button"
                             aria-label="Dia anterior"
                             onClick={() => changeDate(-1)}
-                            className={`${compact ? 'p-1.5' : 'p-2'} rounded-lg hover:bg-[var(--color-card-hover)] text-theme-text`}
+                            className={`w-11 h-11 grid place-items-center shrink-0 rounded-lg hover:bg-[var(--color-card-hover)] text-theme-text`}
                         >
                             <ChevronLeft className="w-5 h-5" />
                         </button>
@@ -309,7 +309,7 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
                             type="button"
                             aria-label="Próximo dia"
                             onClick={() => changeDate(1)}
-                            className="p-2 rounded-lg hover:bg-[var(--color-card-hover)] text-theme-text"
+                            className="w-11 h-11 grid place-items-center shrink-0 rounded-lg hover:bg-[var(--color-card-hover)] text-theme-text"
                         >
                             <ChevronRight className="w-5 h-5" />
                         </button>
@@ -317,8 +317,8 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
                     {!isToday && (
                         <button
                             type="button"
-                            onClick={() => { setSelectedDate(new Date()); setSelectedTime(''); }}
-                            className={`${compact ? 'hidden md:inline-block mt-1.5' : 'mt-2'} text-xs font-semibold text-theme-accent hover:underline`}
+                            onClick={() => { setSelectedDate(dateStringToLocalDate(today)); setSelectedTime(''); }}
+                            className={`min-h-11 ${compact ? 'hidden md:inline-block mt-1.5' : 'mt-2'} text-xs font-semibold text-theme-accent hover:underline`}
                         >
                             Ir para hoje
                         </button>
@@ -328,13 +328,13 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
             </div>
 
             {/* Right: Time Slots */}
-            <section className={`flex-1 min-w-0 ${compact ? 'min-h-0 flex flex-col' : ''}`}>
+            <section hidden={hideTimes && !!selectedProId} className="min-w-0 md:flex-1">
                 <StepHeading level="section" title="Escolha o horário" compact={compact} className={compact ? 'max-md:sr-only' : ''} />
 
                 <div
                     ref={gridScrollRef}
                     data-testid="reschedule-time-grid"
-                    className={`rounded-xl border ${cardBg} p-3 sm:p-4 ${compact ? 'overflow-y-auto overscroll-contain h-[16rem]' : ''}`}
+                    className={`rounded-xl border ${cardBg} p-3 sm:p-4 ${compact ? 'overflow-y-auto h-[16rem] shrink-0' : ''}`}
                 >
                     {!selectedProId ? (
                         <div className="py-10 flex flex-col items-center justify-center text-center text-[var(--color-text-muted)] gap-2">
@@ -358,8 +358,8 @@ export const ScheduleSelection: React.FC<ScheduleSelectionProps> = ({
                                     type="button"
                                     onClick={() => setShowOffHours((v) => !v)}
                                     aria-expanded={showOffHours}
-                                    aria-controls="wizard-off-hours"
-                                    className="w-full flex items-center justify-between gap-2 py-2.5 px-3 rounded-lg border border-dashed border-[var(--color-divider)] text-sm text-theme-textSecondary hover:text-theme-text hover:border-[var(--color-input-border)] transition-colors"
+                                    aria-controls={offHoursVisible ? 'wizard-off-hours' : undefined}
+                                    className="w-full min-h-11 flex items-center justify-between gap-2 py-2.5 px-3 rounded-lg border border-dashed border-[var(--color-divider)] text-sm text-theme-textSecondary hover:text-theme-text hover:border-[var(--color-input-border)] transition-colors"
                                 >
                                     <span>Horários fora do expediente <span className="text-[var(--color-text-muted)]">· encaixe</span></span>
                                     <ChevronDown className={`w-4 h-4 transition-transform ${showOffHours ? 'rotate-180' : ''}`} aria-hidden="true" />

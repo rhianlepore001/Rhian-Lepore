@@ -77,8 +77,9 @@ describe('migration 20261002120000_agenda_blocks (contrato)', () => {
 
 describe('Agenda — pontos de entrada de bloqueio', () => {
   const agenda = read('pages/Agenda.tsx');
-  it('o + da agenda abre escolha em vez do wizard direto', () => {
+  it('a agenda mantém o bloqueio nas opções e no horário livre', () => {
     expect(agenda).toMatch(/AgendaCreateChoice/);
+    expect(agenda).toMatch(/onBlockSlot=/);
     expect(agenda).toMatch(/setShowCreateChoice/);
     expect(agenda).toMatch(/AgendaBlockForm/);
     expect(agenda).toMatch(/AgendaBlockDetails/);

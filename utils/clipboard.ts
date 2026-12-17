@@ -18,12 +18,17 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
         textArea.style.position = 'fixed';
         textArea.style.left = '-9999px';
         textArea.style.top = '0';
-        document.body.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-        const ok = document.execCommand('copy');
-        document.body.removeChild(textArea);
-        return ok;
+        const previous = document.activeElement;
+        const container = previous?.closest('[role="dialog"], dialog[open]') ?? document.body;
+        container.appendChild(textArea);
+        try {
+            textArea.focus({ preventScroll: true });
+            textArea.select();
+            return document.execCommand('copy');
+        } finally {
+            textArea.remove();
+            if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+        }
     } catch {
         return false;
     }

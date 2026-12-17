@@ -69,8 +69,8 @@ export const StepSuccess: React.FC<StepSuccessProps> = ({ onComplete }) => {
                     {primary.icon}
                 </div>
                 <div className="flex-1 min-w-0">
-                    <p className="font-heading font-bold uppercase text-sm text-theme-accent">{primary.label}</p>
-                    <p className="text-[var(--color-text-muted)] text-xs mt-0.5">{primary.description}</p>
+                    <p className="font-heading font-bold text-sm text-[var(--color-text)]">{primary.label}</p>
+                    <p className="text-[var(--color-text)] text-xs mt-0.5">{primary.description}</p>
                 </div>
                 <div className="text-theme-accent opacity-60 group-hover:opacity-100 transition-opacity">
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>

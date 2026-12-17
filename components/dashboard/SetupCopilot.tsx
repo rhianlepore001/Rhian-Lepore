@@ -119,8 +119,8 @@ export const SetupCopilot: React.FC = () => {
         },
         {
             id: 'team',
-            label: 'Adicionar equipe',
-            description: 'Cadastre os profissionais que atendem no seu espaço.',
+            label: 'Definir quem atende',
+            description: 'Só você atende? Adicione um profissional e escolha “Sou eu quem atende”. Não precisa convidar ninguém.',
             icon: <Users className="w-4 h-4" />,
             path: '/configuracoes/equipe',
             completed: checks.hasTeam,
@@ -128,7 +128,7 @@ export const SetupCopilot: React.FC = () => {
         {
             id: 'clients',
             label: 'Adicionar clientes',
-            description: 'Cadastre seus clientes para ativar a IA do AgendiX.',
+            description: 'Cadastre seu primeiro cliente ou importe os contatos do celular.',
             icon: <UserPlus className="w-4 h-4" />,
             path: '/clientes',
             completed: checks.hasClients,
@@ -143,7 +143,7 @@ export const SetupCopilot: React.FC = () => {
         },
         {
             id: 'booking',
-            label: 'Compartilhar link de agendamento',
+            label: 'Revisar o link de agendamento',
             description: 'Ative e envie o link para seus clientes agendarem online.',
             icon: <Link2 className="w-4 h-4" />,
             path: '/configuracoes/agendamento',
@@ -154,7 +154,7 @@ export const SetupCopilot: React.FC = () => {
             label: 'Criar primeiro agendamento',
             description: 'Teste o sistema criando um agendamento.',
             icon: <Calendar className="w-4 h-4" />,
-            path: '/agenda',
+            path: '/agenda?new=true',
             completed: checks.hasAppointments,
         },
     ];
@@ -166,11 +166,8 @@ export const SetupCopilot: React.FC = () => {
 
     // Expande automaticamente se houver steps pendentes e ainda não ativado
     useEffect(() => {
-        if (!loading && !isActivated) {
-            const pending = steps.some(s => !s.completed);
-            if (pending) setIsExpanded(true);
-        }
-    }, [loading, isActivated, steps]);
+        if (!loading && !isActivated) setIsExpanded(true);
+    }, [loading, isActivated]);
 
     // Marca ativação concluída no perfil quando tudo concluído
     useEffect(() => {
@@ -250,7 +247,7 @@ export const SetupCopilot: React.FC = () => {
                     <div className={`relative ${radius.card} border p-4 overflow-hidden ${colors.card} ${colors.border}`}>
                         <button
                             onClick={handleDismissResume}
-                            className={`absolute top-3 right-3 p-1.5 rounded-full ${colors.surfaceHover} ${colors.textSecondary} hover:text-theme-text transition-colors`}
+                            className={`absolute top-1 right-1 inline-flex items-center justify-center min-h-11 min-w-11 p-1.5 rounded-full ${colors.surfaceHover} ${colors.textSecondary} hover:text-theme-text transition-colors`}
                             aria-label="Dispensar"
                         >
                             <X className="w-3.5 h-3.5" />
@@ -267,19 +264,19 @@ export const SetupCopilot: React.FC = () => {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-3 mt-3 pl-11">
+                        <div className="flex flex-wrap items-center gap-3 mt-3 sm:pl-11">
                             <button
                                 onClick={() => {
                                     setResumeStepId(null);
                                     navigate(resumeStep.path);
                                 }}
-                                className={`text-xs font-bold font-mono px-3 py-1.5 rounded-lg flex items-center gap-1 transition-colors ${accent.bgDim} ${accent.text} hover:brightness-110`}
+                                className={`text-xs font-bold font-mono min-h-11 px-3 py-1.5 rounded-lg flex items-center gap-1 transition-colors ${accent.bgDim} ${accent.text} hover:brightness-110`}
                             >
                                 Continuar <ChevronRight className="w-3.5 h-3.5" />
                             </button>
                             <button
                                 onClick={handleDismissResume}
-                                className={`text-xs ${colors.textSecondary} hover:text-theme-text transition-colors font-mono`}
+                                className={`text-xs min-h-11 ${colors.textSecondary} hover:text-theme-text transition-colors font-mono`}
                             >
                                 Não, obrigado
                             </button>
@@ -296,7 +293,8 @@ export const SetupCopilot: React.FC = () => {
                         <div className="w-full flex items-center justify-between px-5 pt-5 pb-3">
                             <button
                                 onClick={() => setIsExpanded(v => !v)}
-                                className="flex items-center gap-3 flex-1 min-w-0 text-left"
+                                aria-expanded={isExpanded}
+                                className="flex items-center gap-3 flex-1 min-h-11 min-w-0 text-left"
                             >
                                 <div className={`p-2 rounded-xl ${accent.bgDim}`}>
                                     <Rocket className={`w-5 h-5 ${accent.text}`} />
@@ -362,7 +360,7 @@ export const SetupCopilot: React.FC = () => {
                                                     ? `opacity-75 cursor-default ${successBgClass}`
                                             : step.id === nextStep?.id
                                                 ? `${accent.bgDim} ring-1 ${accent.borderDim} cursor-pointer`
-                                                : `opacity-60 hover:opacity-100 ${colors.surfaceHover} cursor-pointer`
+                                                : `${colors.surfaceHover} cursor-pointer`
                                                 }`}
                                         >
                                             <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0
@@ -375,15 +373,10 @@ export const SetupCopilot: React.FC = () => {
                                                 {step.completed ? <Check className="w-3.5 h-3.5" /> : step.icon}
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex flex-wrap items-center gap-2">
                                                     <p className={`text-sm font-medium ${step.completed ? `${colors.textMuted} line-through` : colors.text}`}>
                                                         {step.label}
                                                     </p>
-                                                    {step.id === 'team' && !step.completed && (
-                                                        <span className={`text-xs font-mono font-bold ${colors.textSecondary} uppercase tracking-wide`}>
-                                                            Opcional
-                                                        </span>
-                                                    )}
                                                     {step.completed && (
                                                         <span className={`text-xs font-mono font-bold ${successTextClass} uppercase tracking-wide`}>
                                                             Feito

@@ -5,7 +5,8 @@ import { AgendaEmptySlotCell } from './AgendaEmptySlotCell';
 import { appointmentFreesSlot, getVisualStatus, VISUAL_STATUS_CLASSES, VISUAL_STATUS_LABEL, type VisualStatus } from '../../utils/appointmentStatus';
 import { formatCurrency, type Region } from '../../utils/formatters';
 import { useBrutalTheme } from '../../hooks/useBrutalTheme';
-import { blockToSlotRangeOnViewDay } from '../../utils/agendaBlockRange';
+import { formatTimeInTimeZone } from '../../utils/businessTimezone';
+import { blockToSlotRange, blockToSlotRangeOnViewDay } from '../../utils/agendaBlockRange';
 
 const VISUAL_STATUS_ICON: Record<VisualStatus, React.ComponentType<{ className?: string }>> = {
   completed: Check,
@@ -66,6 +67,7 @@ export interface AgendaResourceGridProps {
   highlightAppointmentId?: string | null;
   /** Dia visível (YYYY-MM-DD local) para posicionar bloqueios na grade. */
   dateStr?: string;
+  timeZone?: string;
   blocks?: AgendaGridBlock[];
   onSelectBlock?: (block: AgendaGridBlock) => void;
   blockCaption?: (professionalId: string) => string;
@@ -112,10 +114,13 @@ function slotSpan(durationMinutes?: number): number {
 function slotRange(
   apt: AgendaGridAppointment,
   timeSlots: string[],
-): { startIdx: number; span: number } | null {
-  const startIdx = timeSlots.indexOf(appointmentTimeLabel(apt.appointment_time));
+  timeZone?: string,
+): { startIdx: number; span: number; time: string } | null {
+  const time = timeZone ? formatTimeInTimeZone(apt.appointment_time, timeZone) : appointmentTimeLabel(apt.appointment_time);
+  const offset = Number(time.slice(-2)) % SLOT_INTERVAL_MINUTES;
+  const startIdx = timeSlots.indexOf(time.slice(0, 3) + (time.slice(-2) < '30' ? '00' : '30'));
   if (startIdx < 0) return null;
-  return { startIdx, span: Math.min(slotSpan(apt.duration_minutes), timeSlots.length - startIdx) };
+  return { startIdx, time, span: Math.min(slotSpan((apt.duration_minutes || SLOT_INTERVAL_MINUTES) + offset), timeSlots.length - startIdx) };
 }
 
 /**
@@ -141,6 +146,7 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
   endLabel,
   highlightAppointmentId = null,
   dateStr,
+  timeZone,
   blocks = [],
   onSelectBlock,
   blockCaption = () => 'Bloqueado',
@@ -165,11 +171,11 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
   const addableMembers = allMembers.filter((m) => !selectedProfessionalIds.includes(m.id));
   const showAddColumn = isFiltered && addableMembers.length > 0;
   // Cabeçalho compacto (Todos + profissionais), fixo abaixo da barra do app ao rolar a página.
-  // Celular: 4 colunas cabem em ~390px (gutter 36px + 4×~86px); com mais de 4, scroll lateral a 86px.
   const headerCell = 'h-[3.25rem]';
-  const memberColumnWidth = `shrink-0 min-w-[86px] basis-0 md:basis-auto md:min-w-[176px] flex-1 border-l ${colors.divider}`;
-  const gutterWidth = 'w-9 md:w-12';
-  const slotHeight = 'h-10 md:h-14';
+  const hasFreedSlots = appointments.some(apt => appointmentFreesSlot(apt.status));
+  const memberColumnWidth = `shrink-0 ${hasFreedSlots ? 'min-w-24' : 'min-w-[86px]'} basis-0 md:basis-auto md:min-w-[176px] flex-1 border-l ${colors.divider}`;
+  const gutterWidth = 'w-11 md:w-12';
+  const slotHeight = 'h-12 md:h-14';
   const headerViewportRef = useRef<HTMLDivElement>(null);
   const syncHeaderScroll = (e: React.UIEvent<HTMLDivElement>) => {
     if (headerViewportRef.current) headerViewportRef.current.scrollLeft = e.currentTarget.scrollLeft;
@@ -211,7 +217,7 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
               aria-haspopup="listbox"
               title="Adicionar colaborador"
               onClick={() => setAddOpen((o) => !o)}
-              className={`min-h-[40px] px-3 inline-flex items-center gap-1 rounded-xl border ${colors.border} ${colors.card} text-xs font-bold ${colors.textSecondary}`}
+              className={`min-h-[44px] px-3 inline-flex items-center gap-1 rounded-xl border ${colors.border} ${colors.card} text-xs font-bold ${colors.textSecondary}`}
             >
               <Plus className="w-3.5 h-3.5" />
               Mais
@@ -350,7 +356,7 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
         onScroll={syncHeaderScroll}
         className={`overflow-x-auto max-w-full scrollbar-hide ${colors.surface}`}
       >
-        <div className="inline-flex min-w-full [--agenda-slot-h:2.5rem] md:[--agenda-slot-h:3.5rem]">
+        <div className="inline-flex min-w-full [--agenda-slot-h:3rem] md:[--agenda-slot-h:3.5rem]">
           {/* Gutter de horário */}
           <div
             data-agenda-gutter="true"
@@ -388,10 +394,10 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
               ...memberAppointments,
             ]
               .map((apt) => {
-                const range = slotRange(apt, timeSlots);
+                const range = slotRange(apt, timeSlots, timeZone);
                 return range ? { apt, ...range } : null;
               })
-              .filter((o): o is { apt: AgendaGridAppointment; startIdx: number; span: number } => o !== null)
+              .filter((o): o is { apt: AgendaGridAppointment; startIdx: number; span: number; time: string } => o !== null)
               // Liberados (falta/cancelado) primeiro: os ativos vêm depois no DOM e
               // também têm z-index maior — ficam sempre por cima e recebem o clique.
               .sort((a, b) => Number(appointmentFreesSlot(b.apt.status)) - Number(appointmentFreesSlot(a.apt.status)));
@@ -401,7 +407,9 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
               ? blocks
                 .filter((b) => b.professional_id === member.id)
                 .map((b) => {
-                  const range = blockToSlotRangeOnViewDay(b, dateStr, timeSlots);
+                  const range = timeZone
+                    ? blockToSlotRange(b, dateStr, timeSlots, timeZone)
+                    : blockToSlotRangeOnViewDay(b, dateStr, timeSlots);
                   return range ? { block: b, ...range } : null;
                 })
                 .filter((o): o is { block: AgendaGridBlock; startIdx: number; span: number } => o !== null)
@@ -467,7 +475,7 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
                   ))}
                   {columnOverlays.map((overlay) => {
                     const { apt, startIdx, span } = overlay;
-                    const time = timeSlots[startIdx];
+                    const time = overlay.time;
                     const isUnassigned = !apt.professional_id;
                     const visual = getVisualStatus(apt);
                     const vc = VISUAL_STATUS_CLASSES[visual];
@@ -484,10 +492,10 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
                     const sharesWithOther = columnOverlays.some(
                       (o) => o !== overlay && appointmentFreesSlot(o.apt.status) !== freesSlot && overlaps(o, overlay),
                     );
-                    const freedRight = sharesWithOther ? 'right-[68%]' : 'right-[40%]';
+                    const freedRight = sharesWithOther ? 'right-1/2 md:right-[68%]' : 'right-1/2 md:right-[40%]';
                     const layout = freesSlot
-                      ? `left-0.5 ${freedRight} z-[1] opacity-80`
-                      : `${sharesWithOther ? 'left-[33%]' : 'left-0.5'} right-0.5 z-[2]`;
+                      ? `left-0.5 ${freedRight} z-[1]`
+                      : `${sharesWithOther ? 'left-1/2 md:left-[33%]' : 'left-0.5'} right-0.5 z-[2]`;
 
                     return (
                       <button
@@ -496,7 +504,6 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
                         data-highlight={apt.id === highlightAppointmentId ? 'true' : undefined}
                         type="button"
                         onClick={() => onSelectAppointment(apt)}
-                        aria-label={`${attendeeLabel(apt)} — ${apt.service} às ${time}`}
                         data-agenda-span={span}
                         data-frees-slot={freesSlot ? 'true' : undefined}
                         data-shares-slot={sharesWithOther ? 'true' : undefined}
@@ -506,13 +513,16 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
                         }}
                         className={`agenda-event-chip absolute ${layout} ${apt.id === highlightAppointmentId ? 'agenda-card-highlight' : ''} overflow-hidden text-left rounded-md border ${cardTokens} px-1 py-0.5 md:px-1.5 md:py-1 min-h-0 flex flex-col justify-center gap-0.5 transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]`}
                       >
+                        {!time.endsWith(':00') && !time.endsWith(':30') && (
+                          <span className="text-xs font-semibold tabular-nums">{time}</span>
+                        )}
                         <div className="flex items-start justify-between gap-1 min-w-0">
                           <h4 className={`text-xs font-bold truncate leading-tight ${colors.text}`}>
                             <span className="md:hidden" data-testid="agenda-card-client-compact">{compactClientName(apt.attendee_name || apt.clientName)}</span>
                             <span className="hidden md:inline">{attendeeLabel(apt)}</span>
                             {apt.attendee_name && (apt.dependent_id || apt.attendee_name !== apt.clientName) && <span className="md:hidden block text-xs">{apt.dependent_id ? 'dep. de' : 'responsável:'} {apt.clientName}</span>}
                           </h4>
-                          <div className="flex items-center gap-0.5 shrink-0">
+                          <div className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
                             {apt.edited_at && (
                               <Edit2 className={`hidden h-2.5 w-2.5 md:block ${colors.textMuted}`} aria-label="Editado" />
                             )}
@@ -526,7 +536,7 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
                           </div>
                         </div>
                         <div className="flex items-center justify-between gap-1 min-w-0">
-                          <span className={`text-xs truncate leading-tight ${isUnassigned ? 'text-[var(--color-danger)]' : colors.textMuted}`}>
+                          <span className={`text-xs truncate leading-tight ${isUnassigned ? 'text-[var(--color-danger)]' : colors.textSecondary}`}>
                             <span className="md:hidden" data-testid="agenda-card-service-compact">{compactServiceName(apt.service)}</span>
                             <span className="hidden md:inline">{apt.service}</span>
                           </span>
@@ -534,6 +544,10 @@ export const AgendaResourceGrid: React.FC<AgendaResourceGridProps> = ({
                             {formatCurrency(apt.price, currencyRegion)}
                           </span>
                         </div>
+                        <span className="sr-only">
+                          <span className="md:hidden">{attendeeLabel(apt)} — {apt.service} </span>
+                          às {time}, {VISUAL_STATUS_LABEL[visual]}{apt.edited_at && ', editado'}{apt.notes && ', com observação'}
+                        </span>
                         {isUnassigned && (
                           <span className="text-xs text-[var(--color-danger)] truncate">Não atribuído</span>
                         )}

@@ -25,6 +25,7 @@ interface TableProps<T> {
   data: T[];
   rowKey: (row: T, index: number) => string | number;
   onRowClick?: (row: T, index: number) => void;
+  rowActionColumn?: string;
   selectedRowKey?: string | number | null;
   emptyState?: TableEmptyState;
   /** @deprecated use emptyState */
@@ -44,6 +45,7 @@ export function Table<T>({
   data,
   rowKey,
   onRowClick,
+  rowActionColumn,
   selectedRowKey = null,
   emptyState,
   emptyMessage = 'Nenhum registro encontrado.',
@@ -55,6 +57,7 @@ export function Table<T>({
   getRowClassName,
 }: TableProps<T>) {
   const { classes, colors, density, accent } = useBrutalTheme({ override: forceTheme });
+  const rowButton = onRowClick && !rowActionColumn;
   const cellPadX = compact ? 'px-3' : 'px-4';
 
   if (data.length === 0) {
@@ -115,9 +118,9 @@ export function Table<T>({
                     getRowClassName?.(row, ri) ?? '',
                   ].join(' ')}
                   onClick={onRowClick ? () => onRowClick(row, ri) : undefined}
-                  tabIndex={onRowClick ? 0 : undefined}
+                  tabIndex={rowButton ? 0 : undefined}
                   onKeyDown={
-                    onRowClick
+                    rowButton
                       ? (e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
@@ -126,7 +129,7 @@ export function Table<T>({
                         }
                       : undefined
                   }
-                  role={onRowClick ? 'button' : undefined}
+                  role={rowButton ? 'button' : undefined}
                   aria-selected={isSelected || undefined}
                 >
                   {columns.map((col) => (
@@ -141,7 +144,18 @@ export function Table<T>({
                         col.cellClassName ?? '',
                       ].join(' ')}
                     >
-                      {col.render(row, ri)}
+                      {onRowClick && col.key === rowActionColumn ? (
+                        <button
+                          type="button"
+                          className="min-h-11 min-w-11 text-left underline underline-offset-4"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onRowClick(row, ri);
+                          }}
+                        >
+                          {col.render(row, ri)}
+                        </button>
+                      ) : col.render(row, ri)}
                     </td>
                   ))}
                 </tr>

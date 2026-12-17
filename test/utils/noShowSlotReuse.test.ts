@@ -24,6 +24,17 @@ describe('appointmentFreesSlot / isNoShowStatus (mesma regra do banco)', () => {
 });
 
 describe('buildNoShowSlotPrefill ("Usar este horário")', () => {
+  it('reaproveita a falta na data e hora do estabelecimento mesmo após a virada em UTC', () => {
+    const apt = { professional_id: 'p', appointment_time: '2026-09-17T01:30:00Z', status: 'NoShow' };
+    const tz = 'America/Sao_Paulo';
+    const prefill = buildNoShowSlotPrefill(apt, [{ id: 'p' }], tz);
+    expect(prefill.date).toEqual(new Date(2026, 8, 16));
+    expect(prefill.time).toBe('22:30');
+    expect(prefill.slotContext).toContain('22:30');
+    expect(findNoShowCoveringSlot([apt], 'p', prefill.date, '22:30', tz)).toBe(apt);
+    expect(findNoShowCoveringSlot([apt], 'p', prefill.date, '23:00', tz)).toBeUndefined();
+  });
+
   it('mesmo profissional, dia e horário; nada de cliente/serviço', () => {
     const p = buildNoShowSlotPrefill(
       { clientName: 'Aline Lima', professional_id: 'pro-bob', appointment_time: at(14, 0) },

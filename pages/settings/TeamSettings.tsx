@@ -3,6 +3,7 @@ import { useDraftFields } from '../../hooks/useDraftFields';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, ConfirmModal, useToast } from '../../components/ui';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { SettingsLayout } from '../../components/SettingsLayout';
 import { SettingsSwitch } from '../../components/SettingsSwitch';
 import {
@@ -61,7 +62,7 @@ export const TeamSettings: React.FC = () => {
     const { remainder } = useBusinessCopy();
     const { accent, colors, classes } = useBrutalTheme();
     const queryClient = useQueryClient();
-    const { data: members = [], isLoading: loading } = useTeamMembers();
+    const { data: members = [], isLoading: loading, isError: teamError, refetch: retryTeam } = useTeamMembers();
     const { data: settingsData } = useBusinessSettings();
     const deleteMemberMutation = useDeleteTeamMember();
     const { data: upcomingBlocks = [] } = useUpcomingAgendaBlocks();
@@ -335,7 +336,7 @@ export const TeamSettings: React.FC = () => {
                             Equipe e comissões
                         </h2>
                         <p className={`text-sm md:mt-1 ${colors.textSecondary} max-w-lg`}>
-                            Cadastre colaboradores e configure comissão e o ciclo de acerto.
+                            Defina quem atende e configure as comissões da equipe.
                         </p>
                     </div>
                     <Button
@@ -359,8 +360,11 @@ export const TeamSettings: React.FC = () => {
                             ? `${staff.length} ${staff.length === 1 ? 'colaborador' : 'colaboradores'}. Toque em Editar para mudar dados, comissão e bloqueios.`
                             : 'Toque em Editar para mudar dados, comissão e bloqueios.'}
                     />
-                    {loading ? (
-                        <div className="flex items-center justify-center py-16">
+                    {teamError ? (
+                        <ErrorState title="Não foi possível carregar os profissionais" onRetry={() => void retryTeam()} />
+                    ) : loading ? (
+                        <div role="status" className="flex items-center justify-center py-16">
+                            <span className="sr-only">Carregando profissionais</span>
                             <div className={`animate-spin h-8 w-8 border-4 border-t-transparent ${accent.border} rounded-full`} />
                         </div>
                     ) : cardMembers.length === 0 ? (
@@ -369,10 +373,10 @@ export const TeamSettings: React.FC = () => {
                                 <UserCheck className="w-7 h-7 text-[var(--color-text-muted)]" />
                             </div>
                             <h3 className={`text-lg font-semibold ${colors.text} mb-1`}>
-                                Comece sua equipe
+                                Quem atende seus clientes?
                             </h3>
                             <p className={`${colors.textSecondary} text-sm mb-6 max-w-sm mx-auto`}>
-                                Você ainda não cadastrou nenhum profissional. Adicione a si mesmo ou seus colaboradores.
+                                Se só você atende, cadastre seu perfil com a opção “Sou eu quem atende”. Não é preciso convidar outra pessoa.
                             </p>
                             <Button variant="secondary" onClick={() => { setEditingMember(null); setIsModalOpen(true); }}>
                                 Cadastrar primeiro perfil
@@ -484,9 +488,9 @@ export const TeamSettings: React.FC = () => {
                                     </span>
                                 </div>
                             </div>
-                            <div className={`grid grid-cols-2 gap-4 transition-opacity ${machineFeeEnabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+                            <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className={classes.label}>Taxa débito (%)</label>
+                                    <label htmlFor="machine-debit-fee" className={classes.label}>Taxa débito (%)</label>
                                     <div className="relative">
                                         <CreditCard className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${colors.textMuted}`} />
                                         <input
@@ -494,6 +498,7 @@ export const TeamSettings: React.FC = () => {
                                             min="0"
                                             max="100"
                                             step="0.01"
+                                            id="machine-debit-fee"
                                             value={debitFeePercent}
                                             onChange={e => setDebitFeePercent(e.target.value)}
                                             disabled={!machineFeeEnabled}
@@ -502,7 +507,7 @@ export const TeamSettings: React.FC = () => {
                                     </div>
                                 </div>
                                 <div>
-                                    <label className={classes.label}>Taxa crédito (%)</label>
+                                    <label htmlFor="machine-credit-fee" className={classes.label}>Taxa crédito (%)</label>
                                     <div className="relative">
                                         <CreditCard className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${colors.textMuted}`} />
                                         <input
@@ -510,6 +515,7 @@ export const TeamSettings: React.FC = () => {
                                             min="0"
                                             max="100"
                                             step="0.01"
+                                            id="machine-credit-fee"
                                             value={creditFeePercent}
                                             onChange={e => setCreditFeePercent(e.target.value)}
                                             disabled={!machineFeeEnabled}

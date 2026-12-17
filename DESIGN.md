@@ -163,6 +163,8 @@ components:
 
 # Design System: AgendiX
 
+> Para o painel operacional, consulte [a decisão de interface do painel](design-system/PAINEL.md). A paleta deste documento registra a referência geral anterior. O painel compartilha tipografia, densidade, componentes e fluxo entre os nichos.
+
 ## 1. Overview
 
 **Creative North Star: "A Banca"**

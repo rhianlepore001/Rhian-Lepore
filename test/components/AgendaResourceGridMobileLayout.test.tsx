@@ -51,6 +51,17 @@ function setup(overrides?: Partial<React.ComponentProps<typeof AgendaResourceGri
 }
 
 describe('AgendaResourceGrid: layout compacto no celular (4 colunas)', () => {
+  it('posiciona horário fracionado no fuso do negócio e reserva todas as linhas atingidas', () => {
+    setup({ timeZone: 'America/Sao_Paulo', appointments: [{
+      id: 'offset', professional_id: 'c', clientName: 'Ana Teste', service: 'Corte',
+      appointment_time: '2026-10-26T16:15:00Z', duration_minutes: 30, price: 42, status: 'Confirmed',
+    }] });
+    const card = screen.getByRole('button', { name: /Ana Teste.*13:15/ });
+    expect(card).toHaveAttribute('data-agenda-span', '2');
+    expect(screen.queryByRole('button', { name: /Novo agendamento às 13:30 com Camila/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Novo agendamento às 14:00 com Camila/ })).toBeVisible();
+  });
+
   it('colunas flex-1 com mínimo de 86px no celular e 176px a partir de md', () => {
     setup();
     const col = screen.getByTestId('agenda-col-c');
@@ -60,13 +71,13 @@ describe('AgendaResourceGrid: layout compacto no celular (4 colunas)', () => {
     expect(col.className).not.toContain('min-w-[152px]');
   });
 
-  it('gutter 36px, meia hora 40px no celular (desktop mantém 48px/56px)', () => {
+  it('gutter 44px, meia hora 48px no celular (desktop mantém 48px/56px)', () => {
     setup();
     const gutter = document.querySelector('[data-agenda-gutter="true"]')!;
-    expect(gutter.className).toContain('w-9');
+    expect(gutter.className).toContain('w-11');
     expect(gutter.className).toContain('md:w-12');
     const slot = document.querySelector('[data-agenda-slot="13:00"]')!;
-    expect(slot.className).toContain('h-10');
+    expect(slot.className).toContain('h-12');
     expect(slot.className).toContain('md:h-14');
   });
 
@@ -86,7 +97,7 @@ describe('AgendaResourceGrid: layout compacto no celular (4 colunas)', () => {
     expect(screen.getByTestId('agenda-col-add').className).toContain('hidden md:flex');
     const btn = screen.getByTestId('agenda-filter-add-mobile');
     expect(btn.parentElement!.className).toContain('md:hidden');
-    expect(btn.className).toContain('min-h-[40px]');
+    expect(btn.className).toContain('min-h-[44px]');
     await userEvent.click(btn);
     await userEvent.click(screen.getByTestId('agenda-add-a'));
     expect(onToggleProfessional).toHaveBeenCalledWith('a');

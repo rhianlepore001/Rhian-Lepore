@@ -31,6 +31,13 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     const [searchTerm, setSearchTerm] = useState('');
     const [isOpen, setIsOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const panelId = React.useId();
+    const dismiss = () => {
+        setIsOpen(false);
+        setSearchTerm('');
+        triggerRef.current?.focus();
+    };
 
     // Helper to check if selected
     const isSelected = (id: string) => {
@@ -85,8 +92,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             // Don't close on multiple selection to allow picking more
         } else {
             onChange(id);
-            setSearchTerm('');
-            setIsOpen(false);
+            dismiss();
         }
     };
 
@@ -94,17 +100,32 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     const accentBg = `bg-theme-accent/10`;
 
     return (
-        <div className="relative" ref={containerRef}>
-            <label className="text-theme-text font-mono text-sm mb-2 block">{label}</label>
+        <div className="relative" ref={containerRef}
+            onKeyDown={event => {
+                if (event.key === 'Escape' && isOpen) {
+                    event.stopPropagation();
+                    event.preventDefault();
+                    dismiss();
+                }
+            }}
+            onBlur={event => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+            }}
+        >
+            {label && <span className="text-theme-text font-mono text-sm mb-2 block">{label}</span>}
 
             {/* Input/Display Field */}
             <button
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
+                ref={triggerRef}
+                aria-expanded={isOpen}
+                aria-controls={isOpen ? panelId : undefined}
+                aria-label={label ? `${label}: ${getDisplayValue()}` : undefined}
                 disabled={disabled}
                 className={`w-full p-3 bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-lg text-left text-theme-text focus:outline-none transition-colors flex items-center justify-between ${accentBorder} ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:border-theme-accent'}`}
             >
-                <span className={(multiple ? (value as string[]).length > 0 : value) ? 'text-theme-text' : 'text-[var(--color-text-muted)]'}>
+                <span className={'min-w-0 break-words ' + ((multiple ? (value as string[]).length > 0 : value) ? 'text-theme-text' : 'text-[var(--color-text-muted)]')}>
                     {getDisplayValue()}
                 </span>
                 <ChevronDown className={`w-4 h-4 text-[var(--color-text-muted)] transition-transform ${isOpen ? 'rotate-180' : 'rotate-0'}`} />
@@ -112,7 +133,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
             {/* Dropdown */}
             {isOpen && (
-                <div className="absolute z-20 w-full mt-1 bg-theme-card border border-[var(--color-input-border)] rounded-lg shadow-xl max-h-60 overflow-y-auto">
+                <div id={panelId} className="absolute z-20 w-full mt-1 bg-theme-card border border-[var(--color-input-border)] rounded-lg shadow-xl max-h-60 overflow-y-auto">
                     {/* Search Input */}
                     <div className="p-2 sticky top-0 bg-theme-card border-b border-[var(--color-divider)]">
                         <div className="relative">
@@ -121,8 +142,9 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
+                                aria-label={label ? `Buscar em ${label}` : placeholder}
                                 placeholder="Buscar..."
-                                className={`w-full p-2 pl-10 bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-lg text-theme-text focus:outline-none ${accentBorder} text-sm`}
+                                className={`w-full min-h-11 p-2 pl-10 bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-lg text-theme-text focus:outline-none ${accentBorder} text-sm`}
                                 autoFocus
                             />
                         </div>
@@ -131,17 +153,19 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     {/* Options List */}
                     {filteredOptions.length > 0 ? (
                         filteredOptions.map(option => (
-                            <div
+                            <button
+                                type="button"
+                                aria-pressed={isSelected(option.id)}
                                 key={option.id}
                                 onClick={() => handleSelect(option.id)}
-                                className={`p-3 cursor-pointer hover:bg-[var(--color-card-hover)] flex items-center justify-between transition-colors ${isSelected(option.id) ? accentBg : ''}`}
+                                className={`w-full min-h-11 text-left scroll-mt-16 p-3 cursor-pointer hover:bg-[var(--color-card-hover)] flex items-center justify-between transition-colors ${isSelected(option.id) ? accentBg : ''}`}
                             >
-                                <div>
-                                    <p className="text-theme-text text-sm font-medium">{option.name}</p>
-                                    {option.subtext && <p className="text-xs text-theme-textSecondary">{option.subtext}</p>}
-                                </div>
+                                <span className="min-w-0 break-words">
+                                    <span className="block text-theme-text text-sm font-medium">{option.name}</span>
+                                    {option.subtext && <span className="block text-xs text-theme-textSecondary">{option.subtext}</span>}
+                                </span>
                                 {isSelected(option.id) && <Check className={`w-4 h-4 text-theme-accent`} />}
-                            </div>
+                            </button>
                         ))
                     ) : (
                         <div className="p-3 text-center text-[var(--color-text-muted)] text-sm">

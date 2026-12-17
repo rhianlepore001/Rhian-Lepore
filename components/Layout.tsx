@@ -4,10 +4,10 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { PaywallModal } from './PaywallModal';
 import { BottomMobileNav } from './BottomMobileNav';
-import { BrutalBackground } from './BrutalBackground';
+import '../styles/panel.css';
 import { UIProvider } from '../contexts/UIContext';
 import { useLocation } from 'react-router-dom';
-import { useBrutalTheme } from '../hooks/useBrutalTheme';
+import { PanelThemeContext, useBrutalTheme } from '../hooks/useBrutalTheme';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -30,12 +30,10 @@ const LayoutContent: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   return (
     <div
       data-app-scroll
+      data-panel
       className={`h-[100dvh] overflow-y-auto overflow-x-hidden ${colors.bg} text-theme-text font-sans selection:bg-theme-accent selection:text-[var(--color-on-accent)] font-medium relative transition-colors duration-300`}
       style={{ '--header-top': headerTop } as React.CSSProperties}
     >
-      {/* Background layer — now handled by CSS variables in index.html */}
-      <BrutalBackground />
-
       {/* pt = faixa da status bar do iOS (fundo sólido para o conteúdo não aparecer por trás) */}
       <div className={`fixed top-0 left-0 right-0 z-50 pt-[var(--safe-top)] ${colors.bg}`} />
       {!isBillingRoute && <PaywallModal />}
@@ -62,9 +60,16 @@ const LayoutContent: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 };
 
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
+  React.useLayoutEffect(() => {
+    document.body.setAttribute('data-panel-active', '');
+    return () => document.body.removeAttribute('data-panel-active');
+  }, []);
+
   return (
-    <UIProvider>
-      <LayoutContent>{children}</LayoutContent>
-    </UIProvider>
+    <PanelThemeContext.Provider value>
+      <UIProvider>
+        <LayoutContent>{children}</LayoutContent>
+      </UIProvider>
+    </PanelThemeContext.Provider>
   );
 };

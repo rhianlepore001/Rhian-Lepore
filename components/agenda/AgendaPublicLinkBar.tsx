@@ -1,4 +1,4 @@
-import { isDemoMode, demoPath } from '../../lib/demo/mode';
+import { buildPublicBookingLink } from '../../utils/publicBookingLink';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy, Link as LinkIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -13,9 +13,7 @@ export interface AgendaPublicLinkBarProps {
   isStaff: boolean;
 }
 
-export function buildPublicBookingLink(slug: string, origin: string = window.location.origin): string {
-  return `${origin}/#${isDemoMode() ? demoPath(`/book/${slug}`) : `/book/${slug}`}`;
-}
+export { buildPublicBookingLink };
 
 export const AgendaPublicLinkBar: React.FC<AgendaPublicLinkBarProps> = ({
   businessSlug,

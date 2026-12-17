@@ -50,7 +50,7 @@ describe('AgendaDayScroller', () => {
     expect(onSelectDate.mock.calls[0][0]).toBeInstanceOf(Date);
   });
 
-  it('chip selecionado usa tamanho compacto w-11 h-14', () => {
+  it('chip selecionado usa tamanho compacto w-11 h-12', () => {
     render(
       <AgendaDayScroller
         selectedDate={new Date('2026-08-05T12:00:00')}
@@ -61,7 +61,7 @@ describe('AgendaDayScroller', () => {
 
     const selected = screen.getByTestId('agenda-day-selected');
     expect(selected.className).toContain('w-11');
-    expect(selected.className).toContain('h-14');
+    expect(selected.className).toContain('h-12');
     expect(selected.className).toContain('snap-start');
     expect(selected.className).not.toContain('h-[68px]');
   });

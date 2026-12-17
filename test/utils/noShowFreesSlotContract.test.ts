@@ -73,7 +73,7 @@ describe('Agenda — histórico e "+" da falta', () => {
     expect(src).not.toMatch(/history-noshow-reschedule|Reagendar/);
   });
   it('"+" da grade usa a falta que cobre a linha para o mesmo contexto do "Usar este horário"', () => {
-    expect(src).toMatch(/findNoShowCoveringSlot\(appointments, professionalId, selectedDate, time\)/);
+    expect(src).toMatch(/findNoShowCoveringSlot\(appointments, professionalId, selectedDate, time, shopTimeZone\)/);
     // D1: "Usar este horário" sempre (falta passada também aceita encaixe)
     expect(src).toMatch(/onUseSlot=\{\(\) => handleUseNoShowSlot\(detailsApt\)\}/);
     expect(src).not.toMatch(/noShowSlotEnded/);

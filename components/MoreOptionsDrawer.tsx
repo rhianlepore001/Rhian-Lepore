@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import FocusTrap from 'focus-trap-react';
 import {
   LayoutDashboard,
   Settings,
@@ -141,8 +142,14 @@ export const MoreOptionsDrawer: React.FC<MoreOptionsDrawerProps> = ({ onClose })
   if (!isRendered) return null;
 
   const drawerContent = (
+    <FocusTrap focusTrapOptions={{
+      escapeDeactivates: false,
+      fallbackFocus: '[data-mobile-menu]',
+    }}>
     <div
-      className={`fixed inset-0 z-[60] flex justify-end transition-opacity duration-300 ${
+      data-mobile-menu
+      tabIndex={-1}
+      className={`fixed inset-0 z-[80] flex justify-end transition-opacity duration-300 ${
         isVisible ? 'opacity-100' : 'opacity-0'
       }`}
       aria-modal="true"
@@ -180,10 +187,10 @@ export const MoreOptionsDrawer: React.FC<MoreOptionsDrawerProps> = ({ onClose })
               )}
             </div>
             <div className="min-w-0">
-              <h3 className={`font-heading text-base uppercase tracking-tight truncate ${colors.text}`}>
+              <h3 className={`font-heading text-base font-bold tracking-tight truncate ${colors.text}`}>
                 {businessName || 'Seu Negócio'}
               </h3>
-              <p className={`text-xs font-mono uppercase tracking-wider truncate ${colors.textSecondary}`}>
+              <p className={`text-xs truncate ${colors.textSecondary}`}>
                 {fullName}
               </p>
             </div>
@@ -200,15 +207,16 @@ export const MoreOptionsDrawer: React.FC<MoreOptionsDrawerProps> = ({ onClose })
 
         <TrialStatusCard onNavigate={handleClose} className="mx-3 mt-3" />
 
-        <nav className="flex-1 overflow-y-auto py-4 px-3">
+        <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-3 px-3" aria-label="Outras opções">
           <ul className="space-y-1">
             {visibleItems.map((item) => {
               const active = isActive(item.path);
               return (
                 <li key={item.path}>
                   <button
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => handleNavigate(item.path)}
-                    className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl border transition-all duration-200 group ${
+                    className={`w-full flex items-center gap-3.5 px-3 py-2 rounded-xl border transition-all duration-200 group ${
                       active
                         ? `${accent.bgDim} ${accent.text} ${accent.border} font-bold`
                         : `${colors.card} ${colors.border} ${colors.text} hover:bg-[var(--color-card-hover)] hover:border-[var(--color-accent-border)]`
@@ -216,7 +224,7 @@ export const MoreOptionsDrawer: React.FC<MoreOptionsDrawerProps> = ({ onClose })
                   >
                     <div
                       className={`p-2 rounded-lg transition-all ${
-                        active ? 'bg-[var(--color-accent-border)]' : 'bg-[var(--color-surface)] group-hover:bg-[var(--color-accent-dim)]'
+                        active ? colors.card : 'bg-[var(--color-surface)] group-hover:bg-[var(--color-accent-dim)]'
                       }`}
                     >
                       <item.icon className="w-5 h-5" />
@@ -237,7 +245,7 @@ export const MoreOptionsDrawer: React.FC<MoreOptionsDrawerProps> = ({ onClose })
         <div className={`p-4 border-t ${colors.divider}`}>
           <button
             onClick={handleLogout}
-            className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl border transition-all active:scale-95 ${classes.buttonDanger}`}
+            className={`w-full flex items-center gap-3.5 px-3 py-2 rounded-xl border transition-all active:scale-95 ${classes.buttonDanger}`}
           >
             <div className="p-2 rounded-lg bg-[var(--color-danger-bg)]">
               <LogOut className="w-5 h-5" />
@@ -247,6 +255,7 @@ export const MoreOptionsDrawer: React.FC<MoreOptionsDrawerProps> = ({ onClose })
         </div>
       </div>
     </div>
+    </FocusTrap>
   );
 
   return createPortal(drawerContent, document.body);

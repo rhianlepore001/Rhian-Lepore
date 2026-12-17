@@ -113,6 +113,11 @@ export async function installJourneyMocks(page: Page): Promise<MockState> {
       return;
     }
 
+    if (pathname.endsWith('/rpc/get_team_roster_v1')) {
+      await fulfillJson(route, state.tables.team_members.map(({ id, name, photo_url, active, is_owner, staff_user_id }) =>
+        ({ id, name, photo_url, active, is_owner, staff_user_id })));
+      return;
+    }
     if (pathname.includes('/rpc/create_secure_booking')) {
       const body = req.postDataJSON();
       if (body.p_business_id !== UID) throw new Error('Tenant inválido no mock');

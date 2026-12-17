@@ -1,10 +1,11 @@
 import { useDraftFields } from '../hooks/useDraftFields';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Cake, ChevronRight, ContactRound, MessageCircle, Plus, Search, User, Users } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { logger } from '../utils/Logger';
 import { buildOwnerClientPhotoPath } from '../utils/clientPhotoPath';
+import { TabNav } from '../components/TabNav';
 import { PhoneInput } from '../components/PhoneInput';
 import { useAuth } from '../contexts/AuthContext';
 import { useBrutalTheme } from '../hooks/useBrutalTheme';
@@ -81,16 +82,15 @@ export const Clients: React.FC = () => {
   const { showToast } = useToast();
   const { colors, accent, radius } = useBrutalTheme();
   const effectiveUserId = companyId ?? user?.id;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [clients, setClients] = useState<EnrichedClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [showModal, setShowModal] = useState(false);
-  const initialFilter = searchParams.get('filter');
-  const [filterType, setFilterType] = useState<ClientFilter>(
-    FILTERS.includes(initialFilter as ClientFilter) ? (initialFilter as ClientFilter) : 'Todos',
-  );
+  const queryFilter = FILTERS.find(type => !isStaff && type === searchParams.get('filter')) ?? 'Todos';
+  const [filterType, setFilterType] = useState<ClientFilter>(queryFilter);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -148,13 +148,21 @@ export const Clients: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const querySearch = searchParams.get('search');
-    if (querySearch) setSearchTerm(querySearch);
-    const queryFilter = searchParams.get('filter');
-    if (queryFilter && FILTERS.includes(queryFilter as ClientFilter)) {
-      setFilterType(queryFilter as ClientFilter);
+    setSearchTerm(searchParams.get('search') ?? '');
+    setFilterType(queryFilter);
+  }, [searchParams, queryFilter]);
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setFilterType('Todos');
+    if (searchParams.has('search') || searchParams.has('filter')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('search');
+      next.delete('filter');
+      setSearchParams(next, { replace: true });
     }
-  }, [searchParams]);
+    searchInput.current?.focus();
+  };
 
   const filteredClients = useMemo(
     () => filterEnrichedClients(clients, filterType, searchTerm),
@@ -247,6 +255,7 @@ export const Clients: React.FC = () => {
         <div className="relative flex-1">
           <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 ${colors.textMuted}`} aria-hidden="true" />
           <input
+            ref={searchInput}
             type="search"
             placeholder="Buscar por nome ou telefone..."
             value={searchTerm}
@@ -262,33 +271,28 @@ export const Clients: React.FC = () => {
             ].join(' ')}
           />
         </div>
-        <div
-          className="flex flex-wrap gap-1.5 pb-1"
-          role="tablist"
-          aria-label="Filtrar clientes"
-        >
-          {FILTERS.filter((type) => !isStaff || type === 'Todos').map((type) => (
-            <button
-              key={type}
-              type="button"
-              role="tab"
-              aria-selected={filterType === type}
-              onClick={() => setFilterType(type)}
-              className={[
-                'px-3 py-2 text-sm font-semibold transition-all whitespace-nowrap min-h-[44px]',
-                radius.button,
-                filterType === type
-                  ? `${accent.bg} text-[var(--color-on-accent)]`
-                  : `${colors.surface} ${colors.textSecondary} hover:bg-[var(--color-card-hover)]`,
-              ].join(' ')}
-            >
-              {type}
-            </button>
-          ))}
-        </div>
+        {!isStaff && (
+          <TabNav
+            tabs={FILTERS.map(type => ({ id: type, label: type }))}
+            activeTab={filterType}
+            onChange={type => setFilterType(type as ClientFilter)}
+            ariaLabel="Filtrar clientes"
+            panelId="client-results"
+            className="[&>button]:min-h-11"
+          />
+        )}
+        <span className="sr-only" role="status">
+          {loading ? 'Carregando clientes' : !fetchError && `${filteredClients.length} ${filteredClients.length === 1 ? 'cliente' : 'clientes'}`}
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div
+        id="client-results"
+        role={isStaff ? undefined : 'tabpanel'}
+        aria-labelledby={isStaff ? undefined : `tab-${filterType}`}
+        aria-busy={loading}
+        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"
+      >
         {loading && clients.length === 0 && !showModal ? (
           <>
             <SkeletonCard />
@@ -315,7 +319,7 @@ export const Clients: React.FC = () => {
                   ? 'Os clientes cadastrados pelo negócio aparecem aqui.'
                   : 'Use Adicionar cliente para cadastrar uma pessoa ou importar contatos.'}
               action={searchTerm || filterType !== 'Todos' ? (
-                <Button variant="secondary" onClick={() => { setSearchTerm(''); setFilterType('Todos'); }}>
+                <Button variant="secondary" onClick={clearFilters}>
                   Limpar filtros
                 </Button>
               ) : undefined}

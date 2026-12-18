@@ -24,7 +24,8 @@ function bindShellClicks(shell: HTMLElement, actions: ShellActions) {
       if (!act) return;
       const target = (event.target as HTMLElement | null)?.closest('a, button');
       if (!target || !shell.contains(target)) return;
-      if (target.classList.contains('landing-skip')) {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      if (target.classList.contains('landing-skip') || target.classList.contains('landing-brand')) {
         event.preventDefault();
         act.onScroll('landing-main');
         return;

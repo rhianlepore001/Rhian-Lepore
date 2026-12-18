@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -222,7 +222,7 @@ describe('site oficial', () => {
     expect(css).toMatch(/#12100E/i);
     expect(css).toMatch(/#17132A/i);
     expect(css).toMatch(/#F6F4EF/i);
-    expect(css).toMatch(/#8B6914/i);
+    expect(css).toMatch(/#805B0E/i);
     expect(css).toMatch(/#6B21A8/i);
     expect(css).toMatch(/Agendix Chivo/);
     expect(css).toMatch(/Agendix Inter/);
@@ -301,6 +301,43 @@ describe('site oficial', () => {
     expect(container.querySelector('iframe')).toBeNull();
     expect(container.querySelector('.landing-demo-poster img')).toHaveAttribute('src', '/landing/phone-beauty-booking.webp');
   });
+  it('abre um link direto na tela solicitada, preserva o segmento e dá acesso às condições', async () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/landing?tipo=beauty&tela=finance']}><Landing /></MemoryRouter>,
+    );
+    expect(container.querySelector('#demonstracao')).toHaveFocus();
+    expect(container.querySelector('.landing-demo-mobile-action')).toHaveAttribute('href', '/#/demo/beauty/financeiro');
+    await userEvent.click(screen.getByText('Dúvidas', { selector: '#landing-navigation button' }));
+    expect(container.querySelector('#duvidas')).toHaveFocus();
+    await userEvent.click(screen.getByRole('link', { name: 'AgendiX, voltar ao início' }));
+    expect(container.querySelector('#landing-main')).toHaveFocus();
+    expect(container.querySelector('[data-cta="free_trial_hero"]')).toHaveAttribute('href', '/#/register?type=beauty');
+    expect(container.querySelector('.landing-demo-mobile-action')).toHaveAttribute('href', '/#/demo/beauty/financeiro');
+  });
+
+  it('desmonta a simulação ao mudar para o celular e mantém a mesma tela no link', async () => {
+    const media = window.matchMedia('(max-width: 959px)');
+    const original = window.matchMedia;
+    const mock = vi.spyOn(window, 'matchMedia').mockImplementation(query =>
+      query === '(max-width: 959px)' ? media : original(query));
+    try {
+      const { container } = renderLanding();
+      const views = screen.getByRole('group', { name: 'Tela da demonstração' });
+      await userEvent.click(within(views).getByRole('button', { name: 'Agenda' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Explorar a simulação' }));
+      expect(container.querySelector('iframe')).toBeInTheDocument();
+      Object.defineProperty(media, 'matches', { value: true });
+      const listener = vi.mocked(media.addEventListener).mock.calls.find(([event]) => event === 'change')?.[1];
+      if (typeof listener !== 'function') throw new Error('Faltou observar a largura da demonstração');
+      act(() => listener(new Event('change')));
+      expect(container.querySelector('iframe')).toBeNull();
+      expect(container.querySelector('.landing-demo-mobile-action')).toHaveAttribute('href', '/#/demo/barber/agenda');
+      expect(container.querySelector('.landing-demo-poster img')).toHaveAttribute('src', '/landing/phone-barber-agenda.webp');
+    } finally {
+      mock.mockRestore();
+    }
+  });
+
   it('apresenta o Site Presença com troca de segmento, 4 capítulos interativos e links reais sem iframe', async () => {
     const { container } = renderLanding();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

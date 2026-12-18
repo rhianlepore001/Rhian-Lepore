@@ -19,9 +19,10 @@ html[data-surface=marketing] body {
 
 html[data-surface=marketing] {
   scroll-padding-top: 76px;
+  scroll-padding-bottom: calc(var(--cookie-space, 0px) + 16px);
 }
 
-.landing :is(#produto, #hora, #site, #fila, #clientes, #gestao, #demonstracao, #presenca, #historia) {
+.landing :is(#produto, #hora, #site, #fila, #clientes, #gestao, #demonstracao, #presenca, #historia, #duvidas) {
   scroll-margin-top: 8px;
 }
 
@@ -50,7 +51,7 @@ html[data-surface=marketing] {
   --lp-surface-strong: #EDE9DF;
   --lp-on-dark: #D4CBBE;
   --lp-canvas: #FFFFFF;
-  --lp-accent: #8B6914;
+  --lp-accent: #805B0E;
   --lp-accent-soft: #F3ECDC;
   --lp-accent-dark-hover: #DDB85E;
 
@@ -194,6 +195,7 @@ html[data-surface=marketing] {
 }
 
 .landing-brand {
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -267,7 +269,7 @@ html[data-surface=marketing] {
 }
 
 .landing-nav-niche button {
-  min-height: 30px;
+  min-height: 44px;
   padding: 0 11px;
   border: 0;
   border-radius: 7px;
@@ -378,7 +380,7 @@ html[data-surface=marketing] {
 }
 
 .landing-nav .landing-button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 10px;
   font-size: 14px;
@@ -624,23 +626,22 @@ html[data-surface=marketing] {
 .landing-hero-stage {
   position: relative;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  max-width: 580px;
+  isolation: isolate;
 }
 
-.landing-hero-glow {
-  position: absolute;
-  inset: -12% -10% -4%;
-  pointer-events: none;
-  background: radial-gradient(64% 58% at 50% 44%, var(--dk-glow), transparent 72%);
-  transition: opacity 320ms var(--lp-ease);
-}
+.landing-hero-scene { display: none; }
 
 .landing-phone-slot {
   position: relative;
-  width: min(82vw, 316px);
-  margin: 0 auto;
+  width: min(81vw, 312px);
+  margin-inline: auto;
+}
+
+.landing-hero .landing-phone {
+  border-radius: 20px;
+  border: 3px solid var(--dk-card);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 54%), 0 14px 36px rgb(0 0 0 / 40%);
 }
 
 .landing-toast {
@@ -661,9 +662,9 @@ html[data-surface=marketing] {
 }
 
 .landing-toast {
-  right: calc(100% + 12px);
-  top: 26px;
-  width: 244px;
+  left: calc(100% + 16px);
+  top: 73%;
+  width: min(244px, calc(100% - 28px));
 }
 
 .landing .landing-toast p {
@@ -1291,30 +1292,6 @@ html[data-surface=marketing] {
   color: var(--lp-accent);
 }
 
-.agx-split-bar {
-  display: flex;
-  gap: 4px;
-  height: 8px;
-  margin-top: 12px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--lp-surface-strong);
-}
-
-.agx-split-bar-a {
-  width: 56%;
-  background: var(--lp-accent);
-  transform-origin: left center;
-  animation: agx-bar-grow 480ms var(--lp-spring-push) both;
-}
-
-.agx-split-bar-b {
-  width: 44%;
-  background: var(--lp-rule-strong);
-  transform-origin: left center;
-  animation: agx-bar-grow 540ms var(--lp-spring-push) both;
-}
-
 .landing .agx-split-note {
   margin-top: 8px;
   color: var(--lp-subtle);
@@ -1795,7 +1772,7 @@ html[data-surface=marketing] {
 @media (max-width: 899px) {
   .landing-menu { display: grid; }
   .landing-links.is-open {
-    max-height: calc(100dvh - 68px);
+    max-height: calc(100dvh - 68px - var(--cookie-space, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
     position: absolute;
@@ -1854,10 +1831,9 @@ html[data-surface=marketing] {
 }
 
 @media (min-width: 1024px) {
-  .landing-nav-niche { display: inline-flex; }
-  .landing-hero { padding: 32px 0 42px; }
+  .landing-hero { padding: 44px 0 56px; }
   .landing-hero-layout {
-    grid-template-columns: minmax(0, 1.05fr) minmax(380px, 444px);
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
     align-items: center;
     gap: 48px;
   }
@@ -1866,15 +1842,25 @@ html[data-surface=marketing] {
   .landing-hero .landing-hero-sub { margin-top: 6px; font-size: 17px; line-height: 1.55; }
   .landing-hero-actions { margin-top: 22px; gap: 12px; }
   .landing-hero .landing-no-card { margin-top: 14px; }
-  .landing-hero-stage {
-    padding: 24px 24px 18px;
-    border: 1px solid var(--dk-line);
-    border-radius: 28px;
-    background: var(--dk-card);
+  .landing-hero-stage { max-width: none; }
+  .landing-hero-scene {
+    display: block;
+    position: absolute;
+    inset: 5% 0 5% 25%;
+    border-radius: 24px;
+    background:
+      linear-gradient(0deg, rgb(0 0 0 / 55%), transparent 42%),
+      url('/landing/agenda-barber-720.webp') 46% top / cover;
   }
-  .landing-phone-slot { width: 326px; height: 664px; margin: 0; }
-  .landing-hero .landing-phone { height: 100%; aspect-ratio: auto; border-radius: 32px; }
+  .landing-hero[data-niche='beauty'] .landing-hero-scene {
+    background-image:
+      linear-gradient(0deg, rgb(0 0 0 / 55%), transparent 42%),
+      url('/landing/agenda-beauty-720.webp');
+    background-position: center, 36% top;
+  }
+  .landing-phone-slot { width: min(50%, 322px); margin-inline: 0; }
   .landing-toast { display: block; }
+  .landing .landing-hero .landing-fictitious { display: none; }
 
   .landing-product { padding: 84px 0; }
   .agx-bento-grid {
@@ -1978,12 +1964,13 @@ html[data-surface=marketing] {
 }
 
 @media (min-width: 1024px) and (max-width: 1279px) {
-  .landing-toast { width: 216px; }
+  .landing-toast { width: min(216px, calc(100% - 28px)); }
 }
 
 @media (min-width: 1280px) {
+  .landing-phone-slot { width: 322px; }
+  .landing-nav-niche { display: inline-flex; }
   .landing h1 { font-size: clamp(62px, 5vw, 72px); line-height: 1.06; letter-spacing: -0.028em; }
-  .landing-phone-slot { width: 344px; height: 700px; }
 }
 
 @media (max-width: 959px) {
@@ -2000,19 +1987,18 @@ html[data-surface=marketing] {
 @media (max-width: 480px) {
   .landing-nav-row { min-height: 54px; }
   .landing-hero { padding: 14px 0 22px; }
-  .landing-hero-layout { gap: 14px; }
+  .landing-hero-layout { gap: 18px; }
   .landing h1 { margin-top: 10px; }
   .landing-hero .landing-offer-line { margin-top: 8px; font-size: 14.5px; line-height: 1.3; }
   .landing-hero .landing-hero-sub { margin-top: 4px; font-size: 14px; line-height: 1.35; }
   .landing-hero-copy .landing-business-selector { width: 100%; }
   .landing-business-selector { padding: 3px; }
-  .landing-business-selector button { min-height: 38px; padding-inline: 6px; font-size: 13.5px; }
-  .landing-hero-actions { margin-top: 10px; gap: 8px; }
+  .landing-business-selector button { min-height: 44px; padding-inline: 6px; font-size: 13.5px; }
+  .landing-hero-actions { margin-top: 16px; gap: 8px; }
   .landing-hero a.landing-button { min-height: 44px; padding: 0 18px; font-size: 14.5px; flex: 1 1 100%; }
   .landing-hero a.landing-button-secondary { min-height: 44px; padding: 0 14px; font-size: 14px; flex: 1 1 100%; }
   .landing-hero .landing-no-card { margin-top: 8px; font-size: 13px; align-items: flex-start; }
   .landing-hero .landing-no-card svg { margin-top: 2px; }
-  .landing-phone-slot { width: min(82vw, 312px); }
   .landing-product, .landing-demo-section, .landing-story, .landing-onboarding, .landing-faq { padding: 52px 0; }
   .agx-bento-card { padding: 20px; }
 }
@@ -2025,7 +2011,7 @@ html[data-surface=marketing] {
   .landing-brand-word { font-size: 15.5px; }
   .landing-nav-actions { gap: 8px; }
   .landing-nav-actions > a:first-child { font-size: 13.5px; padding: 4px 2px; }
-  .landing-nav .landing-button { padding-inline: 11px; font-size: 13px; min-height: 38px; }
+  .landing-nav .landing-button { padding-inline: 11px; font-size: 13px; }
 }
 
 @media (max-width: 380px) {
@@ -2037,33 +2023,6 @@ html[data-surface=marketing] {
   .landing-nav-actions { gap: 6px; }
   .landing-nav-actions > a:first-child { font-size: 13px; }
   .landing-hero { padding: 12px 0 18px; }
-}
-
-@media (max-width: 380px) and (max-height: 820px) {
-  .landing-nav-row { min-height: 48px; }
-  .landing-hero { padding: 6px 0 14px; }
-  .landing-hero-layout { gap: 8px; }
-  .landing h1 { margin-top: 6px; }
-  .landing-hero .landing-offer-line { margin-top: 5px; font-size: 13.5px; }
-  .landing-hero .landing-hero-sub { margin-top: 2px; font-size: 13px; }
-  .landing-hero-actions { margin-top: 6px; }
-  .landing-hero .landing-no-card { margin-top: 5px; font-size: 12.5px; }
-}
-
-@media (max-width: 360px) and (max-height: 650px) {
-  .landing-nav-row { min-height: 46px; }
-  .landing-hero { padding: 6px 0 10px; }
-  .landing h1 { margin-top: 6px; font-size: 28px; line-height: 1.04; }
-  .landing-hero-layout { gap: 6px; }
-  .landing-hero .landing-offer-line { margin-top: 4px; font-size: 12.5px; line-height: 1.22; }
-  .landing-hero .landing-hero-sub { margin-top: 2px; font-size: 12px; line-height: 1.22; }
-  .landing-business-selector { padding: 2px; }
-  .landing-business-selector button { min-height: 40px; font-size: 12.5px; }
-  .landing-hero-actions { margin-top: 5px; gap: 6px; }
-  .landing-hero a.landing-button { font-size: 13px; padding: 0 12px; }
-  .landing-hero a.landing-button-secondary { font-size: 13px; padding: 0 10px; }
-  .landing-phone-slot { width: min(78vw, 36svh); }
-  .landing-hero .landing-no-card { font-size: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2078,7 +2037,7 @@ html[data-surface=marketing] {
     transform: none !important;
     opacity: 1 !important;
   }
-  .agx-chair-seg-fill, .agx-split-bar-a, .agx-split-bar-b, .landing-steps::before {
+  .agx-chair-seg-fill, .landing-steps::before {
     animation: none !important;
     transform: none !important;
   }
@@ -2087,12 +2046,6 @@ html[data-surface=marketing] {
 
 /* Alvos de toque >= 44px e acabamento mobile-first */
 @media (max-width: 899px) {
-  .landing .agx-chair-tab,
-  .landing .agx-manage-switch button,
-  .landing .landing-business-selector button,
-  .landing .lp-pr-viewport-toggle button {
-    min-height: 44px;
-  }
   .landing .agx-whatsapp-chip {
     min-height: 44px;
     padding: 0 12px;
@@ -2131,3 +2084,48 @@ html[data-surface=marketing] {
 }
 
 .landing .landing-faq-sub { color: var(--lp-muted); opacity: 1; }
+
+
+.landing .landing-nav[data-scrolled='false'] .landing-nav-actions .landing-button {
+  display: none;
+}
+
+.landing .landing-nav-actions > a,
+.landing .landing-links button,
+.landing .landing-business-selector button,
+.landing .agx-chair-tab,
+.landing .agx-manage-switch button,
+.landing .lp-pr-viewport-toggle button,
+.landing .lp-site-nav-mock button,
+.landing .lp-site-header button.lp-site-cta-pill,
+.landing .landing-footer :is(a, button) {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+html[data-surface='marketing'] .cookie-banner-compact button,
+html[data-surface='marketing'] body .cookie-preferences-pill { min-height: 44px; }
+
+@media (max-width: 380px) and (max-height: 760px) {
+  .landing-hero { padding-top: 6px; }
+  .landing-hero-layout { gap: 10px; }
+  .landing h1 { margin-top: 6px; }
+  .landing-hero-actions { margin-top: 8px; }
+  .landing-hero .landing-hero-sub { display: none; }
+  .landing-hero .landing-no-card { margin-top: 6px; }
+  .landing-phone-slot { width: min(78vw, 35svh); }
+}
+
+@media (max-width: 340px) and (max-height: 600px) {
+  .landing-phone-slot { width: 33svh; }
+  .landing-hero-layout { gap: 7px; }
+  .landing h1 { font-size: 30px; }
+  .landing-hero .landing-offer-line { margin-top: 6px; font-size: 13.5px; }
+  .landing-hero-actions { gap: 6px; }
+}
+
+@media (max-width: 1023px) {
+  .landing-hero-copy { max-width: 580px; width: 100%; margin-inline: auto; }
+}

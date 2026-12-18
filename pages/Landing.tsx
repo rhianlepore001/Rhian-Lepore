@@ -118,24 +118,24 @@ const demoViews = [
 
 const setupSteps = [
   {
-    title: 'Crie sua conta em minutos',
+    title: 'Crie sua conta',
     text: 'Escolha barbearia ou salão, coloque o nome do espaço e comece sem cadastrar cartão.',
   },
   {
-    title: 'Monte o site, a agenda e a fila',
+    title: 'Defina serviços e horários',
     text: 'Cadastre serviços, horários e equipe. O link de agendamento fica pronto para a bio e o WhatsApp.',
   },
   {
     title: 'Acompanhe os clientes e o dia',
-    text: 'Veja quem está marcado, quem entrou na fila, quem sumiu há mais de 35 dias e quanto entrou no caixa.',
+    text: 'Confira os agendamentos e o caixa do dia. Consulte quem não volta há mais de 35 dias.',
   },
 ] as const;
 
 const supportHref = buildWhatsAppLink('+351 927 688 674', 'PT');
-const heroTerms = 'Sem cartão. Você decide se quer assinar.';
+const heroTerms = 'Teste sem cartão. Assine só se quiser.';
 const trialTerms = 'Teste sem cartão. Depois, você decide se quer assinar.';
 const offerHeadline = 'O cliente agenda no seu site, sem baixar app.';
-const heroSub = 'Você vê a fila e o lucro por hora no celular.';
+const heroSub = 'Veja a fila e o saldo do dia no celular.';
 
 const nicheScenes = {
   barber: {
@@ -204,7 +204,9 @@ export const Landing = () => {
   const nicheChosen = selectedNiche === 'barber' || selectedNiche === 'beauty';
   const trackingNiche = niche;
   const phoneMode: PhoneMode = params.get('phone') === 'frame' ? 'frame' : 'bare';
-  const returningFromDemo = params.get('origem') === 'demo';
+  const openDemoOnArrival = useRef(
+    params.get('origem') === 'demo' || demoViews.some(item => item.id === params.get('tela')),
+  );
   const [interactive, setInteractive] = useState(false);
   const [noticeOn, setNoticeOn] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -266,12 +268,17 @@ export const Landing = () => {
   }, [niche]);
 
   useEffect(() => {
+    const heroAction = document.querySelector('[data-cta="free_trial_hero"]');
     const onScroll = () => {
-      setScrolled(window.scrollY > 420);
+      setScrolled(!!heroAction && heroAction.getBoundingClientRect().bottom < 60);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, []);
 
   const shell = typeof document !== 'undefined' ? document.getElementById('landing-shell') : null;
@@ -337,11 +344,33 @@ export const Landing = () => {
   };
 
   useEffect(() => {
-    if (!returningFromDemo) return;
+    if (!openDemoOnArrival.current) return;
     const target = document.getElementById('demonstracao');
-    target?.scrollIntoView({ behavior: 'instant' });
+    target?.scrollIntoView?.({ behavior: 'instant' });
     target?.focus({ preventScroll: true });
-  }, [returningFromDemo]);
+  }, []);
+
+  useEffect(() => {
+    if (!interactive) return;
+    const compact = window.matchMedia('(max-width: 959px)');
+    const resetPreview = () => {
+      if (!compact.matches) return;
+      const active = document.activeElement;
+      if (active?.matches('#landing-demo-screen iframe, .landing-demo-embed-action, .landing-demo-fullscreen')) {
+        document.querySelector<HTMLElement>('.landing-demo-mobile-action')?.focus({ preventScroll: true });
+      }
+      setInteractive(false);
+    };
+    resetPreview();
+    compact.addEventListener('change', resetPreview);
+    return () => compact.removeEventListener('change', resetPreview);
+  }, [interactive]);
+
+  const backToTop = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    scrollTo('landing-main');
+  };
 
   const choiceRef = useRef(params);
   choiceRef.current = params;
@@ -366,7 +395,7 @@ export const Landing = () => {
     const query = route.includes('?') ? route.slice(route.indexOf('?')) : '';
     trackLandingDemoScreen(route.startsWith('/') ? route : `/${path}`, trackingNiche, query);
     const tab = demoTabFor(route);
-    if (!tab) return;
+    if (!tab || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
     updateChoice('tela', tab);
     scrollTo('demonstracao');
@@ -427,7 +456,7 @@ export const Landing = () => {
       {!shell && (
         <header className="landing-nav" data-scrolled={String(scrolled)} ref={header}>
           <div className="landing-wrap landing-nav-row">
-            <a href="/#/landing" className="landing-brand" aria-label="AgendiX, início" onClick={() => window.scrollTo(0, 0)}>
+            <a href="/#/landing" className="landing-brand" aria-label="AgendiX, início" onClick={backToTop}>
               <img src="/img/logo-agendix-light-256.webp" width="256" height="256" alt="AgendiX" decoding="async" />
               <span className="landing-brand-word" aria-hidden="true">
                 AgendiX
@@ -446,6 +475,9 @@ export const Landing = () => {
               </button>
               <button type="button" onClick={() => scrollTo('historia')}>
                 História
+              </button>
+              <button type="button" onClick={() => scrollTo('duvidas')}>
+                Dúvidas
               </button>
               <a
                 className="landing-salon-link"
@@ -532,7 +564,7 @@ export const Landing = () => {
 
               <div className="landing-hero-product">
                 <div className="landing-hero-stage">
-                  <div className="landing-hero-glow" aria-hidden="true" />
+                  <div className="landing-hero-scene" aria-hidden="true" />
                   <div className="landing-phone-slot">
                     <div className={noticeOn ? 'landing-toast agx-ios-notif-in' : 'landing-toast'} role="status">
                       <p>{scene.notice[0]}</p>
@@ -546,7 +578,7 @@ export const Landing = () => {
                       alt={`Início do AgendiX com dados fictícios de ${businesses[niche]}`}
                     />
                   </div>
-                  <p className="landing-fictitious">Início de exemplo · Dados fictícios</p>
+                  <p className="landing-fictitious">Prévia com dados fictícios</p>
                 </div>
               </div>
             </div>
@@ -730,7 +762,7 @@ export const Landing = () => {
           aria-labelledby="landing-setup-title"
         >
           <div className="landing-wrap">
-            <h2 id="landing-setup-title">Comece sem travar o seu dia</h2>
+            <h2 id="landing-setup-title">Configure sua agenda em três passos</h2>
             <ol className="landing-steps" data-revealed={offerReveal.revealed}>
               {setupSteps.map(({ title, text }, index) => (
                 <li
@@ -748,7 +780,7 @@ export const Landing = () => {
           </div>
         </section>
 
-        <section className="landing-faq" data-meta-section="faq" aria-labelledby="landing-faq-title">
+        <section id="duvidas" tabIndex={-1} className="landing-faq" data-meta-section="faq" aria-labelledby="landing-faq-title">
           <div className="landing-wrap landing-faq-grid">
             <div className="landing-faq-aside">
               <h2 id="landing-faq-title">Perguntas frequentes</h2>
@@ -802,7 +834,7 @@ export const Landing = () => {
                 className="landing-brand landing-brand-dark"
                 href="/#/landing"
                 aria-label="AgendiX, voltar ao início"
-                onClick={() => window.scrollTo(0, 0)}
+                onClick={backToTop}
               >
                 <img src="/img/logo-agendix-light-256.webp" width="256" height="256" alt="" loading="lazy" decoding="async" />
                 <span className="landing-brand-word" aria-hidden="true">

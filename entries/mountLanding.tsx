@@ -12,7 +12,7 @@ export function mountLanding(element: HTMLElement) {
   const root = createRoot(element);
   root.render(
     <React.StrictMode>
-      <HashRouter unstable_useTransitions={false}>
+      <HashRouter useTransitions={false}>
         <HashRouterSync />
         <AuthProvider>
           <Landing />

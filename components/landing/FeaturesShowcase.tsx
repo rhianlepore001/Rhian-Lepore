@@ -266,8 +266,8 @@ export function FeaturesShowcase({
             <h3>{isFinance ? 'O que entra, o que sai e o que sobra.' : 'O que pagar a cada profissional.'}</h3>
             <p className="agx-bento-lead">
               {isFinance
-                ? 'Entradas, despesas e saldo do período sem parecer planilha — com conferência rápida entre atendimentos.'
-                : 'Comissões calculadas automaticamente por profissional e ciclo, sem conta errada no fechamento.'}
+                ? 'Confira o movimento do período entre um atendimento e outro.'
+                : 'Confira as comissões calculadas por profissional antes de fechar o ciclo.'}
             </p>
 
             <div className="agx-manage-panel" aria-live="polite">
@@ -287,10 +287,6 @@ export function FeaturesShowcase({
                       <strong className="agx-accent-num">{niche === 'barber' ? 'R$ 2.595,00' : 'R$ 4.810,00'}</strong>
                     </div>
                   </div>
-                  <div className="agx-split-bar" aria-hidden="true">
-                    <span className="agx-split-bar-a" />
-                    <span className="agx-split-bar-b" />
-                  </div>
                   <p className="agx-split-note">Dados ilustrativos do movimento no período.</p>
                 </div>
               ) : (
@@ -304,10 +300,6 @@ export function FeaturesShowcase({
                       <span>Repasse equipe</span>
                       <strong>{niche === 'barber' ? 'Lucas · R$ 764,00' : 'Luiza · R$ 1.240,00'}</strong>
                     </div>
-                  </div>
-                  <div className="agx-split-bar" aria-hidden="true">
-                    <span className="agx-split-bar-a" />
-                    <span className="agx-split-bar-b" />
                   </div>
                   <p className="agx-split-note">Simulação ilustrativa de fechamento de equipe.</p>
                 </div>

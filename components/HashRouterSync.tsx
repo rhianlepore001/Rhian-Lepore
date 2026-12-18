@@ -14,7 +14,7 @@ function parseHash(): { pathname: string; search: string } {
 
 /**
  * Mantém React Router alinhado ao hash do browser (rede de segurança).
- * O fix principal de rolatividade é `HashRouter unstable_useTransitions={false}`.
+ * O fix principal de rolatividade é `HashRouter useTransitions={false}`.
  */
 export function HashRouterSync() {
   const navigate = useNavigate();

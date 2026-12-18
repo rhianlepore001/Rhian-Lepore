@@ -348,11 +348,11 @@ const App: React.FC = () => {
     }
   }, []);
 
-  // unstable_useTransitions={false}: no RR7 o HashRouter aplica startTransition
+  // useTransitions={false}: no RR7 o HashRouter aplica startTransition
   // nas mudanças de location. Em rotas pesadas (Agenda) a transição fica “starved”
   // — o hash muda, mas o Outlet continua na página anterior até F5.
   return (
-    <HashRouter unstable_useTransitions={false}>
+    <HashRouter useTransitions={false}>
       <HashRouterSync />
       <DesignSystemProvider>
         <RouteAuthProvider>

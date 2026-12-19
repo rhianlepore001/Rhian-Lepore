@@ -103,13 +103,19 @@ describe('signup Meta integration', () => {
     expect(metaTracker.completeRegistration).not.toHaveBeenCalled();
   });
 
-  it('completes with email confirmation only after all available backend steps succeed', async () => {
+  it('completes with email confirmation without calling authenticated RPCs when session is null', async () => {
     vi.mocked(supabase.auth.signUp).mockResolvedValue({
       data: { user: newUser, session: null }, error: null,
     } as never);
+    vi.mocked(supabase.rpc).mockImplementation((name: string) =>
+      Promise.resolve({ data: null, error: { code: '42501', message: `permission denied for function ${name}` } }) as never);
     const hook = await mount();
-    await act(async () => { await hook.result.current.register(input); });
-    expect(supabase.rpc).toHaveBeenCalledWith('upsert_onboarding_progress', expect.any(Object));
+    await act(async () => {
+      expect(await hook.result.current.register(input)).toEqual({ error: null, requiresEmailConfirmation: true });
+    });
+    expect(supabase.rpc).not.toHaveBeenCalledWith('upsert_onboarding_progress', expect.anything());
+    expect(supabase.rpc).not.toHaveBeenCalledWith('ensure_owner_profile');
+    expect(metaTracker.lead).toHaveBeenCalledTimes(1);
     expect(metaTracker.completeRegistration).toHaveBeenCalledTimes(1);
   });
 

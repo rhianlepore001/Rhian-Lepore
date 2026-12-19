@@ -24,6 +24,21 @@ describe('redactInviteToken', () => {
     it('não mexe em parâmetros parecidos (ex.: invited=)', () => {
         expect(redactInviteToken('/x?invited=1&invite=abc')).toBe('/x?invited=1&invite=[redacted]');
     });
+
+    it('oculta tokens/códigos de auth e JWTs em query e fragmento', () => {
+        const jwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U';
+        const url = `https://app.example.com/?code=pkce123&token_hash=hash456#access_token=${jwt}&refresh_token=ref789&type=signup`;
+        const redacted = redactInviteToken(url);
+        expect(redacted).not.toContain('pkce123');
+        expect(redacted).not.toContain('hash456');
+        expect(redacted).not.toContain('ref789');
+        expect(redacted).not.toContain(jwt);
+        expect(redacted).toContain('code=[redacted]');
+        expect(redacted).toContain('token_hash=[redacted]');
+        expect(redacted).toContain('access_token=[redacted]');
+        expect(redacted).toContain('refresh_token=[redacted]');
+        expect(redactInviteToken(`erro com ${jwt}`)).toBe('erro com [redacted-jwt]');
+    });
 });
 
 describe('relato de bug sem o token', () => {

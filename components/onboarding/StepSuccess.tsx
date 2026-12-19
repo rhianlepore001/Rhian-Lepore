@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle, Calendar, Zap, Link, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../ui';
 
 interface StepSuccessProps {
     accentColor: string;
@@ -11,11 +12,23 @@ interface StepSuccessProps {
 export const StepSuccess: React.FC<StepSuccessProps> = ({ onComplete }) => {
     const navigate = useNavigate();
     const { markTutorialCompleted } = useAuth();
+    const { showToast } = useToast();
+    const [finishing, setFinishing] = useState(false);
 
     const handleFinish = async (path: string) => {
-        await markTutorialCompleted();
-        await onComplete?.();
-        navigate(path);
+        if (finishing) return;
+        setFinishing(true);
+        try {
+            const { error } = await markTutorialCompleted();
+            if (error) {
+                showToast('Não foi possível concluir a configuração. Tente novamente.', 'error');
+                return;
+            }
+            await onComplete?.();
+            navigate(path);
+        } finally {
+            setFinishing(false);
+        }
     };
 
     const nextSteps = [
@@ -62,8 +75,10 @@ export const StepSuccess: React.FC<StepSuccessProps> = ({ onComplete }) => {
             </div>
 
             <button
-                onClick={() => handleFinish(primary.path)}
-                className="w-full flex items-center gap-4 p-4 rounded-lg border-2 transition-all text-left group border-[var(--color-accent-border)] bg-[var(--color-accent-dim)] hover:brightness-105"
+                type="button"
+                disabled={finishing}
+                onClick={() => void handleFinish(primary.path)}
+                className="w-full flex items-center gap-4 p-4 rounded-lg border-2 transition-all text-left group border-[var(--color-accent-border)] bg-[var(--color-accent-dim)] hover:brightness-105 disabled:opacity-60 disabled:cursor-not-allowed"
             >
                 <div className="w-10 h-10 rounded-lg bg-[var(--color-accent-dim)] flex items-center justify-center flex-shrink-0 text-theme-accent">
                     {primary.icon}
@@ -80,9 +95,11 @@ export const StepSuccess: React.FC<StepSuccessProps> = ({ onComplete }) => {
             <div className="grid grid-cols-3 gap-2">
                 {secondary.map((step) => (
                     <button
+                        type="button"
                         key={step.path}
-                        onClick={() => handleFinish(step.path)}
-                        className="flex flex-col items-center gap-2 p-3 bg-[var(--color-card-hover)] border border-[var(--color-border)] rounded-lg hover:border-[var(--color-border-strong)] hover:bg-[var(--color-divider)] transition-all text-center group"
+                        disabled={finishing}
+                        onClick={() => void handleFinish(step.path)}
+                        className="flex flex-col items-center gap-2 p-3 bg-[var(--color-card-hover)] border border-[var(--color-border)] rounded-lg hover:border-[var(--color-border-strong)] hover:bg-[var(--color-divider)] transition-all text-center group disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         <div className="text-theme-accent opacity-70 group-hover:opacity-100 transition-opacity">
                             {step.icon}

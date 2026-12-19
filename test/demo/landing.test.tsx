@@ -233,7 +233,7 @@ describe('site oficial', () => {
     expect(css).toMatch(/\.landing-demo-view-tabs\s*\{[^}]*flex-wrap:\s*nowrap/);
   });
   it('preserva Login e Register byte a byte', () => {
-    const expected: Record<string, string> = {"pages/Login.tsx": "3e4959c3b3d1f98d28b4664b793436f151ee6de76193e6503d268a2282cd940a", "pages/Register.tsx": "c3aaff2b177cfdb9b0cbfd136d64fd51abe60be0b3859d3a590e49b7eda146cd"};
+    const expected: Record<string, string> = {"pages/Login.tsx": "8df21f38161cbb23dd63d36097e6dc284c98b04e7c10107aff7c7557031b0e13", "pages/Register.tsx": "257c4f002c7d7339f1d0847f9cb818968a9630cb0db577a8db255234a6ff2086"};
     for (const [path, sha] of Object.entries(expected)) {
       expect(createHash('sha256').update(readFileSync(path)).digest('hex')).toBe(sha);
     }

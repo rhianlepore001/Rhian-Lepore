@@ -14,6 +14,7 @@ export type SignupErrorCode =
   | 'invite_email_wrong_password'
   | 'invite_email_owner_account'
   | 'invite_email_not_confirmed'
+  | 'email_not_confirmed'
   | 'invite_already_used'
   | 'invalid_invite'
   | 'user_already_exists'
@@ -24,7 +25,7 @@ export type SignupErrorCode =
   | 'unknown';
 
 /** Próximo passo sugerido ao usuário (vira link na tela). */
-export type SignupErrorAction = 'login' | 'recover_password' | 'new_invite';
+export type SignupErrorAction = 'login' | 'recover_password' | 'new_invite' | 'resend_confirmation';
 
 export interface SignupErrorView {
   code: SignupErrorCode;
@@ -53,6 +54,12 @@ export const SIGNUP_MESSAGES: Record<Exclude<SignupErrorCode, 'unknown'>, { mess
   invite_email_not_confirmed: {
     message:
       'Este e-mail já foi cadastrado, mas ainda não foi confirmado. Confirme pelo link enviado ao seu e-mail ou use outro e-mail.',
+    action: 'resend_confirmation',
+  },
+  email_not_confirmed: {
+    message:
+      'Este e-mail ainda não foi confirmado. Abra o link enviado para sua caixa de entrada ou spam.',
+    action: 'resend_confirmation',
   },
   invite_already_used: {
     message:
@@ -158,6 +165,10 @@ export function classifySignupError(error: unknown): SignupErrorCode {
     || message.includes('network request failed')
   ) {
     return 'network_error';
+  }
+
+  if (code === 'email_not_confirmed' || message.includes('email not confirmed')) {
+    return 'email_not_confirmed';
   }
 
   if (code === 'session_not_found' || code === 'no_authorization' || code === 'bad_jwt') return 'session_missing';

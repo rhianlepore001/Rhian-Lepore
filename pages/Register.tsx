@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import { Check, Eye, EyeOff, Scissors, Sparkles } from 'lucide-react';
+import { Check, Eye, EyeOff, MailCheck, Scissors, Sparkles } from 'lucide-react';
 import { useAuth, UserType, Region } from '../contexts/AuthContext';
 import { useBrutalTheme } from '../hooks/useBrutalTheme';
 import { useScrollToError } from '../hooks/useScrollToError';
@@ -21,14 +21,26 @@ import {
 import { useAccessHeading } from '../hooks/useAccessHeading';
 import '../styles/access.css';
 import { getBusinessCopy } from '../utils/businessCopy';
+import {
+  CONFIRM_RESEND_COOLDOWN_SECONDS,
+  mapConfirmationResendError,
+  resendConfirmationEmail,
+} from '../services/emailConfirmation';
+import { isRateLimitError } from '../services/passwordRecovery';
 
 // Convite de colaborador: token de 256 bits em hex (staff_invites.token).
 const INVITE_TOKEN_RE = /^[0-9a-f]{64}$/;
 export const STALE_INVITE_MESSAGE = 'Este convite foi atualizado. Peça ao gestor um novo link.';
 
+function formatCountdown(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
 export const Register: React.FC = () => {
   const navigate = useNavigate();
-  const { register, isAuthenticated, role, companyId } = useAuth();
+  const { register, isAuthenticated, role, companyId, user } = useAuth();
   const [searchParams] = useSearchParams();
 
   const [email, setEmail] = useState('');
@@ -48,6 +60,12 @@ export const Register: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorAction, setErrorAction] = useState<SignupErrorAction | null>(null);
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<string | null>(null);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendFeedback, setResendFeedback] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const confirmTitleRef = useRef<HTMLHeadingElement>(null);
   // Guard síncrono: toques rápidos disparam onSubmit antes do re-render que desabilita o botão.
   const submittingRef = useRef(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -68,6 +86,16 @@ export const Register: React.FC = () => {
   const [memberRole, setMemberRole] = useState<string>('');
   const formError = error || (missingSegment ? 'Escolha Barbearia ou Salão de beleza para continuar.' : null) || (inviteStale ? null : inviteError);
   const errorRef = useScrollToError(formError);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = window.setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendCooldown]);
+
+  useEffect(() => {
+    if (pendingConfirmationEmail) confirmTitleRef.current?.focus();
+  }, [pendingConfirmationEmail]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', userType);
@@ -158,10 +186,15 @@ export const Register: React.FC = () => {
     if (submittingRef.current) return;
 
     let cancelled = false;
+    const rawBirthDate = user?.user_metadata?.birth_date;
+    const validBirthDate = typeof rawBirthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawBirthDate)
+      ? rawBirthDate
+      : null;
     void supabase
       .rpc('complete_staff_invite', {
         p_company_id: companyIdFromUrl,
         p_member_id: memberIdFromUrl,
+        p_birth_date: validBirthDate,
         p_invite_token: inviteTokenFromUrl,
       })
       .then(({ error: claimError }) => {
@@ -176,7 +209,30 @@ export const Register: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isInvitedStaff, memberIdFromUrl, companyIdFromUrl, inviteTokenFromUrl, isAuthenticated, role, companyId, navigate]);
+  }, [isInvitedStaff, memberIdFromUrl, companyIdFromUrl, inviteTokenFromUrl, isAuthenticated, role, companyId, user, navigate]);
+
+  const handleResendConfirmation = async (targetEmail: string) => {
+    const cleanEmail = targetEmail.trim();
+    if (!cleanEmail || resendLoading || resendCooldown > 0) return;
+    setResendLoading(true);
+    setResendFeedback(null);
+    setResendError(null);
+    try {
+      const { error: resendErr } = await resendConfirmationEmail(
+        supabase.auth,
+        cleanEmail,
+        window.location.origin,
+      );
+      if (resendErr) throw resendErr;
+      setResendFeedback('Se este e-mail ainda estiver aguardando confirmação, enviamos um novo link.');
+      setResendCooldown(CONFIRM_RESEND_COOLDOWN_SECONDS);
+    } catch (err: unknown) {
+      setResendError(mapConfirmationResendError(err));
+      if (isRateLimitError(err)) setResendCooldown(CONFIRM_RESEND_COOLDOWN_SECONDS);
+    } finally {
+      setResendLoading(false);
+    }
+  };
 
   const showSignupError = (err: unknown) => {
     const view = mapSignupError(err);
@@ -237,7 +293,7 @@ export const Register: React.FC = () => {
         return;
       }
 
-      const { error } = await register({
+      const { error, requiresEmailConfirmation } = await register({
         email,
         password,
         fullName,
@@ -256,6 +312,14 @@ export const Register: React.FC = () => {
         return;
       }
 
+      if (requiresEmailConfirmation) {
+        setPendingConfirmationEmail(email.trim());
+        setResendCooldown(CONFIRM_RESEND_COOLDOWN_SECONDS);
+        setResendFeedback(null);
+        setResendError(null);
+        return;
+      }
+
       if (isInvitedStaff) {
         navigate('/staff-onboarding');
       } else {
@@ -270,15 +334,140 @@ export const Register: React.FC = () => {
   };
 
   const errorActionLink = error && errorAction && errorAction !== 'new_invite' ? (
-    <Link
-      to={errorAction === 'recover_password' ? '/forgot-password' : '/login'}
-      className="mt-2 inline-block font-bold underline"
-      data-testid="signup-error-action"
-    >
-      {errorAction === 'recover_password' ? 'Esqueci a senha dessa conta' : 'Fazer login'}
-    </Link>
+    errorAction === 'resend_confirmation' ? (
+      email.trim() ? (
+        <div className="mt-2 space-y-1.5">
+          <button
+            type="button"
+            disabled={resendLoading || resendCooldown > 0}
+            onClick={() => void handleResendConfirmation(email)}
+            className="inline-flex min-h-[44px] items-center font-bold underline disabled:opacity-60"
+            data-testid="signup-error-action"
+          >
+            {resendCooldown > 0
+              ? `Reenviar em ${formatCountdown(resendCooldown)}`
+              : resendLoading
+                ? 'Reenviando…'
+                : 'Reenviar e-mail de confirmação'}
+          </button>
+          {resendFeedback && (
+            <p role="status" aria-live="polite" className="text-[var(--color-text-secondary)]">
+              {resendFeedback}
+            </p>
+          )}
+          {resendError && <p className="text-[var(--color-danger)]">{resendError}</p>}
+        </div>
+      ) : null
+    ) : (
+      <Link
+        to={errorAction === 'recover_password' ? '/forgot-password' : (segment ? `/login?type=${segment}` : '/login')}
+        className="mt-2 inline-block font-bold underline"
+        data-testid="signup-error-action"
+      >
+        {errorAction === 'recover_password' ? 'Esqueci a senha dessa conta' : 'Fazer login'}
+      </Link>
+    )
   ) : null;
 
+  // ─── CONFIRMAÇÃO DE E-MAIL PENDENTE ───────────────────────────────────────
+  if (pendingConfirmationEmail) {
+    const steps = isInvitedStaff
+      ? [
+          'Abra o e-mail enviado para sua caixa de entrada.',
+          'Toque no link de confirmação para ativar seu acesso.',
+          'Depois de confirmar, seu vínculo com a equipe será concluído automaticamente.',
+        ]
+      : [
+          'Abra o e-mail enviado para sua caixa de entrada.',
+          'Toque no link de confirmação para ativar sua conta.',
+          'Não encontrou? Confira as pastas de spam e promoções.',
+        ];
+
+    return (
+      <main className="access-page" aria-labelledby="confirm-email-title">
+        <div
+          className="access-panel space-y-5"
+          data-testid="register-email-confirmation"
+        >
+          <div className="flex items-center justify-between">
+            <AgendiXLogo size={28} isBeauty={isBeauty} showText={true} />
+            <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${accent.bgDim} ${accent.text}`} aria-hidden="true">
+              <MailCheck size={20} />
+            </span>
+          </div>
+
+          <div>
+            <h1 id="confirm-email-title" ref={confirmTitleRef} tabIndex={-1}>
+              Confirme seu e-mail
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+              Enviamos um link de confirmação para ativar sua conta:
+            </p>
+            <p
+              data-testid="register-confirmation-email"
+              className="mt-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3.5 py-2.5 font-mono text-xs text-[var(--color-text)] [overflow-wrap:anywhere]"
+            >
+              {pendingConfirmationEmail}
+            </p>
+          </div>
+
+          <ol className="space-y-2.5 text-sm text-[var(--color-text-secondary)]">
+            {steps.map((step, i) => (
+              <li key={step} className="flex gap-3">
+                <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${accent.bgDim} ${accent.text} text-xs font-semibold`} aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span className="leading-5">{step}</span>
+              </li>
+            ))}
+          </ol>
+
+          {resendError && (
+            <div
+              role="alert"
+              className="p-3.5 text-xs rounded-xl bg-[var(--color-danger)]/8 border border-[var(--color-danger-border)]/30 text-[var(--color-danger)]"
+            >
+              {resendError}
+            </div>
+          )}
+
+          {resendFeedback && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3.5 py-3 text-xs text-[var(--color-text-secondary)]"
+            >
+              {resendFeedback}
+            </p>
+          )}
+
+          <div className="space-y-3 pt-1">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              fullWidth
+              loading={resendLoading}
+              disabled={resendCooldown > 0}
+              onClick={() => void handleResendConfirmation(pendingConfirmationEmail)}
+              forceTheme={userType}
+              data-testid="register-resend-confirmation"
+            >
+              {resendCooldown > 0 ? `Reenviar em ${formatCountdown(resendCooldown)}` : 'Reenviar e-mail'}
+            </Button>
+
+            <Link
+              to={segment ? `/login?type=${segment}` : '/login'}
+              className="access-link w-full justify-center"
+              data-testid="register-confirmation-login"
+            >
+              Já confirmei · Fazer login
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
   // ─── STAFF CONVIDADO ──────────────────────────────────────────────────────
   if (isInvitedStaff) {
     return (

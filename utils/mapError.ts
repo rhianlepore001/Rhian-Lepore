@@ -42,6 +42,7 @@ const CODE_MAP: Record<string, string> = {
   invalid_login: 'E-mail ou senha incorretos. Verifique e tente de novo.',
   rate_limit_login: 'Muitas tentativas de login. Por segurança, aguarde 1 minuto.',
   user_already_exists: 'Este e-mail já tem conta. Faça login ou use outro e-mail.',
+  email_not_confirmed: 'Confirme seu e-mail antes de entrar. Abra o link enviado para sua caixa de entrada ou spam.',
 
   // Postgres
   '23505': 'Esse registro já existe.',
@@ -101,6 +102,9 @@ function pickCode(raw: RawErrorShape): string {
     || msg.includes('email already exists')
   ) {
     return 'user_already_exists';
+  }
+  if (raw.code === 'email_not_confirmed' || msg.includes('email not confirmed')) {
+    return 'email_not_confirmed';
   }
   if (msg.includes('invalid login credentials') || msg.includes('credenciais inválidas')) {
     return 'invalid_login';
@@ -167,8 +171,8 @@ export function mapError(error: unknown, fallback: string): UserFacingError {
 
 /** Combina message + código em uma única string para toasts simples. */
 export function formatUserFacingError(err: UserFacingError): string {
-  // E-mail duplicado: o marcador curto (#useralre) não ajuda o usuário.
-  if (err.code === '#useralre') return err.message;
+  // E-mail duplicado ou aguardando confirmação: marcador curto não ajuda o usuário.
+  if (err.code === '#useralre' || err.code === '#emailnot') return err.message;
   return `${err.message} (${err.code})`;
 }
 
@@ -180,4 +184,14 @@ export function isEmailTakenError(error: unknown): boolean {
       : { message: String(error ?? '') };
 
   return pickCode(raw) === 'user_already_exists';
+}
+
+/** Auth: conta existe, mas ainda não confirmou o e-mail. */
+export function isEmailNotConfirmedError(error: unknown): boolean {
+  const raw: RawErrorShape =
+    error && typeof error === 'object'
+      ? (error as RawErrorShape)
+      : { message: String(error ?? '') };
+
+  return pickCode(raw) === 'email_not_confirmed';
 }

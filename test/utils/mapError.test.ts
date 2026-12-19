@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapError, formatUserFacingError, isEmailTakenError } from '../../utils/mapError';
+import { mapError, formatUserFacingError, isEmailTakenError, isEmailNotConfirmedError } from '../../utils/mapError';
 import { messageForBookingAcceptError } from '../../utils/agendaBlockPermission';
 
 describe('mapError', () => {
@@ -144,5 +144,16 @@ describe('mapError', () => {
         message: 'O cliente pediu outro horário para este agendamento. Aceite ou recuse o pedido antes de remarcar.',
       }, 'fallback').message,
     ).toBe('O cliente pediu outro horário para este agendamento. Aceite ou recuse o pedido antes de remarcar.');
+  });
+
+  it('traduz email_not_confirmed sem sufixo técnico #emailnot', () => {
+    const out = mapError({ code: 'email_not_confirmed', message: 'Email not confirmed' }, 'fallback');
+    expect(out.message).toContain('Confirme seu e-mail');
+    expect(out.code).toBe('#emailnot');
+    expect(formatUserFacingError(out)).toBe(out.message);
+    expect(formatUserFacingError(out)).not.toContain('#emailnot');
+    expect(isEmailNotConfirmedError({ code: 'email_not_confirmed' })).toBe(true);
+    expect(isEmailNotConfirmedError({ message: 'Email not confirmed' })).toBe(true);
+    expect(isEmailNotConfirmedError({ code: 'invalid_login' })).toBe(false);
   });
 });

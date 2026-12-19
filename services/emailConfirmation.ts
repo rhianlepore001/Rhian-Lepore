@@ -8,10 +8,10 @@ import { isRateLimitError } from './passwordRecovery';
 
 type ConfirmAuthClient = Pick<
   SupabaseClient['auth'],
-  'setSession' | 'exchangeCodeForSession' | 'verifyOtp' | 'getSession' | 'resend'
+  'setSession' | 'exchangeCodeForSession' | 'verifyOtp' | 'resend'
 >;
 
-export type ConfirmationInvalidReason = ConfirmationErrorReason | 'missing' | 'other_browser';
+export type ConfirmationInvalidReason = ConfirmationErrorReason | 'missing' | 'missing_session' | 'other_browser';
 
 export type ConfirmationSessionResult =
   | { status: 'ready'; userId: string }
@@ -22,19 +22,23 @@ export const CONFIRM_RESEND_COOLDOWN_SECONDS = 60;
 export const CONFIRMATION_INVALID_COPY: Record<ConfirmationInvalidReason, { title: string; body: string }> = {
   expired: {
     title: 'Este link expirou ou já foi usado',
-    body: 'Links de confirmação valem por pouco tempo e só podem ser usados uma vez. Se você já confirmou (ou se o seu provedor de e-mail abriu o link antes), tente fazer login. Caso contrário, peça um novo link abaixo.',
+    body: 'Links de confirmação valem por pouco tempo e só podem ser usados uma vez. Se você já confirmou antes, tente entrar com e-mail e senha. Caso contrário, peça um novo link abaixo.',
   },
   invalid: {
     title: 'Não foi possível validar este link',
-    body: 'O link pode ter sido copiado pela metade ou já utilizado. Tente fazer login ou peça um novo e-mail de confirmação.',
+    body: 'O link pode estar incompleto ou já ter sido usado. Tente entrar com e-mail e senha ou peça um novo link de confirmação abaixo.',
   },
   other_browser: {
-    title: 'Abra o link no mesmo navegador',
-    body: 'Por segurança, este link precisa ser aberto no mesmo navegador em que você criou a conta. Tente fazer login ou peça um novo e-mail de confirmação por aqui.',
+    title: 'Entre para continuar',
+    body: 'Não foi possível abrir sua sessão automaticamente neste navegador ou aplicativo. Se você já confirmou seu e-mail, basta entrar com e-mail e senha para continuar a configuração.',
+  },
+  missing_session: {
+    title: 'Entre para continuar',
+    body: 'Não foi possível abrir sua sessão automaticamente neste navegador ou aplicativo. Se você já confirmou seu e-mail, basta entrar com e-mail e senha para continuar a configuração.',
   },
   missing: {
-    title: 'Confirmação não encontrada',
-    body: 'Abra o link enviado para o seu e-mail para ativar sua conta, ou faça login se ela já estiver confirmada.',
+    title: 'Sessão não encontrada',
+    body: 'Não foi possível iniciar seu acesso automaticamente por aqui. Se você já confirmou seu e-mail, entre com e-mail e senha para continuar.',
   },
 };
 
@@ -68,13 +72,12 @@ export async function resendConfirmationEmail(
   });
 }
 
-async function resolveUserId(
-  auth: Pick<SupabaseClient['auth'], 'getSession'>,
-  fallbackUserId?: string,
-): Promise<string | null> {
-  if (fallbackUserId) return fallbackUserId;
-  const { data } = await auth.getSession();
-  return data.session?.user?.id ?? null;
+function extractVerifiedUserId(
+  data: { session?: { user?: { id?: string; email_confirmed_at?: string | null } } | null } | null | undefined,
+): string | null {
+  const user = data?.session?.user;
+  if (!user?.id || !user.email_confirmed_at) return null;
+  return user.id;
 }
 
 export async function resolveEmailConfirmationSession(
@@ -90,13 +93,13 @@ export async function resolveEmailConfirmationSession(
         refresh_token: callback.refreshToken,
       });
       if (error) return { status: 'invalid', reason: 'expired' };
-      const userId = await resolveUserId(auth, data?.session?.user?.id ?? data?.user?.id);
+      const userId = extractVerifiedUserId(data);
       return userId ? { status: 'ready', userId } : { status: 'invalid', reason: 'expired' };
     }
     case 'pkce': {
       const { data, error } = await auth.exchangeCodeForSession(callback.code);
       if (!error) {
-        const userId = await resolveUserId(auth, data?.session?.user?.id ?? data?.user?.id);
+        const userId = extractVerifiedUserId(data);
         return userId ? { status: 'ready', userId } : { status: 'invalid', reason: 'expired' };
       }
       const isOtherBrowser = /code verifier|code_verifier|flow_state/.test(errorText(error));
@@ -108,13 +111,13 @@ export async function resolveEmailConfirmationSession(
         type: callback.otpType,
       });
       if (error) return { status: 'invalid', reason: 'expired' };
-      const userId = await resolveUserId(auth, data?.session?.user?.id ?? data?.user?.id);
+      const userId = extractVerifiedUserId(data);
       return userId ? { status: 'ready', userId } : { status: 'invalid', reason: 'expired' };
     }
+    case 'flow_without_payload':
+      return { status: 'invalid', reason: 'missing_session' };
     case 'none':
-    default: {
-      const userId = await resolveUserId(auth);
-      return userId ? { status: 'ready', userId } : { status: 'invalid', reason: 'missing' };
-    }
+    default:
+      return { status: 'invalid', reason: 'missing' };
   }
 }

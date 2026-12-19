@@ -15,18 +15,34 @@ describe('authConfirmationLink', () => {
     sessionStorage.clear();
   });
 
-  it('gera emailRedirectTo limpo sem # ou parâmetros de usuário', () => {
+  it('gera emailRedirectTo limpo e normaliza apenas apex https://agendixstudio.com para www', () => {
     expect(buildEmailConfirmRedirectUrl('https://www.agendixstudio.com/'))
       .toBe('https://www.agendixstudio.com/?fluxo=confirmar-email');
     expect(buildEmailConfirmRedirectUrl('https://www.agendixstudio.com'))
       .toBe('https://www.agendixstudio.com/?fluxo=confirmar-email');
+    expect(buildEmailConfirmRedirectUrl('https://agendixstudio.com'))
+      .toBe('https://www.agendixstudio.com/?fluxo=confirmar-email');
+    expect(buildEmailConfirmRedirectUrl('https://agendixstudio.com/'))
+      .toBe('https://www.agendixstudio.com/?fluxo=confirmar-email');
+    expect(buildEmailConfirmRedirectUrl('https://agendixstudio.com.evil.com'))
+      .toBe('https://agendixstudio.com.evil.com/?fluxo=confirmar-email');
+    expect(buildEmailConfirmRedirectUrl('http://localhost:3000/'))
+      .toBe('http://localhost:3000/?fluxo=confirmar-email');
+    expect(buildEmailConfirmRedirectUrl('https://preview.vercel.app/algum-path?x=1'))
+      .toBe('https://preview.vercel.app/?fluxo=confirmar-email');
   });
 
-  it('reconhece fluxo implícito, PKCE, token_hash (allowlist) e erro otp_expired', () => {
+  it('reconhece fluxo implícito, PKCE, token_hash (allowlist), flow_without_payload e erros', () => {
     expect(parseEmailConfirmationCallback('https://app.test/#access_token=a1&refresh_token=r1&type=signup')).toEqual({
       kind: 'implicit',
       accessToken: 'a1',
       refreshToken: 'r1',
+    });
+
+    expect(parseEmailConfirmationCallback('https://app.test/#access_token=only-access&type=signup')).toEqual({
+      kind: 'error',
+      reason: 'invalid',
+      code: 'incomplete_session',
     });
 
     expect(parseEmailConfirmationCallback('https://app.test/?fluxo=confirmar-email&code=pkce-1')).toEqual({
@@ -46,7 +62,19 @@ describe('authConfirmationLink', () => {
     });
 
     expect(parseEmailConfirmationCallback('https://app.test/?token_hash=th-2&type=unknown')).toEqual({
-      kind: 'none',
+      kind: 'error',
+      reason: 'invalid',
+      code: 'invalid_type',
+    });
+
+    expect(parseEmailConfirmationCallback('https://app.test/?fluxo=confirmar-email')).toEqual({
+      kind: 'flow_without_payload',
+    });
+
+    expect(parseEmailConfirmationCallback('https://app.test/?error=access_denied&error_description=bad+link')).toEqual({
+      kind: 'error',
+      reason: 'invalid',
+      code: 'access_denied',
     });
 
     expect(parseEmailConfirmationCallback('https://app.test/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired')).toEqual({
@@ -90,5 +118,35 @@ describe('authConfirmationLink', () => {
 
     expect(takeEmailConfirmationCallback()).toEqual(captured);
     expect(takeEmailConfirmationCallback()).toEqual({ kind: 'none' });
+  });
+
+  it('captura e limpa URL para token_hash com type desconhecido e fluxo=confirmar-email sem payload', () => {
+    const replaceToken = vi.fn();
+    const badTokenWin = {
+      location: {
+        href: 'https://www.agendixstudio.com/?token_hash=segredo&type=unknown',
+        pathname: '/',
+        hash: '',
+      } as Location,
+      history: { replaceState: replaceToken } as unknown as History,
+    };
+    expect(captureEmailConfirmationCallback(badTokenWin)).toEqual({
+      kind: 'error',
+      reason: 'invalid',
+      code: 'invalid_type',
+    });
+    expect(replaceToken).toHaveBeenCalledWith(null, '', `/${AUTH_CALLBACK_HASH}`);
+
+    const replaceEmpty = vi.fn();
+    const emptyFlowWin = {
+      location: {
+        href: 'https://www.agendixstudio.com/?fluxo=confirmar-email',
+        pathname: '/',
+        hash: '',
+      } as Location,
+      history: { replaceState: replaceEmpty } as unknown as History,
+    };
+    expect(captureEmailConfirmationCallback(emptyFlowWin)).toEqual({ kind: 'flow_without_payload' });
+    expect(replaceEmpty).toHaveBeenCalledWith(null, '', `/${AUTH_CALLBACK_HASH}`);
   });
 });

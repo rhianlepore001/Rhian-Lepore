@@ -8,7 +8,9 @@ describe('authBootGuard', () => {
     { search: '?fluxo=confirmar-email', hash: '' },
     { search: '?fluxo=nova-senha&code=abc', hash: '' },
     { search: '?error=access_denied&error_code=otp_expired', hash: '' },
+    { search: '?error=access_denied&error_description=expired', hash: '' },
     { search: '', hash: '#access_token=t1&refresh_token=r1&type=signup' },
+    { search: '', hash: '#type=signup&access_token=t1&refresh_token=r1' },
     { search: '', hash: '#error=access_denied&error_code=otp_expired' },
   ])('detecta callback Auth em %j e impede redirecionamento para landing', (loc) => {
     expect(isAuthCallbackLocation(loc)).toBe(true);

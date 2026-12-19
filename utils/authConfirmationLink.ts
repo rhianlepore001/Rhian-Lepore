@@ -12,17 +12,32 @@ export const ALLOWED_CONFIRM_OTP_TYPES = [
 export type ConfirmOtpType = (typeof ALLOWED_CONFIRM_OTP_TYPES)[number];
 export type ConfirmationErrorReason = 'expired' | 'invalid';
 
+export const CANONICAL_PRODUCTION_ORIGIN = 'https://www.agendixstudio.com';
+
 export type EmailConfirmationCallback =
   | { kind: 'implicit'; accessToken: string; refreshToken: string }
   | { kind: 'pkce'; code: string }
   | { kind: 'token_hash'; tokenHash: string; otpType: ConfirmOtpType }
   | { kind: 'error'; reason: ConfirmationErrorReason; code: string | null }
+  | { kind: 'flow_without_payload' }
   | { kind: 'none' };
 
 const ALLOWED_OTP_SET = new Set<string>(ALLOWED_CONFIRM_OTP_TYPES);
 
 export function buildEmailConfirmRedirectUrl(origin: string): string {
-  const base = origin.replace(/\/+$/, '');
+  let base = origin.replace(/\/+$/, '');
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      const isBareProdOrigin =
+        parsed.protocol === 'https:'
+        && parsed.hostname.toLowerCase() === 'agendixstudio.com'
+        && parsed.port === '';
+      base = isBareProdOrigin ? CANONICAL_PRODUCTION_ORIGIN : parsed.origin;
+    }
+  } catch {
+    base = origin.replace(/\/+$/, '');
+  }
   return `${base}/?${CONFIRM_FLOW_PARAM}=${CONFIRM_FLOW_VALUE}`;
 }
 
@@ -79,7 +94,10 @@ export function parseEmailConfirmationCallback(href: string): EmailConfirmationC
   const error = pick('error', hash, search);
   const errorDescription = pick('error_description', hash, search);
   const hasHashError = !hashRoute && Boolean(hash.get('error') || hash.get('error_code') || hash.get('error_description'));
-  const hasQueryError = Boolean(search.get('error_code')) || (isConfirmFlow && Boolean(error || errorDescription));
+  const hasQueryError =
+    Boolean(search.get('error_code'))
+    || Boolean(search.get('error') && search.get('error_description'))
+    || (isConfirmFlow && Boolean(error || errorDescription));
 
   if ((errorCode || error || errorDescription) && (hasHashError || hasQueryError)) {
     return {
@@ -94,12 +112,15 @@ export function parseEmailConfirmationCallback(href: string): EmailConfirmationC
   if (accessToken && refreshToken) {
     return { kind: 'implicit', accessToken, refreshToken };
   }
+  if (accessToken || refreshToken) {
+    return { kind: 'error', reason: 'invalid', code: 'incomplete_session' };
+  }
 
   const tokenHash = pick('token_hash', search, hash);
   if (tokenHash) {
     const resolvedType = type ?? (isConfirmFlow ? 'email' : null);
     if (!resolvedType || !ALLOWED_OTP_SET.has(resolvedType)) {
-      return { kind: 'none' };
+      return { kind: 'error', reason: 'invalid', code: 'invalid_type' };
     }
     return {
       kind: 'token_hash',
@@ -114,6 +135,10 @@ export function parseEmailConfirmationCallback(href: string): EmailConfirmationC
     && (isConfirmFlow || !hashRoute || hashRoute === '/' || hashRoute === '/auth-callback')
   ) {
     return { kind: 'pkce', code };
+  }
+
+  if (isConfirmFlow) {
+    return { kind: 'flow_without_payload' };
   }
 
   return { kind: 'none' };

@@ -1,6 +1,6 @@
 (function () {
   var hash = window.location.hash || '';
-  if (/^#\/(login|register|forgot-password)\/?(\?|$)/.test(hash)) {
+  if (/^#\/(login|register|forgot-password|update-password|auth-callback)\/?(\?|$)/.test(hash)) {
     document.documentElement.setAttribute('data-theme', 'barber');
     document.documentElement.setAttribute('data-mode', 'dark');
     return;

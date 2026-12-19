@@ -37,7 +37,7 @@ describe('Meta tracking', () => {
     });
     return { tracker, pixel, send, accept: () => { consent = true; }, reject: () => { consent = false; } };
   };
-  it.each(['/book/demo', '/queue/demo', '/queue-status/1', '/pro/demo', '/minha-area/demo', '/clube/demo', '/', '/agenda', '/clientes/1', '/onboarding-wizard', '/staff-onboarding', '/update-password', '/forgot-password'])('excludes %s', path => {
+  it.each(['/book/demo', '/queue/demo', '/queue-status/1', '/pro/demo', '/minha-area/demo', '/clube/demo', '/', '/agenda', '/clientes/1', '/onboarding-wizard', '/staff-onboarding', '/update-password', '/forgot-password', '/auth-callback'])('excludes %s', path => {
     expect(isMetaRoute(path, '', false)).toBe(false);
   });
   it.each(['/landing', '/login', '/register', '/termos', '/privacidade'])('includes public acquisition route %s', path => {
@@ -73,6 +73,7 @@ describe('Meta tracking', () => {
     expect(areMetaParamsSafe('type=barber')).toBe(true);
     expect(areMetaParamsSafe('?type=beauty&utm_id=1')).toBe(true);
     expect(areMetaParamsSafe('?type=signup')).toBe(false);
+    expect(areMetaParamsSafe('?fluxo=confirmar-email')).toBe(false);
   });
   it('builds fbc only from a safe fbclid', () => {
     expect(buildFbc('IwAR_click-1.2', 1700000000000)).toBe('fb.1.1700000000000.IwAR_click-1.2');

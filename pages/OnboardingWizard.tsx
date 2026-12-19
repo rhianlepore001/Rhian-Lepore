@@ -32,12 +32,19 @@ export const OnboardingWizard: React.FC = () => {
     const navigated = useRef(false);
     const [syncError, setSyncError] = useState<string | null>(null);
 
+    useEffect(() => {
+        if (authLoading || role !== 'staff') return;
+        if (navigated.current) return;
+        navigated.current = true;
+        navigate(tutorialCompleted ? '/' : '/staff-onboarding', { replace: true });
+    }, [authLoading, role, tutorialCompleted, navigate]);
+
     // Sai do wizard só quando o AuthContext (que o guard de rota usa) também diz "concluído".
     // Se o progresso está concluído mas o AuthContext não (perfil ainda sem a flag), sincroniza
     // UMA vez antes de navegar: nunca ping-pong wizard ↔ "/" (Safari derrubava o app com
     // "replaceState() more than 100 times").
     useEffect(() => {
-        if (authLoading || !completed) return;
+        if (authLoading || role === 'staff' || !completed) return;
         if (tutorialCompleted) {
             if (navigated.current) return;
             navigated.current = true;
@@ -49,7 +56,7 @@ export const OnboardingWizard: React.FC = () => {
         void markTutorialCompleted().then(({ error }) => {
             if (error) setSyncError('Não conseguimos concluir a configuração da sua conta.');
         });
-    }, [authLoading, completed, tutorialCompleted, markTutorialCompleted, navigate]);
+    }, [authLoading, role, completed, tutorialCompleted, markTutorialCompleted, navigate]);
 
     if (completed && syncError) {
         return (
@@ -69,7 +76,7 @@ export const OnboardingWizard: React.FC = () => {
         );
     }
 
-    if (loading || authLoading || completed) {
+    if (loading || authLoading || role === 'staff' || completed) {
         return (
             <div className={`min-h-screen ${colors.bg} flex items-center justify-center p-4`}>
                 <div className="text-center">

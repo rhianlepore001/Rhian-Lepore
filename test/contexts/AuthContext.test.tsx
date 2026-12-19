@@ -288,7 +288,10 @@ describe('AuthContext', () => {
         expect(profileWrites).toEqual([]);
         expect(supabase.rpc).toHaveBeenCalledWith('ensure_owner_profile');
         expect(supabase.auth.signUp).toHaveBeenCalledWith(expect.objectContaining({
-            options: { data: expect.objectContaining({ role: 'owner', business_name: 'Barbearia Teste', region: 'BR', type: 'barber', phone: '11999999999' }) },
+            options: expect.objectContaining({
+                emailRedirectTo: expect.stringContaining('/?fluxo=confirmar-email'),
+                data: expect.objectContaining({ role: 'owner', business_name: 'Barbearia Teste', region: 'BR', type: 'barber', phone: '11999999999' }),
+            }),
         }));
         expect(supabase.rpc).toHaveBeenCalledWith('upsert_onboarding_progress', {
             p_company_id: mockUser.id,
@@ -371,7 +374,7 @@ describe('AuthContext', () => {
         expect(supabase.rpc).not.toHaveBeenCalledWith('upsert_onboarding_progress', expect.anything());
     });
 
-    it('cadastro de dono com confirmação de e-mail ligada (sem sessão): não chama a RPC (o trigger cria o perfil)', async () => {
+    it('cadastro de dono com confirmação de e-mail ligada (sem sessão): não chama RPCs autenticadas nem hidrata estado', async () => {
         const mockUser = { id: 'owner-conf', email: 'c@example.com', identities: [{ id: 'i1' }] };
         (supabase.auth.getSession as any).mockResolvedValue({ data: { session: null }, error: null });
         (supabase.auth.signUp as any).mockResolvedValue({ data: { user: mockUser, session: null }, error: null });
@@ -379,12 +382,17 @@ describe('AuthContext', () => {
             select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
             single: vi.fn().mockResolvedValue({ data: null, error: null }),
         }));
-        (supabase.rpc as any).mockResolvedValue({ data: null, error: null });
+        (supabase.rpc as any).mockImplementation((name: string) =>
+            Promise.resolve({ data: null, error: { code: '42501', message: `permission denied for function ${name}` } }));
         const { result } = renderHook(() => useAuth(), { wrapper });
+        let registerResult: any;
         await act(async () => {
-            await result.current.register({ email: 'c@example.com', password: 'Password123!', fullName: 'C', businessName: 'B', userType: 'barber', region: 'BR', phone: '1' });
+            registerResult = await result.current.register({ email: 'c@example.com', password: 'Password123!', fullName: 'C', businessName: 'B', userType: 'barber', region: 'BR', phone: '1' });
         });
-        expect(supabase.rpc).not.toHaveBeenCalledWith('ensure_owner_profile');
+        expect(registerResult).toEqual({ error: null, requiresEmailConfirmation: true });
+        expect(supabase.rpc).not.toHaveBeenCalled();
+        expect(result.current.companyId).toBeNull();
+        expect(result.current.isAuthenticated).toBe(false);
     });
 
     it('login de dono órfão (sem profile): chama ensure_owner_profile e recarrega o perfil', async () => {
@@ -598,7 +606,7 @@ describe('AuthContext', () => {
 
         (supabase.auth.getSession as any).mockResolvedValue({ data: { session: null }, error: null });
         (supabase.auth.signUp as any).mockResolvedValue({
-            data: { user: mockUser },
+            data: { user: mockUser, session: { user: mockUser } },
             error: null,
         });
         (supabase.from as any).mockImplementation(() => ({
@@ -608,7 +616,10 @@ describe('AuthContext', () => {
             eq: vi.fn().mockReturnThis(),
             single: vi.fn().mockResolvedValue({ data: null, error: null }),
         }));
-        (supabase.rpc as any).mockResolvedValue({ data: null, error: null });
+        (supabase.rpc as any).mockImplementation((name: string) =>
+            Promise.resolve(name === 'ensure_owner_profile'
+                ? { data: { status: 'exists', role: 'owner' }, error: null }
+                : { data: null, error: null }));
 
         const { result } = renderHook(() => useAuth(), { wrapper });
 
@@ -1139,15 +1150,17 @@ describe('AuthContext', () => {
         expect(supabase.auth.signUp).toHaveBeenCalledWith({
             email: 'meta@example.com',
             password: 'Password123!',
-            options: {
+            options: expect.objectContaining({
+                emailRedirectTo: expect.stringContaining('/?fluxo=confirmar-email'),
                 data: expect.objectContaining({
                     full_name: 'Recepção Moderna',
                     role: 'staff',
                     company_id: 'owner-123',
                     member_id: 'member-1',
                     type: 'barber',
+                    birth_date: '1993-06-06',
                 }),
-            },
+            }),
         });
         expect(supabase.rpc).toHaveBeenCalledWith('complete_staff_invite', {
             p_company_id: 'owner-123',
@@ -1238,5 +1251,188 @@ describe('AuthContext', () => {
 
         expect(registerResult.error).toMatchObject({ code: 'user_already_exists' });
         expect(upsert).not.toHaveBeenCalled();
+        expect(supabase.rpc).not.toHaveBeenCalled();
+    });
+
+    it('convite staff com confirmação ligada (session: null) não chama signInWithPassword nem RPCs autenticadas', async () => {
+        (supabase.auth.getSession as any).mockResolvedValue({ data: { session: null }, error: null });
+        (supabase.auth.signUp as any).mockResolvedValue({
+            data: { user: { id: 'staff-unconfirmed', identities: [{ id: 'i1' }] }, session: null },
+            error: null,
+        });
+        (supabase.rpc as any).mockImplementation((name: string) =>
+            Promise.resolve({ data: null, error: { code: '42501', message: `permission denied for function ${name}` } }));
+
+        const { result } = renderHook(() => useAuth(), { wrapper });
+
+        let registerResult: any;
+        await act(async () => {
+            registerResult = await result.current.register({
+                email: 'staff.novo@example.com',
+                password: 'Password123!',
+                fullName: 'Colaborador Novo',
+                businessName: 'Moderna',
+                userType: 'barber',
+                region: 'BR',
+                phone: '',
+                companyId: 'owner-123',
+                teamMemberId: 'member-9',
+                inviteToken: INVITE_TOKEN,
+                birthDate: '1995-03-10',
+            });
+        });
+
+        expect(registerResult).toEqual({ error: null, requiresEmailConfirmation: true });
+        expect(supabase.auth.signInWithPassword).not.toHaveBeenCalled();
+        expect(supabase.rpc).not.toHaveBeenCalled();
+        expect(supabase.auth.signUp).toHaveBeenCalledWith(expect.objectContaining({
+            options: expect.objectContaining({
+                data: expect.objectContaining({ birth_date: '1995-03-10' }),
+            }),
+        }));
+    });
+
+    it('pós-confirmação de staff conclui vínculo com complete_staff_invite usando metadata antes de relink', async () => {
+        const mockUser = {
+            id: 'staff-confirmed',
+            email: 'staff.ok@example.com',
+            user_metadata: {
+                role: 'staff',
+                company_id: 'owner-123',
+                member_id: 'member-9',
+                invite_token: INVITE_TOKEN,
+                birth_date: '1995-03-10',
+            },
+        };
+        (supabase.auth.getSession as any).mockResolvedValue({ data: { session: { user: mockUser } }, error: null });
+        let staffBound = false;
+        (supabase.from as any).mockImplementation((table: string) => {
+            const query: any = {
+                select: vi.fn().mockReturnThis(),
+                eq: vi.fn().mockReturnThis(),
+                maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+                single: vi.fn().mockImplementation(() => {
+                    if (table === 'profiles' && query.eq.mock.calls.some((call: unknown[]) => call[1] === 'owner-123')) {
+                        return Promise.resolve(
+                            staffBound
+                                ? {
+                                    data: { subscription_status: 'active', trial_ends_at: null, user_type: 'barber', business_name: 'Moderna', region: 'BR' },
+                                    error: null,
+                                }
+                                : { data: null, error: { code: 'PGRST116', message: 'no rows (unbound_staff)' } },
+                        );
+                    }
+                    return Promise.resolve({
+                        data: { id: mockUser.id, role: 'staff', company_id: 'owner-123', user_type: 'barber', region: 'BR', tutorial_completed: false, full_name: 'Colaborador' },
+                        error: null,
+                    });
+                }),
+            };
+            return query;
+        });
+        (supabase.rpc as any).mockImplementation((name: string) => {
+            if (name === 'complete_staff_invite') {
+                staffBound = true;
+                return Promise.resolve({ data: 'member-9', error: null });
+            }
+            return Promise.resolve({ data: null, error: null });
+        });
+
+        const { result } = renderHook(() => useAuth(), { wrapper });
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        expect(supabase.rpc).toHaveBeenCalledWith('complete_staff_invite', {
+            p_company_id: 'owner-123',
+            p_member_id: 'member-9',
+            p_birth_date: '1995-03-10',
+            p_invite_token: INVITE_TOKEN,
+        });
+        expect(supabase.rpc).not.toHaveBeenCalledWith('relink_staff_if_unbound');
+        expect(result.current.teamMemberId).toBe('member-9');
+        expect(result.current.subscriptionStatus).toBe('active');
+        expect(result.current.businessName).toBe('Moderna');
+    });
+
+    it('pós-confirmação de dono envia atribuição pendente apenas quando onboarding não foi concluído', async () => {
+        localStorage.setItem('agendix:signup-attribution:v1', JSON.stringify({ v: 1, capturedAt: Date.now(), utm_source: 'meta', landing_path: '/register' }));
+        const mockUser = { id: 'owner-new-confirmed', email: 'owner.ok@example.com' };
+        (supabase.auth.getSession as any).mockResolvedValue({ data: { session: { user: mockUser } }, error: null });
+        (supabase.from as any).mockImplementation((table: string) => ({
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue(
+                table === 'profiles'
+                    ? { data: { id: mockUser.id, role: 'owner', company_id: mockUser.id, user_type: 'barber', region: 'BR', tutorial_completed: false }, error: null }
+                    : { data: null, error: { code: 'PGRST116', message: 'no rows' } },
+            ),
+        }));
+        (supabase.rpc as any).mockResolvedValue({ data: 'saved', error: null });
+
+        const { result } = renderHook(() => useAuth(), { wrapper });
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        expect(result.current.tutorialCompleted).toBe(false);
+        expect(supabase.rpc).toHaveBeenCalledWith('save_signup_attribution', expect.objectContaining({ p_utm_source: 'meta' }));
+        localStorage.removeItem('agendix:signup-attribution:v1');
+    });
+
+    it('dono com onboarding concluído não envia atribuição pendente do navegador', async () => {
+        localStorage.setItem('agendix:signup-attribution:v1', JSON.stringify({ v: 1, capturedAt: Date.now(), utm_source: 'meta', landing_path: '/register' }));
+        const mockUser = { id: 'owner-legacy', email: 'legacy@example.com' };
+        (supabase.auth.getSession as any).mockResolvedValue({ data: { session: { user: mockUser } }, error: null });
+        (supabase.from as any).mockImplementation((table: string) => ({
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue(
+                table === 'profiles'
+                    ? { data: { id: mockUser.id, role: 'owner', company_id: mockUser.id, user_type: 'barber', region: 'BR', tutorial_completed: true }, error: null }
+                    : { data: { is_completed: true }, error: null },
+            ),
+        }));
+        (supabase.rpc as any).mockResolvedValue({ data: 'saved', error: null });
+
+        const { result } = renderHook(() => useAuth(), { wrapper });
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        expect(supabase.rpc).not.toHaveBeenCalledWith('save_signup_attribution', expect.anything());
+        localStorage.removeItem('agendix:signup-attribution:v1');
+    });
+
+    it('login normaliza caixa e espaços do e-mail ao consultar check_login_rate_limit', async () => {
+        (supabase.rpc as any).mockResolvedValue({ data: true, error: null });
+        (supabase.auth.signInWithPassword as any).mockResolvedValue({ data: {}, error: null });
+        const { result } = renderHook(() => useAuth(), { wrapper });
+
+        await act(async () => {
+            await result.current.login('  MarioBrega@Gmail.COM ', 'Password123!');
+        });
+
+        expect(supabase.rpc).toHaveBeenCalledWith('check_login_rate_limit', {
+            p_email: 'mariobrega@gmail.com',
+        });
+    });
+
+    it('limpa drafts de formulário na troca de usuário sem SIGNED_OUT', async () => {
+        let authListener: ((event: string, session: unknown) => void) | undefined;
+        (supabase.auth.onAuthStateChange as any).mockImplementation((cb: (event: string, session: unknown) => void) => {
+            authListener = cb;
+            return { data: { subscription: { unsubscribe: vi.fn() } } };
+        });
+        (supabase.auth.getSession as any).mockResolvedValue({ data: { session: { user: { id: 'user-a', email: 'a@example.com' } } }, error: null });
+        (supabase.from as any).mockImplementation(() => ({
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: { id: 'user-a', role: 'owner', company_id: 'user-a', tutorial_completed: true }, error: null }),
+        }));
+        sessionStorage.setItem('agendix:draft:v1:user-a:test', JSON.stringify({ note: 'privado' }));
+
+        const { result } = renderHook(() => useAuth(), { wrapper });
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        act(() => {
+            authListener?.('SIGNED_IN', { user: { id: 'user-b', email: 'b@example.com' } });
+        });
+
+        expect(sessionStorage.getItem('agendix:draft:v1:user-a:test')).toBeNull();
     });
 });

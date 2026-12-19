@@ -19,6 +19,9 @@ vi.mock('@/contexts/AuthContext', () => ({
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
+    auth: {
+      resend: vi.fn().mockResolvedValue({ data: {}, error: null }),
+    },
     rpc: vi.fn().mockResolvedValue({
       data: {
         id: 'member-1',

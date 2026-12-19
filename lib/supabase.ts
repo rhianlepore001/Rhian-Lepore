@@ -1,9 +1,13 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { captureRecoveryCallback } from '../utils/authRecoveryLink';
+import { captureEmailConfirmationCallback } from '../utils/authConfirmationLink';
 import { isDemoMode } from './demo/mode';
 import { createDemoClient } from './demo/client';
 
-if (!isDemoMode()) captureRecoveryCallback();
+if (!isDemoMode()) {
+    const recovery = captureRecoveryCallback();
+    if (recovery.kind === 'none') captureEmailConfirmationCallback();
+}
 
 let realClient: SupabaseClient | undefined;
 let demoClient: ReturnType<typeof createDemoClient> | undefined;

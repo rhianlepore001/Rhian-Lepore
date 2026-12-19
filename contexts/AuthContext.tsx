@@ -14,6 +14,7 @@ import { isEmailTakenError } from '../utils/mapError';
 import { classifySignupError, signupError } from '../utils/signupErrors';
 import { splitFullName } from '../lib/metaMatching';
 import { changeProfilePassword, type ProfilePasswords, type ProfilePasswordVerification } from '../services/profilePassword';
+import { buildEmailConfirmRedirectUrl } from '../utils/authConfirmationLink';
 
 export type UserType = 'barber' | 'beauty';
 export type Region = 'BR' | 'PT';
@@ -54,7 +55,7 @@ interface AuthContextType {
     teamMemberId?: string;
     inviteToken?: string;
     birthDate?: string;
-  }) => Promise<{ error: any }>;
+  }) => Promise<{ error: any; requiresEmailConfirmation?: boolean }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -81,8 +82,9 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
   });
   const [loading, setLoading] = useState(true);
 
-  const fetchProfileData = async (userId: string, allowEnsure = true): Promise<void> => {
+  const fetchProfileData = async (userId: string, allowEnsure = true, sessionUser?: User | null): Promise<void> => {
     try {
+      const meta = sessionUser?.user_metadata as Record<string, unknown> | undefined;
       const { data: profile, error } = await supabase
         .from('profiles')
         .select('*')
@@ -92,15 +94,34 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
       if (error && error.code !== 'PGRST116') throw error;
 
       // Dono logado sem perfil (conta órfã de um cadastro que falhou no meio): o banco cria o
-      // perfil de dono e o business_settings a partir do metadata do cadastro. Nunca para
-      // convite/colaborador (a RPC devolve skipped_staff). Uma tentativa por carga.
+      // perfil de dono e o business_settings a partir do metadata do cadastro. Para convite de
+      // colaborador com token na metadata, conclui o vínculo antes do fallback de dono.
       if (!profile && allowEnsure) {
+        if (
+          meta?.role === 'staff'
+          && typeof meta.company_id === 'string'
+          && typeof meta.member_id === 'string'
+          && typeof meta.invite_token === 'string'
+        ) {
+          const validBirthDate = typeof meta.birth_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(meta.birth_date)
+            ? meta.birth_date
+            : null;
+          const { error: claimErr } = await supabase.rpc('complete_staff_invite', {
+            p_company_id: meta.company_id,
+            p_member_id: meta.member_id,
+            p_birth_date: validBirthDate,
+            p_invite_token: meta.invite_token,
+          });
+          if (!claimErr) {
+            return fetchProfileData(userId, false, sessionUser);
+          }
+        }
         const ensured = await supabase.rpc('ensure_owner_profile');
         const status = (ensured?.data as { status?: string } | null)?.status;
         if (ensured?.error) {
           console.error('Error ensuring owner profile:', ensured.error);
         } else if (status === 'created' || status === 'exists') {
-          return fetchProfileData(userId, false);
+          return fetchProfileData(userId, false, sessionUser);
         }
       }
 
@@ -119,9 +140,43 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
         setCompanyId(profile.company_id || userId);
         setAiosEnabled(profile.aios_enabled ?? false);
 
-        // Se for staff, herda o plano de assinatura do dono
+        // Se for staff, vincula primeiro (evita bloqueio pela policy RESTRICTIVE
+        // require_bound_staff_to_read_peer_profiles antes do primeiro vínculo) e depois
+        // herda o plano de assinatura, tema, nome e região do dono.
         if (isStaffAccount && profile.company_id) {
           setTutorialCompleted(profile.tutorial_completed ?? false);
+
+          // Busca o ID do registro de profissional vinculado ao staff
+          const { data: teamMember } = await supabase
+            .from('team_members')
+            .select('id')
+            .eq('staff_user_id', userId)
+            .eq('user_id', profile.company_id)
+            .maybeSingle();
+
+          if (currentUserIdRef.current !== userId) return;
+          let resolvedMemberId = teamMember?.id || null;
+          if (!resolvedMemberId && typeof meta?.member_id === 'string' && typeof meta?.invite_token === 'string') {
+            const validBirthDate = typeof meta.birth_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(meta.birth_date)
+              ? meta.birth_date
+              : null;
+            const { data: claimedId, error: claimError } = await supabase.rpc('complete_staff_invite', {
+              p_company_id: profile.company_id,
+              p_member_id: meta.member_id,
+              p_birth_date: validBirthDate,
+              p_invite_token: meta.invite_token,
+            });
+            if (!claimError && claimedId) {
+              resolvedMemberId = claimedId;
+            }
+          }
+          if (currentUserIdRef.current !== userId) return;
+          if (!resolvedMemberId) {
+            const { data: relinked } = await supabase.rpc('relink_staff_if_unbound');
+            resolvedMemberId = relinked || null;
+          }
+          if (currentUserIdRef.current !== userId) return;
+          setTeamMemberId(resolvedMemberId);
 
           const { data: ownerProfile } = await supabase
             .from('profiles')
@@ -143,23 +198,6 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
             setSubscriptionStatus('canceled');
             setTrialEndsAt(null);
           }
-
-          // Busca o ID do registro de profissional vinculado ao staff
-          const { data: teamMember } = await supabase
-            .from('team_members')
-            .select('id')
-            .eq('staff_user_id', userId)
-            .eq('user_id', profile.company_id)
-            .maybeSingle();
-
-          if (currentUserIdRef.current !== userId) return;
-          let resolvedMemberId = teamMember?.id || null;
-          if (!resolvedMemberId) {
-            const { data: relinked } = await supabase.rpc('relink_staff_if_unbound');
-            resolvedMemberId = relinked || null;
-          }
-          if (currentUserIdRef.current !== userId) return;
-          setTeamMemberId(resolvedMemberId);
         } else {
           const { data: onboardingProgress, error: onboardingError } = await supabase
             .from('onboarding_progress')
@@ -172,10 +210,14 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
             console.error('Error fetching onboarding progress:', onboardingError);
           }
 
-          setTutorialCompleted(onboardingProgress?.is_completed ?? profile.tutorial_completed ?? false);
+          const isOnboardingCompleted = onboardingProgress?.is_completed ?? profile.tutorial_completed ?? false;
+          setTutorialCompleted(isOnboardingCompleted);
           setSubscriptionStatus((profile.subscription_status as any) || 'trial');
           setTrialEndsAt(profile.trial_ends_at || null);
           setTeamMemberId(null);
+          if (!isOnboardingCompleted) {
+            void saveSignupAttribution(supabase);
+          }
         }
       }
     } catch (error) {
@@ -197,7 +239,7 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
           // Boot frio: sem isso, isDev fica false até um evento de auth
           // posterior (e as telas devOnly somem após refresh).
           setIsDev(resolveIsDev(session.user.email));
-          await fetchProfileData(session.user.id);
+          await fetchProfileData(session.user.id, true, session.user);
         } else {
           setIsDev(false);
         }
@@ -214,12 +256,13 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       handledAuthEvent = true;
+      const previousUserId = currentUserIdRef.current;
       const nextUserId = session?.user.id ?? null;
-      const sameUser = nextUserId === currentUserIdRef.current;
+      const sameUser = nextUserId === previousUserId;
       currentUserIdRef.current = nextUserId;
       if (!sameUser || event === 'SIGNED_OUT') queryClient.clear();
       setSession(session);
-      if (event === 'SIGNED_OUT') clearAllFormDrafts();
+      if (event === 'SIGNED_OUT' || (previousUserId !== null && !sameUser)) clearAllFormDrafts();
       if (sameUser && session && event !== 'USER_UPDATED' && event !== 'PASSWORD_RECOVERY') return;
 
       if (event === 'PASSWORD_RECOVERY') {
@@ -233,7 +276,7 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
         // supabase-js segura um lock neste callback; queries no mesmo tick travam o signUp.
         setTimeout(() => {
           if (currentUserIdRef.current !== session.user.id) return;
-          fetchProfileData(session.user.id).then(() => {
+          fetchProfileData(session.user.id, true, session.user).then(() => {
             if (currentUserIdRef.current === session.user.id) setLoading(false);
           });
         }, 0);
@@ -261,7 +304,7 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
   const login = async (email: string, password: string) => {
     // 1. Check Rate Limit (Anti-brute force)
     try {
-      const { data: allowed } = await supabase.rpc('check_login_rate_limit', { p_email: email });
+      const { data: allowed } = await supabase.rpc('check_login_rate_limit', { p_email: email.trim().toLowerCase() });
       if (allowed === false) {
         return { error: { message: 'Muitas tentativas de login. Por segurança, aguarde 1 minuto.' } };
       }
@@ -388,6 +431,7 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
         email: data.email,
         password: data.password,
         options: {
+          emailRedirectTo: typeof window !== 'undefined' ? buildEmailConfirmRedirectUrl(window.location.origin) : undefined,
           data: {
             full_name: data.fullName,
             business_name: data.businessName,
@@ -398,6 +442,7 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
             company_id: data.companyId || undefined,
             member_id: data.teamMemberId || undefined,
             invite_token: data.inviteToken || undefined,
+            ...(data.birthDate ? { birth_date: data.birthDate } : {}),
           }
         }
       };
@@ -506,15 +551,13 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
       if (authData.user) {
         const resolvedCompanyId = data.companyId || authData.user.id;
 
-        if (isStaffInvite && !authData.session) {
-          const { error: signInError } = await supabase.auth.signInWithPassword({
-            email: data.email,
-            password: data.password,
-          });
-          if (signInError) return { error: signInError };
-        }
-
         if (isStaffInvite) {
+          if (!authData.session) {
+            // Com confirmação de e-mail ativa, o signUp retorna session: null.
+            // Não tenta signInWithPassword nem chama complete_staff_invite sem sessão;
+            // o vínculo ocorre após o colaborador confirmar o e-mail e autenticar.
+            return { error: null, requiresEmailConfirmation: true };
+          }
           const { data: claimedId, error: claimError } = await claimInvite();
           // Sessão fica ativa: o próximo toque em "Criar minha conta" só refaz o vínculo.
           if (claimError) return { error: claimError };
@@ -532,23 +575,31 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
           ...splitFullName(data.fullName),
           country: data.region.toLowerCase(),
         };
-        if (trackingContext && (authData.user.identities?.length ?? 0) > 0) {
+        const isConfirmedNewIdentity = Boolean(trackingContext && (authData.user.identities?.length ?? 0) > 0);
+        if (isConfirmedNewIdentity && trackingContext) {
           metaTracker.lead(trackingContext, metaIdentity);
+        }
+
+        // Sem sessão (confirmação de e-mail ligada): não hidrata estado nem chama RPCs
+        // autenticadas (upsert_onboarding_progress exige authenticated — evita 42501).
+        if (!authData.session) {
+          if (isConfirmedNewIdentity && trackingContext) {
+            metaTracker.completeRegistration(trackingContext, metaIdentity);
+          }
+          return { error: null, requiresEmailConfirmation: true };
         }
 
         // Perfil de dono: criado pelo banco (trigger handle_new_user no signUp e, se faltar,
         // ensure_owner_profile — idempotente, só para o próprio usuário). O cliente não tem
         // INSERT em profiles (42501): o upsert direto deixava a conta órfã.
-        if (authData.session) {
-          const ensured = await supabase.rpc('ensure_owner_profile');
-          if (ensured?.error) return { error: ensured.error };
-          const status = (ensured?.data as { status?: string } | null)?.status;
-          if (status === 'skipped_staff') {
-            return { error: { code: 'owner_profile_skipped', message: 'Não foi possível concluir o cadastro deste e-mail como dono.' } };
-          }
-          // Origem do cadastro (UTMs, site de origem...). Melhor esforço: nunca bloqueia o cadastro.
-          await saveSignupAttribution(supabase);
+        const ensured = await supabase.rpc('ensure_owner_profile');
+        if (ensured?.error) return { error: ensured.error };
+        const status = (ensured?.data as { status?: string } | null)?.status;
+        if (status === 'skipped_staff') {
+          return { error: { code: 'owner_profile_skipped', message: 'Não foi possível concluir o cadastro deste e-mail como dono.' } };
         }
+        // Origem do cadastro (UTMs, site de origem...). Melhor esforço: nunca bloqueia o cadastro.
+        await saveSignupAttribution(supabase);
 
         setCompanyId(resolvedCompanyId);
         setRole('owner');
@@ -567,7 +618,7 @@ const RealAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children })
 
         if (onboardingError) return { error: onboardingError };
 
-        if (trackingContext && (authData.user.identities?.length ?? 0) > 0) {
+        if (isConfirmedNewIdentity && trackingContext) {
           metaTracker.completeRegistration(trackingContext, metaIdentity);
         }
       }

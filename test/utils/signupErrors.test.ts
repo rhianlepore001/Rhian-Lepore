@@ -30,6 +30,7 @@ describe('mapSignupError', () => {
     // Erros codificados pelo AuthContext.register
     [signupError('invite_email_wrong_password'), 'invite_email_wrong_password'],
     [signupError('invite_email_not_confirmed'), 'invite_email_not_confirmed'],
+    [{ code: 'email_not_confirmed', status: 400, message: 'Email not confirmed' }, 'email_not_confirmed'],
     [{ code: 'invalid_invite', message: 'Convite inválido. Peça ao gestor um link atualizado.' }, 'invalid_invite'],
   ])('%o → %s', (error, code) => {
     const view = mapSignupError(error);

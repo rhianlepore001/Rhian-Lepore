@@ -1,5 +1,5 @@
 const ROUTE_CATEGORIES = new Set([
-    'agenda', 'book', 'clientes', 'clube', 'configuracoes', 'demo', 'demo-preview',
+    'agenda', 'auth-callback', 'book', 'clientes', 'clube', 'configuracoes', 'demo', 'demo-preview',
     'fila', 'financeiro', 'forgot-password', 'insights', 'landing', 'login',
     'meus-insights', 'minha-area', 'onboarding', 'onboarding-wizard', 'pro',
     'produtos', 'queue', 'queue-status', 'register', 'resultados-por-hora',

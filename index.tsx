@@ -1,3 +1,5 @@
+import { isAuthCallbackLocation } from './utils/authBootGuard';
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Could not find root element to mount to');
@@ -20,13 +22,13 @@ const hasSavedSession = () => {
 };
 
 const isGuestRoot = () => {
-  if (hasSavedSession()) return false;
+  if (hasSavedSession() || isAuthCallbackLocation(window.location)) return false;
   const hash = window.location.hash;
   return !hash || hash === '#' || hash === '#/' || hash.startsWith('#/?');
 };
 
 const isLandingEntry = () => {
-  if (isSiteEntry()) return false;
+  if (isSiteEntry() || isAuthCallbackLocation(window.location)) return false;
   return isGuestRoot() || window.location.hash.startsWith('#/landing');
 };
 

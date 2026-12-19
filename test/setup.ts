@@ -17,6 +17,10 @@ const mockSupabaseClient = {
         signInWithPassword: vi.fn(),
         signUp: vi.fn(),
         signOut: vi.fn(),
+        resend: vi.fn(() => Promise.resolve({ data: {}, error: null })),
+        setSession: vi.fn(() => Promise.resolve({ data: { session: null, user: null }, error: null })),
+        exchangeCodeForSession: vi.fn(() => Promise.resolve({ data: { session: null, user: null }, error: null })),
+        verifyOtp: vi.fn(() => Promise.resolve({ data: { session: null, user: null }, error: null })),
         onAuthStateChange: vi.fn(() => ({
             data: { subscription: { unsubscribe: vi.fn() } },
         })),

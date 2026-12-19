@@ -49,8 +49,12 @@
         return false;
       }
       var hash = location.hash;
-      var guestRoot = !hasSavedSession() && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
-      var landing = guestRoot || hash.indexOf('#/landing') === 0 || location.pathname === '/landing';
+      var search = location.search || '';
+      var authCallback = /(?:^|[?&])(?:code|token_hash|fluxo|error_code)=/i.test(search)
+        || /(?:^|[?&])type=(?:signup|recovery|invite|magiclink|email|email_change)(?:&|$)/i.test(search)
+        || /^#(?:access_token|refresh_token|code|token_hash|error|error_code)=/i.test(hash);
+      var guestRoot = !hasSavedSession() && !authCallback && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
+      var landing = !authCallback && (guestRoot || hash.indexOf('#/landing') === 0 || location.pathname === '/landing');
       var root = document.documentElement;
       if (!landing) {
         root.setAttribute('data-app', '');
@@ -956,7 +960,11 @@
         return false;
       }
       var hash = location.hash;
-      var guestRoot = !hasSavedSession() && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
+      var search = location.search || '';
+      var authCallback = /(?:^|[?&])(?:code|token_hash|fluxo|error_code)=/i.test(search)
+        || /(?:^|[?&])type=(?:signup|recovery|invite|magiclink|email|email_change)(?:&|$)/i.test(search)
+        || /^#(?:access_token|refresh_token|code|token_hash|error|error_code)=/i.test(hash);
+      var guestRoot = !hasSavedSession() && !authCallback && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
       if (guestRoot && location.pathname.indexOf('/s/') !== 0) {
         var query = hash.indexOf('#/?') === 0 ? hash.slice(2) : '';
         history.replaceState(history.state, '', location.pathname + location.search + '#/landing' + query);

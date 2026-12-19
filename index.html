@@ -51,8 +51,9 @@
       var hash = location.hash;
       var search = location.search || '';
       var authCallback = /(?:^|[?&])(?:code|token_hash|fluxo|error_code)=/i.test(search)
+        || (/(?:^|[?&])error=/i.test(search) && /(?:^|[?&])error_description=/i.test(search))
         || /(?:^|[?&])type=(?:signup|recovery|invite|magiclink|email|email_change)(?:&|$)/i.test(search)
-        || /^#(?:access_token|refresh_token|code|token_hash|error|error_code)=/i.test(hash);
+        || (!/^#\//.test(hash) && /(?:^#|&)(?:access_token|refresh_token|code|token_hash|error|error_code)=/i.test(hash));
       var guestRoot = !hasSavedSession() && !authCallback && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
       var landing = !authCallback && (guestRoot || hash.indexOf('#/landing') === 0 || location.pathname === '/landing');
       var root = document.documentElement;
@@ -962,8 +963,9 @@
       var hash = location.hash;
       var search = location.search || '';
       var authCallback = /(?:^|[?&])(?:code|token_hash|fluxo|error_code)=/i.test(search)
+        || (/(?:^|[?&])error=/i.test(search) && /(?:^|[?&])error_description=/i.test(search))
         || /(?:^|[?&])type=(?:signup|recovery|invite|magiclink|email|email_change)(?:&|$)/i.test(search)
-        || /^#(?:access_token|refresh_token|code|token_hash|error|error_code)=/i.test(hash);
+        || (!/^#\//.test(hash) && /(?:^#|&)(?:access_token|refresh_token|code|token_hash|error|error_code)=/i.test(hash));
       var guestRoot = !hasSavedSession() && !authCallback && (!hash || hash === '#' || hash === '#/' || hash.indexOf('#/?') === 0);
       if (guestRoot && location.pathname.indexOf('/s/') !== 0) {
         var query = hash.indexOf('#/?') === 0 ? hash.slice(2) : '';

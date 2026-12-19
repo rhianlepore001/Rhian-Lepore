@@ -1,4 +1,12 @@
 import { isAuthCallbackLocation } from './utils/authBootGuard';
+import { isDemoMode } from './lib/demo/mode';
+import { captureRecoveryCallback } from './utils/authRecoveryLink';
+import { captureEmailConfirmationCallback } from './utils/authConfirmationLink';
+
+if (!isDemoMode()) {
+  const recovery = captureRecoveryCallback();
+  if (recovery.kind === 'none') captureEmailConfirmationCallback();
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

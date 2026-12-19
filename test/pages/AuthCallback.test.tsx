@@ -19,6 +19,8 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => authState,
 }));
 
+const CONFIRMED_AT = '2026-12-19T14:30:00Z';
+
 function renderCallback() {
   return render(
     <React.StrictMode>
@@ -46,17 +48,20 @@ describe('AuthCallback page', () => {
     authState.tutorialCompleted = false;
   });
 
-  it('em StrictMode consome callback 1x e espera user.id coincidir no AuthContext antes de navegar', async () => {
+  it('em StrictMode consome callback 1x, espera user.id coincidir e navega ao clicar em Continuar configuração', async () => {
     __setPendingEmailConfirmationCallback({ kind: 'implicit', accessToken: 'a1', refreshToken: 'r1' });
     vi.mocked(supabase.auth.setSession).mockResolvedValue({
-      data: { session: { user: { id: 'owner-new' } } as any, user: { id: 'owner-new' } as any },
+      data: {
+        session: { user: { id: 'owner-new', email_confirmed_at: CONFIRMED_AT } } as any,
+        user: { id: 'owner-new', email_confirmed_at: CONFIRMED_AT } as any,
+      },
       error: null,
     });
 
     const { rerender } = renderCallback();
     await waitFor(() => expect(supabase.auth.setSession).toHaveBeenCalledTimes(1));
 
-    // Ainda com sessão antiga de outro usuário → não pode navegar.
+    // Ainda com sessão antiga de outro usuário → não pode exibir sucesso nem navegar.
     authState.isAuthenticated = true;
     authState.loading = false;
     authState.user = { id: 'other-user' };
@@ -70,6 +75,7 @@ describe('AuthCallback page', () => {
         </MemoryRouter>
       </React.StrictMode>,
     );
+    expect(screen.queryByRole('heading', { name: 'E-mail confirmado' })).not.toBeInTheDocument();
     expect(screen.queryByText('WIZARD DONO')).not.toBeInTheDocument();
 
     authState.user = { id: 'owner-new' };
@@ -83,7 +89,73 @@ describe('AuthCallback page', () => {
         </MemoryRouter>
       </React.StrictMode>,
     );
+    expect(await screen.findByRole('heading', { name: 'E-mail confirmado' })).toBeInTheDocument();
+    expect(screen.queryByText('WIZARD DONO')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId('auth-callback-continue'));
     expect(await screen.findByText('WIZARD DONO')).toBeInTheDocument();
+  });
+
+  it('quando tutorialCompleted=true exibe Ir para o painel e navega para /', async () => {
+    __setPendingEmailConfirmationCallback({ kind: 'implicit', accessToken: 'a1', refreshToken: 'r1' });
+    vi.mocked(supabase.auth.setSession).mockResolvedValue({
+      data: {
+        session: { user: { id: 'owner-done', email_confirmed_at: CONFIRMED_AT } } as any,
+        user: { id: 'owner-done', email_confirmed_at: CONFIRMED_AT } as any,
+      },
+      error: null,
+    });
+    authState.isAuthenticated = true;
+    authState.loading = false;
+    authState.user = { id: 'owner-done' };
+    authState.tutorialCompleted = true;
+
+    renderCallback();
+
+    expect(await screen.findByRole('heading', { name: 'E-mail confirmado' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ir para o painel' }));
+    expect(await screen.findByText('DASHBOARD')).toBeInTheDocument();
+  });
+
+  it('quando staff com onboarding pendente clica em Continuar configuração vai para /staff-onboarding', async () => {
+    __setPendingEmailConfirmationCallback({ kind: 'implicit', accessToken: 'a1', refreshToken: 'r1' });
+    vi.mocked(supabase.auth.setSession).mockResolvedValue({
+      data: {
+        session: { user: { id: 'staff-new', email_confirmed_at: CONFIRMED_AT } } as any,
+        user: { id: 'staff-new', email_confirmed_at: CONFIRMED_AT } as any,
+      },
+      error: null,
+    });
+    authState.isAuthenticated = true;
+    authState.loading = false;
+    authState.user = { id: 'staff-new' };
+    authState.role = 'staff';
+    authState.tutorialCompleted = false;
+
+    renderCallback();
+
+    expect(await screen.findByRole('heading', { name: 'E-mail confirmado' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar configuração' }));
+    expect(await screen.findByText('WIZARD STAFF')).toBeInTheDocument();
+  });
+
+  it('em flow_without_payload não declara sucesso, oferece login e mantém reenvio recolhido até abrir', async () => {
+    __setPendingEmailConfirmationCallback({ kind: 'flow_without_payload' });
+
+    renderCallback();
+
+    expect(await screen.findByRole('heading', { name: 'Entre para continuar' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'E-mail confirmado' })).not.toBeInTheDocument();
+    const toggle = screen.getByTestId('auth-callback-resend-toggle');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('auth-callback-resend')).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('auth-callback-resend')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId('auth-callback-login'));
+    expect(await screen.findByText('TELA LOGIN')).toBeInTheDocument();
   });
 
   it('exibe erro amigável quando link expirou e permite reenviar confirmação com cooldown', async () => {

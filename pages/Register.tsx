@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import { Check, Eye, EyeOff } from 'lucide-react';
+import { Check, Eye, EyeOff, Scissors, Sparkles } from 'lucide-react';
 import { useAuth, UserType, Region } from '../contexts/AuthContext';
-import { useBrutalTheme, ThemeVariant } from '../hooks/useBrutalTheme';
+import { useBrutalTheme } from '../hooks/useBrutalTheme';
 import { useScrollToError } from '../hooks/useScrollToError';
 import { PhoneInput } from '../components/PhoneInput';
 import { passwordPolicyError } from '../utils/passwordPolicy';
@@ -18,6 +18,8 @@ import {
   reportUnexpectedSignupError,
   type SignupErrorAction,
 } from '../utils/signupErrors';
+import { useAccessHeading } from '../hooks/useAccessHeading';
+import '../styles/access.css';
 import { getBusinessCopy } from '../utils/businessCopy';
 
 // Convite de colaborador: token de 256 bits em hex (staff_invites.token).
@@ -37,8 +39,11 @@ export const Register: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const typeFromUrl = searchParams.get('type');
-  const validType: UserType = typeFromUrl === 'beauty' ? 'beauty' : 'barber';
-  const [userType, setUserType] = useState<UserType>(validType);
+  const validType = typeFromUrl === 'beauty' || typeFromUrl === 'barber' ? typeFromUrl : null;
+  const [segment, setSegment] = useState<UserType | null>(validType);
+  const userType = segment ?? 'barber';
+  const heading = useAccessHeading();
+  const [missingSegment, setMissingSegment] = useState(false);
   const [region, setRegion] = useState<Region>('BR');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,21 +62,12 @@ export const Register: React.FC = () => {
   const inviteTokenParam = searchParams.get('invite')?.trim().toLowerCase() ?? '';
   const inviteTokenFromUrl = INVITE_TOKEN_RE.test(inviteTokenParam) ? inviteTokenParam : null;
   const isInvitedStaff = !!companyIdFromUrl;
-  const { isBeauty, colors, accent, font, radius, classes } = useBrutalTheme({ override: userType as ThemeVariant });
+  const { isBeauty, colors, accent, classes } = useBrutalTheme({ override: userType });
   const copy = getBusinessCopy(userType);
-  const barberCopy = getBusinessCopy('barber');
-  const beautyCopy = getBusinessCopy('beauty');
   const [ownerBusinessName, setOwnerBusinessName] = useState<string>('');
   const [memberRole, setMemberRole] = useState<string>('');
-  const formError = error || (inviteStale ? null : inviteError);
+  const formError = error || (missingSegment ? 'Escolha Barbearia ou Salão de beleza para continuar.' : null) || (inviteStale ? null : inviteError);
   const errorRef = useScrollToError(formError);
-
-  useEffect(() => {
-    const typeFromUrl = searchParams.get('type') as UserType;
-    if (typeFromUrl && (typeFromUrl === 'barber' || typeFromUrl === 'beauty')) {
-      setUserType(typeFromUrl);
-    }
-  }, [searchParams]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', userType);
@@ -127,7 +123,7 @@ export const Register: React.FC = () => {
         setNameLocked(true);
         setMemberRole(String(row.role || ''));
         if (row.user_type === 'barber' || row.user_type === 'beauty') {
-          setUserType(row.user_type as UserType);
+          setSegment(row.user_type as UserType);
         }
         if (row.business_name) setOwnerBusinessName(row.business_name);
         setInviteLoading(false);
@@ -140,7 +136,7 @@ export const Register: React.FC = () => {
       if (cancelled) return;
       const row = Array.isArray(data) ? data[0] : data;
       if (row?.user_type === 'barber' || row?.user_type === 'beauty') {
-        setUserType(row.user_type as UserType);
+        setSegment(row.user_type as UserType);
       }
       if (row?.business_name) setOwnerBusinessName(row.business_name);
       setInviteError(
@@ -215,6 +211,11 @@ export const Register: React.FC = () => {
     setErrorAction(null);
 
     try {
+      if (!isInvitedStaff && !segment) {
+        setMissingSegment(true);
+        return;
+      }
+
       if (isInvitedStaff && nameLocked && !fullName.trim()) {
         setError('Nome do profissional não encontrado no convite.');
         return;
@@ -278,36 +279,22 @@ export const Register: React.FC = () => {
     </Link>
   ) : null;
 
-  const regionBtnClass = (active: boolean) =>
-    `flex-1 py-3 text-xs font-semibold ${radius.input} transition-all border cursor-pointer ${active
-      ? `${accent.bgDim} ${accent.border} ${accent.text}`
-      : `bg-[var(--color-card-hover)] border-[var(--color-text)]/8 text-[var(--color-text-muted)] hover:border-[var(--color-text)]/15 hover:text-[var(--color-text-muted)]`
-    }`;
-
-  const segmentBtnClass = (active: boolean) =>
-    `flex items-center gap-3 px-5 py-4 ${radius.card} transition-all border cursor-pointer ${active
-      ? `${accent.bgDim} ${accent.border} ${accent.text}`
-      : `bg-[var(--color-card-hover)] border-[var(--color-text)]/8 text-[var(--color-text-muted)] hover:border-[var(--color-text)]/15 hover:text-[var(--color-text-muted)]`
-    }`;
-
   // ─── STAFF CONVIDADO ──────────────────────────────────────────────────────
   if (isInvitedStaff) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-theme-bg">
-        <div className={`absolute bottom-0 left-0 w-[400px] h-[400px] bg-theme-accent/[0.04] rounded-full blur-[120px] pointer-events-none`} />
-
-        <div className="w-full max-w-md relative z-10">
+      <div className="access-page relative">
+        <div className="w-full min-w-0 max-w-md relative z-10">
           <div className="relative bg-[var(--color-card)] rounded-2xl border border-[var(--color-border)] shadow-[var(--elevation-3)] overflow-hidden">
 
             <div className="h-[2px] w-full bg-theme-accent/40" />
 
-            <div className="p-8 space-y-6">
+            <div className="p-5 sm:p-8 space-y-6">
               <div>
                 <AgendiXLogo size={28} isBeauty={isBeauty} showText={true} />
-                <h1 className="font-heading text-2xl uppercase text-[var(--color-text)] tracking-tight mt-5">
+                <h1 ref={heading} tabIndex={-1} className="mt-5">
                   Bem-vindo à equipe
                 </h1>
-                <p className={`text-xs font-mono uppercase tracking-[0.1em] mt-1.5 ${accent.text}/60`}>
+                <p className="text-sm text-[var(--color-text-secondary)] mt-1.5">
                   {ownerBusinessName
                     ? `Finalize seu acesso · ${ownerBusinessName}`
                     : 'Finalize seu acesso para entrar na equipe'}
@@ -405,7 +392,7 @@ export const Register: React.FC = () => {
                 <div>
                   <Input
                       id="staff-password"
-                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password" type={showPassword ? 'text' : 'password'}
                       label="Senha"
                       required
                       value={password}
@@ -424,7 +411,7 @@ export const Register: React.FC = () => {
 
                 <Input
                     id="staff-confirm"
-                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password" type={showConfirmPassword ? 'text' : 'password'}
                     label="Confirmar senha"
                     required
                     value={confirmPassword}
@@ -444,9 +431,9 @@ export const Register: React.FC = () => {
                     </Button>
                 </div>
 
-                <p className="text-center pt-5 border-t border-[var(--color-border)] font-mono text-xs text-[var(--color-text-muted)] uppercase tracking-wider">
+                <p className="text-center pt-5 border-t border-[var(--color-border)] text-sm text-[var(--color-text-secondary)]">
                   Já tem conta?{' '}
-                  <Link to="/login" className={`inline-flex min-h-[44px] items-center px-1 font-bold transition-colors ${accent.text}/70 hover:text-theme-accent`}>
+                  <Link to="/login" className="access-link">
                     Fazer login
                   </Link>
                 </p>
@@ -455,41 +442,25 @@ export const Register: React.FC = () => {
             </div>
           </div>
 
-          <p className="text-center mt-6 font-mono text-xs text-[var(--color-text)]/30 uppercase tracking-[0.1em]">AgendiX · v2.0</p>
         </div>
       </div>
     );
   }
 
   // ─── REGISTRO COMPLETO ────────────────────────────────────────────────────
-  const subtitle = copy.registerSubtitle;
-
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 py-10 relative overflow-hidden bg-theme-bg">
-      {isBeauty
-        ? <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-theme-accent/[0.05] rounded-full blur-[120px] pointer-events-none" />
-        : <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-theme-accent/[0.04] rounded-full blur-[120px] pointer-events-none" />
-      }
-
-      <div className="w-full max-w-2xl relative z-10">
-        <div className={`relative overflow-hidden ${isBeauty
-            ? 'rounded-3xl border border-[var(--color-border)] shadow-[var(--elevation-3)]'
-            : 'rounded-2xl border border-[var(--color-border)] shadow-[var(--elevation-3)]'
-          }`}>
-          <div className={`h-[2px] w-full bg-theme-accent/40`} />
-
-          {/* Header */}
-          <div className={`px-8 py-6 border-b border-[var(--color-border)] ${isBeauty ? 'bg-[var(--color-card)]/90 backdrop-blur-xl' : 'bg-[var(--color-card)]'}`}>
-            <h1 className="font-heading text-2xl text-[var(--color-text)] uppercase tracking-tight">Crie sua conta</h1>
-            <p className={`font-mono text-xs uppercase tracking-[0.1em] mt-1.5 ${accent.text}/60`}>
-              {subtitle}
+    <main className="access-page" aria-labelledby="register-title">
+      <div className="w-full min-w-0 max-w-2xl">
+        <div className="access-signup">
+          <div className="mb-5">
+            <h1 id="register-title" ref={heading} tabIndex={-1}>Crie sua conta</h1>
+            <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
+              Já tem conta?{' '}
+              <Link to={segment ? `/login?type=${segment}` : '/login'} className="access-link">Fazer login</Link>
             </p>
           </div>
-
-          {/* Corpo */}
-          <div className={`px-8 py-8 md:px-10 ${isBeauty ? 'bg-[var(--color-card)]/80 backdrop-blur-xl' : 'bg-[var(--color-card)]'}`}>
-
-            {error && (
+          <div>
+            {formError && (
               <div
                 ref={errorRef}
                 role="alert"
@@ -497,75 +468,72 @@ export const Register: React.FC = () => {
                 className={`mb-6 p-3.5 text-xs rounded-xl border ${isBeauty ? 'bg-[var(--color-danger-bg)] border-[var(--color-danger-border)]/20 text-[var(--color-danger)]' : 'bg-[var(--color-danger)]/8 border-[var(--color-danger-border)]/30 text-[var(--color-danger)] font-mono'
                 }`}
               >
-                <p>{error}</p>
+                <p>{formError}</p>
                 {errorActionLink}
               </div>
             )}
 
             <form onSubmit={handleRegister} className="space-y-6">
 
-              {/* Segmento — decisão principal, full-width acima do grid */}
-              <div>
-                <label className={`${classes.label} block mb-1.5`}>Segmento</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    data-testid="category-barber"
-                    aria-pressed={userType === 'barber'}
-                    type="button"
-                    onClick={() => setUserType('barber')}
-                    className={segmentBtnClass(userType === 'barber')}
-                  >
-                    <AgendiXLogo size={20} isBeauty={false} showText={false} />
-                    <div className="text-left">
-                      <p className="font-heading text-sm uppercase tracking-tight leading-none">{barberCopy.segmentLabel}</p>
-                      <p className="font-mono text-xs text-current opacity-50 mt-0.5 capitalize">{barberCopy.businessNoun}</p>
-                    </div>
-                  </button>
-                  <button
-                    data-testid="category-beauty"
-                    aria-pressed={userType === 'beauty'}
-                    type="button"
-                    onClick={() => setUserType('beauty')}
-                    className={segmentBtnClass(userType === 'beauty')}
-                  >
-                    <AgendiXLogo size={20} isBeauty={true} showText={false} />
-                    <div className="text-left">
-                      <p className="font-heading text-sm uppercase tracking-tight leading-none">{beautyCopy.segmentLabelShort}</p>
-                      <p className="font-mono text-xs text-current opacity-50 mt-0.5 capitalize">{beautyCopy.businessNoun}</p>
-                    </div>
-                  </button>
+              <fieldset className="min-w-0">
+                <legend className="mb-2">Tipo de negócio</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['barber', 'beauty'] as const).map(type => {
+                    const Icon = type === 'barber' ? Scissors : Sparkles;
+                    return (
+                      <button
+                        key={type}
+                        data-testid={`category-${type}`}
+                        type="button"
+                        className="access-option access-segment"
+                        aria-pressed={segment === type}
+                        onClick={() => {
+                          if (type !== segment) {
+                            setShowPassword(false);
+                            setShowConfirmPassword(false);
+                            setMissingSegment(false);
+                            setSegment(type);
+                          }
+                        }}
+                      >
+                        <Icon size={20} aria-hidden="true" />
+                        {type === 'barber' ? 'Barbearia' : 'Salão de beleza'}
+                        {segment === type && <Check className="absolute top-2 right-2" size={16} aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
+              </fieldset>
 
               {/* Grid 2 colunas com densidade equilibrada */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
 
                 {/* Coluna 1: dados pessoais + região */}
                 <div className="space-y-5">
-                  <Input id="reg-name" type="text" label="Seu nome" required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="João Silva" forceTheme={userType} />
+                  <Input id="reg-name" autoComplete="name" type="text" label="Seu nome" required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="João Silva" forceTheme={userType} />
 
                   <div>
                     <label htmlFor="reg-phone" className={`${classes.label} block mb-1.5`}>WhatsApp</label>
-                    <PhoneInput id="reg-phone" name="phone" value={phone} onChange={setPhone} region={region} onRegionChange={setRegion} forceTheme={userType} />
+                    <PhoneInput className="access-phone" id="reg-phone" name="phone" value={phone} onChange={setPhone} region={region} onRegionChange={setRegion} forceTheme={userType} />
                   </div>
 
-                  <div>
-                    <label className={`${classes.label} block mb-1.5`}>Região e moeda</label>
+                  <fieldset className="min-w-0">
+                    <legend className="mb-2">Região e moeda</legend>
                     <div className="flex gap-2">
-                      <button type="button" aria-pressed={region === 'BR'} onClick={() => setRegion('BR')} className={regionBtnClass(region === 'BR')}>
+                      <button type="button" aria-pressed={region === 'BR'} onClick={() => setRegion('BR')} className="access-option flex-1">
                         Brasil · BRL
                       </button>
-                      <button type="button" aria-pressed={region === 'PT'} onClick={() => setRegion('PT')} className={regionBtnClass(region === 'PT')}>
+                      <button type="button" aria-pressed={region === 'PT'} onClick={() => setRegion('PT')} className="access-option flex-1">
                         Portugal · EUR
                       </button>
                     </div>
-                  </div>
+                  </fieldset>
                 </div>
 
                 {/* Coluna 2: dados do negócio + acesso */}
                 <div className="space-y-5">
                   <Input
-                    id="reg-business"
+                    id="reg-business" autoComplete="organization"
                     type="text"
                     label="Nome do negócio"
                     required
@@ -575,12 +543,12 @@ export const Register: React.FC = () => {
                     forceTheme={userType}
                   />
 
-                  <Input id="reg-email" type="email" label="E-mail" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contato@empresa.com" forceTheme={userType} />
+                  <Input id="reg-email" autoComplete="email" type="email" label="E-mail" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contato@empresa.com" forceTheme={userType} />
 
                   <div>
                     <Input
                         id="reg-password"
-                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="new-password" type={showPassword ? 'text' : 'password'}
                         label="Senha"
                         required
                         value={password}
@@ -602,7 +570,7 @@ export const Register: React.FC = () => {
               {/* Confirmar senha full-width — campo de verificação merece espaço */}
               <Input
                   id="reg-confirm"
-                  type={showConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password" type={showConfirmPassword ? 'text' : 'password'}
                   label="Confirmar senha"
                   required
                   value={confirmPassword}
@@ -622,26 +590,17 @@ export const Register: React.FC = () => {
                   <Check size={16} className="mr-2" /> Finalizar cadastro
                 </Button>
 
-                <p className="text-center font-mono text-xs text-[var(--color-text-muted)] uppercase tracking-widest">
+                <p className="text-center text-sm text-[var(--color-text-secondary)]">
                   Ao se cadastrar, você concorda com os{' '}
                   <Link to="/termos" className="inline-flex min-h-[44px] items-center px-1 underline hover:text-[var(--color-text-secondary)] transition-colors">Termos</Link>
                   {' '}e{' '}
                   <Link to="/privacidade" className="inline-flex min-h-[44px] items-center px-1 underline hover:text-[var(--color-text-secondary)] transition-colors">Privacidade</Link>
                 </p>
-
-                <p className="text-center border-t border-[var(--color-border)] pt-5 font-mono text-xs text-[var(--color-text-muted)] uppercase tracking-wider">
-                  Já tem conta?{' '}
-                  <Link to="/login" className={`inline-flex min-h-[44px] items-center px-1 font-bold transition-colors ${accent.text}/70 hover:text-theme-accent`}>
-                    Fazer login
-                  </Link>
-                </p>
               </div>
             </form>
           </div>
         </div>
-
-        <p className="text-center mt-6 font-mono text-xs text-[var(--color-text)]/30 uppercase tracking-[0.1em]">AgendiX · v2.0</p>
       </div>
-    </div>
+    </main>
   );
 };

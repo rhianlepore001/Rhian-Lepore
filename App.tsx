@@ -204,7 +204,7 @@ const ClientsRouteGuard = ({ children }: { children: React.ReactElement }) => {
 const AppRoutes: React.FC = () => {
   // Retorno do e-mail de redefinição de senha: capturado em lib/supabase.ts
   // (captureRecoveryCallback) antes do client ler a URL.
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   if (isDemoPreview() && !/^\/demo(?:\/|$)/.test(pathname)) return <Navigate to="/demo/barber/agenda" replace />;
 
   return (
@@ -214,8 +214,8 @@ const AppRoutes: React.FC = () => {
         {/* Public / Standalone Routes */}
         <Route path="/landing" element={<Landing />} />
         <Route path="/demo/*" element={<Demo />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register key={key} />} />
+        <Route path="/login" element={<Login key={key} />} />
         <Route path="/termos" element={<Legal />} />
         <Route path="/privacidade" element={<Legal />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />

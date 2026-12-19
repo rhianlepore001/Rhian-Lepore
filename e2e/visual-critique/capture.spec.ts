@@ -254,7 +254,7 @@ async function gotoHash(page: Page, hashPath: string): Promise<void> {
 async function looksLikeLogin(page: Page): Promise<boolean> {
   const hash = hashOf(page.url());
   if (/#\/login\b/.test(hash)) return true;
-  const gateway = page.locator('[data-testid="category-barber"]');
+  const gateway = page.locator('#login-email');
   return (await gateway.count()) > 0;
 }
 
@@ -265,17 +265,6 @@ async function looksLikeDashboard(page: Page): Promise<boolean> {
 
 async function openLoginForm(page: Page): Promise<void> {
   await gotoHash(page, '/#/login');
-  const category = page.locator('[data-testid="category-barber"]');
-  if (await category.count()) {
-    await category.click();
-    await page.waitForTimeout(400);
-  } else {
-    const entrar = page.getByText(/entrar/i).first();
-    if (await entrar.isVisible().catch(() => false)) {
-      await entrar.click();
-      await page.waitForTimeout(400);
-    }
-  }
   await page.locator('input[type="email"]').waitFor({ timeout: 20000 });
 }
 
@@ -346,21 +335,6 @@ test('captura matriz visual', async ({ browser, viewport }, testInfo) => {
     // eslint-disable-next-line no-console
     console.log(`[${flag}] ${kind}/${shotRec.name}${rel ? ` → ${rel}` : ''} ${shotRec.reason ?? ''}`);
   };
-
-  // --- Login / gateway ---
-  await gotoHash(page, '/#/login');
-  const gatewayReady = page.locator('[data-testid="category-barber"]');
-  await gatewayReady.waitFor({ timeout: 20000 });
-  const gatewayShot = await shot(page, 'login-gateway', kind);
-  record({
-    name: 'login-gateway',
-    viewport: kind,
-    status: 'captured',
-    path: gatewayShot.filePath,
-    hash: gatewayShot.hash,
-    hasFatal: gatewayShot.hasFatal,
-  });
-  claims.push(...(await extractClaims(page, 'login-gateway', kind)));
 
   // --- Login form (não preenche senha neste PNG) ---
   await openLoginForm(page);

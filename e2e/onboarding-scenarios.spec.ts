@@ -22,7 +22,6 @@ async function login(page: Page) {
   await page.goto('/#/login');
   const recusar = page.getByRole('button', { name: /recusar/i });
   if (await recusar.count()) await recusar.first().click();
-  await page.getByTestId('category-barber').click();
   await page.locator('#login-email').fill(EMAIL);
   await page.locator('#login-password').fill('Senha@Forte1');
   await page.locator('#login-password').press('Enter');

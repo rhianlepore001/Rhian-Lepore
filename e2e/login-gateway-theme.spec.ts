@@ -1,10 +1,6 @@
 /**
  * E2E — Gateway de login não herda tema da sessão (white/light, park/dark, beauty).
  *
- * Reproduz o index bugado após logout: data-mode/data-theme da área logada
- * ficam no <html> e os cards BARBEARIAS/STUDIOS (overlay escuro + --color-text)
- * perdem contraste.
- *
  * Combos: barber×dark, barber×light (white), beauty×dark (park), beauty×light.
  *
  *   npx playwright test e2e/login-gateway-theme.spec.ts --project=chromium-legacy
@@ -40,7 +36,7 @@ type GatewaySnapshot = {
   colorBg: string;
   colorText: string;
   headingColor: string;
-  barberTitleColor: string;
+  labelColor: string;
   entrarColor: string;
   savedMode: string | null;
 };
@@ -89,15 +85,15 @@ async function snapshotGateway(page: Page): Promise<GatewaySnapshot> {
   return page.evaluate(() => {
     const css = getComputedStyle(document.documentElement);
     const heading = document.querySelector('h1');
-    const barber = document.querySelector('[data-testid="category-barber"] h2');
-    const entrar = document.querySelector('[data-testid="category-barber"] span');
+    const label = document.querySelector('label[for=login-email]');
+    const entrar = document.querySelector('#root form button[type=submit]');
     return {
       dataTheme: document.documentElement.getAttribute('data-theme'),
       dataMode: document.documentElement.getAttribute('data-mode'),
       colorBg: css.getPropertyValue('--color-bg').trim(),
       colorText: css.getPropertyValue('--color-text').trim(),
       headingColor: heading ? getComputedStyle(heading).color : '',
-      barberTitleColor: barber ? getComputedStyle(barber).color : '',
+      labelColor: label ? getComputedStyle(label).color : '',
       entrarColor: entrar ? getComputedStyle(entrar).color : '',
       savedMode: localStorage.getItem('agendix_color_mode'),
     };
@@ -105,16 +101,16 @@ async function snapshotGateway(page: Page): Promise<GatewaySnapshot> {
 }
 
 async function expectHealthyGateway(page: Page, leftoverMode: 'dark' | 'light') {
-  await expect(page.getByTestId('category-barber')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId('category-beauty')).toBeVisible();
+  await expect(page.locator('#login-email')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#login-password')).toBeVisible();
 
   const snap = await snapshotGateway(page);
   expect(snap.dataTheme, `data-theme leftover=${leftoverMode}`).toBe('barber');
   expect(snap.dataMode, `data-mode leftover=${leftoverMode}`).toBe('dark');
   expect(isDarkColor(snap.colorBg), `gateway bg must stay dark: ${JSON.stringify(snap)}`).toBe(true);
   expect(
-    isLightColor(snap.colorText) && isLightColor(snap.barberTitleColor),
-    `card title must be light on dark overlay: ${JSON.stringify(snap)}`,
+    isLightColor(snap.colorText) && isLightColor(snap.labelColor),
+    `label must be light on dark background: ${JSON.stringify(snap)}`,
   ).toBe(true);
   expect(snap.savedMode).toBe(leftoverMode);
   return snap;
@@ -151,7 +147,7 @@ test.describe('Gateway de login — tema pós-logout', () => {
     fs.mkdirSync(ARTIFACTS, { recursive: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${BASE}/#/login`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('category-barber')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#login-email')).toBeVisible({ timeout: 20_000 });
 
     await page.evaluate(() => {
       localStorage.setItem('agendix_color_mode', 'light');
@@ -160,6 +156,7 @@ test.describe('Gateway de login — tema pós-logout', () => {
     });
 
     await page.goto(`${BASE}/#/register`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#reg-name')).toBeVisible();
     await page.evaluate(() => {
       localStorage.setItem('agendix_color_mode', 'light');
       document.documentElement.setAttribute('data-theme', 'beauty');
@@ -180,7 +177,6 @@ test.describe('Gateway de login — tema pós-logout', () => {
     await page.setViewportSize({ width: 390, height: 844 });
 
     await page.goto(`${BASE}/#/login`, { waitUntil: 'load' });
-    await page.getByTestId('category-barber').click();
     await page.locator('input[type="email"]').waitFor({ timeout: 20_000 });
     await page.locator('input[type="email"]').fill(OWNER_EMAIL);
     await page.locator('input[type="password"]').fill(OWNER_PASS);
@@ -219,7 +215,6 @@ test.describe('Gateway de login — tema pós-logout', () => {
       expect(snap.dataMode).toBe('dark');
 
       if (targetMode === 'dark') {
-        await page.getByTestId('category-barber').click();
         await page.locator('input[type="email"]').fill(OWNER_EMAIL);
         await page.locator('input[type="password"]').fill(OWNER_PASS);
         await page.locator('button[type="submit"]').click();

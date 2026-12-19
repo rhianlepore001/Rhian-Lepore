@@ -84,10 +84,6 @@ async function installGuards(page: Page, opts: GuardState) {
 
 async function loginOwner(page: Page) {
   await page.goto(`${BASE}/#/login`, { waitUntil: 'load' });
-  const entrar = page.getByText('ENTRAR').first();
-  await entrar.waitFor({ timeout: 20_000 });
-  await page.waitForTimeout(400);
-  await entrar.click();
   await page.locator('input[type="email"]').waitFor({ timeout: 20_000 });
   await page.locator('input[type="email"]').fill(OWNER_EMAIL);
   await page.locator('input[type="password"]').fill(OWNER_PASS);

@@ -41,14 +41,10 @@ describe('MarketingConsent', () => {
     render(<MemoryRouter initialEntries={['/privacidade']}><MarketingConsent /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Política de Privacidade' })).toHaveAttribute('href', '/privacidade');
   });
-  it('reserves page space for the fixed banner so it never covers the last button', () => {
+  it('reserva espaço apenas para avisos flutuantes', () => {
     const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 180 } as DOMRect);
-    const { unmount } = render(<MemoryRouter initialEntries={['/register']}><MarketingConsent /></MemoryRouter>);
+    const { unmount } = render(<MemoryRouter initialEntries={['/privacidade']}><MarketingConsent /></MemoryRouter>);
     expect(document.documentElement.style.getPropertyValue('--cookie-space')).toBe('180px');
-    spy.mockReturnValue({ height: 44 } as DOMRect);
-    fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
-    // Botão compacto fica no fim da página (absolute no body): reserva altura + margens (12px + 12px).
-    expect(document.documentElement.style.getPropertyValue('--cookie-space')).toBe('68px');
     unmount();
     expect(document.documentElement.style.getPropertyValue('--cookie-space')).toBe('');
     spy.mockRestore();
@@ -63,14 +59,15 @@ describe('MarketingConsent', () => {
     expect(screen.getByRole('link', { name: 'Política de Privacidade' })).toHaveAttribute('href', '/privacidade');
     expect(banner.className).not.toMatch(/min-h-11|sm:pt-5|md:p-6/);
   });
-  it('no celular o botão "Preferências de cookies" não flutua sobre os campos (fica no fim da página)', () => {
-    localStorage.clear();
-    render(<MemoryRouter initialEntries={['/register']}><MarketingConsent /></MemoryRouter>);
+  it.each(['/login', '/register'])('mantém consentimento no fluxo em %s e restaura o foco', route => {
+    render(<MemoryRouter initialEntries={[route]}><MarketingConsent /></MemoryRouter>);
+    expect(screen.getByRole('region')).not.toHaveClass('fixed');
     fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
-    const pill = screen.getByRole('button', { name: 'Preferências de cookies' });
-    const classes = pill.className.split(/\s+/);
-    expect(classes).toContain('absolute');
-    expect(classes).not.toContain('fixed');
-    expect(classes).toContain('md:fixed');
+    const button = screen.getByRole('button', { name: 'Preferências de cookies' });
+    expect(button).toHaveFocus();
+    expect(button.closest('.access-consent')).not.toBeNull();
+    expect(document.documentElement.style.getPropertyValue('--cookie-space')).toBe('');
+    fireEvent.click(button);
+    expect(screen.getByRole('button', { name: 'Recusar' })).toHaveFocus();
   });
 });

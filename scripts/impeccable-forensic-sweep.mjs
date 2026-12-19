@@ -70,11 +70,6 @@ async function login(page, email, password) {
     return;
   }
 
-  const barber = page.locator('[data-testid="category-barber"]');
-  if (await barber.count()) {
-    await barber.first().click();
-    await page.waitForTimeout(400);
-  }
   await page.waitForSelector('input[type="email"]', { timeout: 20000 });
   await page.fill('input[type="email"]', email);
   await page.fill('input[type="password"]', password);

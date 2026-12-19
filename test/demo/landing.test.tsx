@@ -233,7 +233,7 @@ describe('site oficial', () => {
     expect(css).toMatch(/\.landing-demo-view-tabs\s*\{[^}]*flex-wrap:\s*nowrap/);
   });
   it('preserva Login e Register byte a byte', () => {
-    const expected: Record<string, string> = {"pages/Login.tsx": "99da5310c7153d3c36302b4370e3c639ffa75f3b8c38e0bb27bfd490a5e6f52c", "pages/Register.tsx": "542710fca33607ea8081f6a44d02de94507add57db9acc5b624cce18e7ae40a3"};
+    const expected: Record<string, string> = {"pages/Login.tsx": "3e4959c3b3d1f98d28b4664b793436f151ee6de76193e6503d268a2282cd940a", "pages/Register.tsx": "c3aaff2b177cfdb9b0cbfd136d64fd51abe60be0b3859d3a590e49b7eda146cd"};
     for (const [path, sha] of Object.entries(expected)) {
       expect(createHash('sha256').update(readFileSync(path)).digest('hex')).toBe(sha);
     }
@@ -264,7 +264,7 @@ describe('site oficial', () => {
     const signupLinks = container.querySelectorAll<HTMLAnchorElement>('a[href^="/#/register"]');
     expect(signupLinks.length).toBeGreaterThan(1);
     for (const link of signupLinks) expect(link.getAttribute('href')).toContain('type=beauty');
-    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/#/login');
+    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/#/login?type=beauty');
   });
   it('personaliza a experiência desde o primeiro bloco e preserva o cadastro após a demo', async () => {
     const { container } = renderLanding();

@@ -62,6 +62,7 @@ interface LandingShellBridgeProps {
   line1: string;
   line2: string;
   signupHref: string;
+  loginHref: string;
   demoStartHref: string;
   phoneMode: PhoneMode;
   menu: boolean;
@@ -89,6 +90,7 @@ export function LandingShellBridge({
   line1,
   line2,
   signupHref,
+  loginHref,
   demoStartHref,
   phoneMode,
   menu,
@@ -130,6 +132,8 @@ export function LandingShellBridge({
     shell.querySelectorAll<HTMLAnchorElement>('[data-shell-signup]').forEach(link => {
       if (link.getAttribute('href') !== signupHref) link.setAttribute('href', signupHref);
     });
+    const login = shell.querySelector<HTMLAnchorElement>('[data-shell-login]');
+    if (login && login.getAttribute('href') !== loginHref) login.setAttribute('href', loginHref);
     const demo = shell.querySelector<HTMLAnchorElement>('.landing-demo-jump');
     if (demo && demo.getAttribute('href') !== demoStartHref) demo.setAttribute('href', demoStartHref);
 
@@ -151,7 +155,7 @@ export function LandingShellBridge({
       trigger.setAttribute('aria-expanded', String(menu));
       trigger.setAttribute('aria-label', menu ? 'Fechar menu' : 'Abrir menu');
     }
-  }, [shell, niche, line1, line2, signupHref, demoStartHref, phoneMode, menu, scrolled, notice, noticeOn, businessName]);
+  }, [shell, niche, line1, line2, signupHref, loginHref, demoStartHref, phoneMode, menu, scrolled, notice, noticeOn, businessName]);
 
   bindShellClicks(shell, { onNiche, onCta, onDemo, onWhatsApp, onScroll, setMenu });
 

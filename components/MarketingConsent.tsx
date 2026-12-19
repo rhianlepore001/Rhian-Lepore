@@ -17,13 +17,23 @@ export const MarketingConsent: React.FC = () => {
   const visible = eligible || legal;
   const compact = !!consent && !editing;
 
-  // O aviso fica fixo no rodapé: reserva o mesmo espaço no fim da página para que ele
-  // nunca cubra o último botão do formulário (ex.: "Finalizar cadastro") no celular.
-  // Já o botão compacto "Preferências de cookies" no celular fica no fim da página
-  // (absolute no body) para não flutuar sobre campos; reserva altura + margens (12px + 12px).
+  const inline = pathname === '/login' || pathname === '/register';
+  const restoreFocus = React.useRef(false);
+
+  useLayoutEffect(() => {
+    if (!inline || !restoreFocus.current || !box) return;
+    if (compact && box.tagName === 'BUTTON') {
+      box.focus();
+      restoreFocus.current = false;
+    } else if (editing && box.tagName === 'SECTION') {
+      box.querySelector('button')?.focus();
+      restoreFocus.current = false;
+    }
+  }, [inline, box, compact, editing]);
+
   useLayoutEffect(() => {
     const root = document.documentElement;
-    if (!box || !visible) {
+    if (!box || !visible || inline) {
       root.style.removeProperty('--cookie-space');
       return;
     }
@@ -37,7 +47,7 @@ export const MarketingConsent: React.FC = () => {
       observer.disconnect();
       root.style.removeProperty('--cookie-space');
     };
-  }, [box, visible, compact]);
+  }, [box, visible, compact, inline]);
 
   useLayoutEffect(() => {
     setMetaScope(eligible && consent === 'accepted');
@@ -54,6 +64,7 @@ export const MarketingConsent: React.FC = () => {
   }, []);
 
   const choose = (choice: ConsentChoice) => {
+    restoreFocus.current = inline;
     saveConsent(choice);
     if (choice === 'rejected') setMetaScope(false);
     setEditing(false);
@@ -83,6 +94,19 @@ export const MarketingConsent: React.FC = () => {
     );
   }
 
+  if (compact && inline) {
+    return (
+      <div className="access-consent">
+        <button ref={setBox} type="button" onClick={() => {
+          restoreFocus.current = true;
+          setEditing(true);
+        }}>
+          Preferências de cookies
+        </button>
+      </div>
+    );
+  }
+
   if (compact) {
     return (
       <button
@@ -96,15 +120,15 @@ export const MarketingConsent: React.FC = () => {
     );
   }
 
-  return (
+  const banner = (
     <section
       ref={setBox}
       aria-labelledby="cookie-consent-title"
       aria-describedby="cookie-consent-description"
       aria-label="Preferências de cookies"
-      className="fixed bottom-0 left-0 right-0 z-[var(--z-toast)] max-h-[85dvh] overflow-y-auto border-t border-[var(--color-border)] bg-[var(--color-card)] px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:pt-5 sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-[var(--color-text)] shadow-[var(--elevation-3)] md:bottom-5 md:left-5 md:right-5 md:mx-auto md:max-w-5xl md:rounded-2xl md:border md:p-6"
+      className={inline ? undefined : "fixed bottom-0 left-0 right-0 z-[var(--z-toast)] max-h-[85dvh] overflow-y-auto border-t border-[var(--color-border)] bg-[var(--color-card)] px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:pt-5 sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-[var(--color-text)] shadow-[var(--elevation-3)] md:bottom-5 md:left-5 md:right-5 md:mx-auto md:max-w-5xl md:rounded-2xl md:border md:p-6"}
     >
-      <div className="flex flex-col gap-3 sm:gap-5 md:flex-row md:items-center md:gap-8">
+      <div className={inline ? "grid gap-3" : "flex flex-col gap-3 sm:gap-5 md:flex-row md:items-center md:gap-8"}>
         <div className="min-w-0 flex-1">
           <h2 id="cookie-consent-title" className="font-heading text-base font-bold tracking-tight sm:text-lg">
             Cookies e privacidade
@@ -128,4 +152,5 @@ export const MarketingConsent: React.FC = () => {
       </div>
     </section>
   );
+  return inline ? <div className="access-consent">{banner}</div> : banner;
 };

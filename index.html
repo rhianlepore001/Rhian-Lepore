@@ -890,7 +890,7 @@
           <button type="button" data-shell-niche="beauty" aria-pressed="false">Salão</button>
         </div>
         <div class="landing-nav-actions">
-          <a href="/#/login">Entrar</a>
+          <a data-shell-login href="/#/login">Entrar</a>
           <a class="landing-button" data-cta="free_trial_header" data-shell-signup href="/#/register">Criar conta</a>
         </div>
         <button type="button" class="landing-menu" aria-label="Abrir menu" aria-controls="landing-navigation" aria-expanded="false">
@@ -1004,6 +1004,8 @@
         shell.querySelectorAll('[data-shell-signup]').forEach(function (link) {
           link.setAttribute('href', '/#/register?type=' + nicheValue);
         });
+        var loginLink = shell.querySelector('[data-shell-login]');
+        if (loginLink) loginLink.setAttribute('href', '/#/login?type=' + nicheValue);
         var demoJump = shell.querySelector('.landing-demo-jump');
         if (demoJump) demoJump.setAttribute('href', '/#/demo/' + nicheValue);
         shell.querySelectorAll('[data-shell-niche]').forEach(function (button) {

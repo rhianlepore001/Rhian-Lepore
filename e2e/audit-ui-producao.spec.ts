@@ -36,8 +36,6 @@ const ROUTES = [
 
 async function login(page: Page) {
   await page.goto(`${BASE_URL}/#/login`);
-  await page.waitForSelector('button[data-testid="category-barber"]', { timeout: 15000 });
-  await page.click('button[data-testid="category-barber"]');
   await page.waitForSelector('input[type="email"]', { timeout: 15000 });
   await page.fill('input[type="email"]', TEST_EMAIL);
   await page.fill('input[type="password"]', TEST_PASSWORD);

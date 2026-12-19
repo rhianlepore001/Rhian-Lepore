@@ -15,10 +15,6 @@ const ARTIFACTS = '/opt/cursor/artifacts';
 
 async function loginOwner(page: Page): Promise<void> {
   await page.goto(`${BASE}/#/login`, { waitUntil: 'load' });
-  const entrar = page.getByText('ENTRAR').first();
-  await entrar.waitFor({ timeout: 20_000 });
-  await page.waitForTimeout(600);
-  await entrar.click();
   await page.locator('input[type="email"]').waitFor({ timeout: 20_000 });
   await page.locator('input[type="email"]').fill(OWNER_EMAIL);
   await page.locator('input[type="password"]').fill(OWNER_PASS);

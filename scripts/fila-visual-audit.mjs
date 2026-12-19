@@ -36,15 +36,6 @@ async function shot(page, name) {
 
 async function login(page, { email, pass }) {
   await page.goto(`${BASE}/#/login`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(800);
-  const entrar = page.getByText(/ENTRAR/i).first();
-  if (await entrar.isVisible().catch(() => false)) {
-    await entrar.click();
-  }
-  const barber = page.locator('button[data-testid="category-barber"]');
-  if (await barber.isVisible().catch(() => false)) {
-    await barber.click();
-  }
   await page.locator('input[type="email"]').waitFor({ timeout: 20_000 });
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(pass);

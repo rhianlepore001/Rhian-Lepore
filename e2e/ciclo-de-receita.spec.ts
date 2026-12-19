@@ -45,13 +45,9 @@ function tomorrowInSaoPaulo(): { dayNumber: string } {
     return { dayNumber: fmt.format(new Date(Date.now() + 24 * 60 * 60 * 1000)) };
 }
 
-/** Login do dono pela UI (a tela de login tem o seletor Barbearias/Studios antes do form). */
+/** Login do dono pela UI. */
 async function loginOwner(page: Page): Promise<void> {
     await page.goto(`${BASE}/#/login`, { waitUntil: 'load' });
-    const entrar = page.getByText('ENTRAR').first();
-    await entrar.waitFor({ timeout: 20_000 });
-    await page.waitForTimeout(1000); // hidratação do seletor de negócio
-    await entrar.click();
     const email = page.locator('input[type="email"]');
     await email.waitFor({ timeout: 20_000 });
     await email.fill(OWNER_EMAIL);

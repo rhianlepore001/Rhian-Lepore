@@ -118,7 +118,6 @@ test('login de dono órfão (onboarding já concluído, sem perfil): cai no app 
   page.on('pageerror', (e) => errors.push(e.message));
 
   await page.goto(`${BASE}/#/login`);
-  await page.getByRole('button', { name: 'Acessar painel para barbearias' }).click();
   await page.getByLabel('E-mail').fill(EMAIL);
   await page.getByLabel('Senha', { exact: true }).fill('Senha@Forte1');
   await page.locator('form button[type="submit"]').click();
@@ -145,7 +144,6 @@ test('chunk de deploy antigo: 1 reload automático e depois tela "Nova versão d
   page.on('load', () => loads++);
 
   await page.goto(`${BASE}/#/login`);
-  await page.getByRole('button', { name: 'Acessar painel para barbearias' }).click();
   await page.getByLabel('E-mail').fill(EMAIL);
   await page.getByLabel('Senha', { exact: true }).fill('Senha@Forte1');
   await page.locator('form button[type="submit"]').click();

@@ -11,9 +11,6 @@ const OWNER_PASS = process.env.E2E_OWNER_PASS ?? '';
 
 async function loginOwner(page: Page) {
   await page.goto(`${BASE}/#/login`, { waitUntil: 'load' });
-  const entrar = page.getByText('ENTRAR').first();
-  await entrar.waitFor({ timeout: 20_000 });
-  await entrar.click();
   await page.locator('input[type="email"]').fill(OWNER_EMAIL);
   await page.locator('input[type="password"]').fill(OWNER_PASS);
   await page.locator('button[type="submit"]').click();

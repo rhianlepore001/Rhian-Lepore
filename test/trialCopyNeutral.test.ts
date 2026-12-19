@@ -12,7 +12,7 @@ describe('copy do período de teste sem prazo fixo', () => {
     expect(src).not.toMatch(/\d+\s*dias\s*(grátis|de teste|de período)/i);
     expect(src).not.toMatch(/teste grátis/i);
   });
-  it('Login convida com "Crie sua conta grátis"', () => {
-    expect(fs.readFileSync(path.resolve(__dirname, '../pages/Login.tsx'), 'utf8')).toContain('Crie sua conta grátis');
+  it('Login convida com "Criar conta grátis"', () => {
+    expect(fs.readFileSync(path.resolve(__dirname, '../pages/Login.tsx'), 'utf8')).toContain('Criar conta grátis');
   });
 });

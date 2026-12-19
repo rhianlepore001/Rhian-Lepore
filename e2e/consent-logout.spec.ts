@@ -15,7 +15,7 @@ async function logout(page: Page) {
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
   }
   await expect(page).toHaveURL(/#\/login/);
-  await expect(page.getByText(/Escolha o seu/i)).toBeVisible();
+  await expect(page.locator('#login-email')).toBeVisible();
 }
 
 for (const theme of ['barber', 'beauty'] as const) {

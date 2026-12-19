@@ -176,9 +176,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Agenda e caixa da sua barbearia.');
     await page.getByRole('link', { name: 'Entrar', exact: true }).click();
     await expect(page).toHaveURL(/#\/login$/);
-    await expect(page.getByTestId('category-barber')).toBeVisible();
-    await expect(page.getByTestId('category-beauty')).toBeVisible();
-    await page.getByTestId('category-barber').click();
+    await expect(page.getByRole('link', { name: 'Criar conta grátis' })).toBeVisible();
     await expect(page.getByLabel('E-mail', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Senha', { exact: true })).toBeVisible();
     await page.goto('/#/landing');
@@ -415,7 +413,7 @@ test('a rota incorporada abre apenas a simulação', async ({ page }) => {
   await expect(page).toHaveURL(/\/demo-preview#\/demo\/barber\/agenda$/);
   await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible();
   await expect(page.locator('.demo-header')).toHaveCount(0);
-  await expect(page.getByTestId('category-barber')).toHaveCount(0);
+  await expect(page.locator('#login-email')).toHaveCount(0);
   verify();
 });
 

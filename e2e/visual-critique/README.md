@@ -67,8 +67,7 @@ Públicas (sempre tentadas):
 
 | Nome do PNG | Hash | Notas |
 |---|---|---|
-| `login-gateway` | `/#/login` | Escolha Barbearia / Studio |
-| `login-form` | `/#/login` após `category-barber` | Form e-mail/senha; **não** preenche senha no shot |
+| `login-form` | `/#/login` | Form e-mail/senha; **não** preenche senha no shot |
 | `landing` | `/` e `/#/` | Hoje o root autenticado é o Dashboard; sem sessão o `ProtectedLayout` manda para `/#/login`. Se for só redirect, o shot é pulado (não falha). |
 | `book` | `/#/book/$DEMO_SLUG` | Só com slug. Página indisponível ainda é capturada (útil). |
 
@@ -98,6 +97,6 @@ Este spec **não** entra no `npx playwright test` padrão (está em `testIgnore`
 ## Relação com o e2e já existente
 
 - Runner: `@playwright/test` (já é devDependency).
-- Padrão de login/gateway: `data-testid="category-barber"`, igual `e2e/audit-ui-producao.spec.ts` e `e2e/login-gateway-theme.spec.ts`.
+- O formulário abre diretamente em `#login-email`, igual `e2e/audit-ui-producao.spec.ts` e `e2e/login-gateway-theme.spec.ts`.
 - Auditoria antiga em produção (1440×900, outra pasta): `e2e/audit-ui-producao.spec.ts` + `playwright.prod.config.ts`.
 - Plano 360° / personas: `agendix-e2e-test/`.

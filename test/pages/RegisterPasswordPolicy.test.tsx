@@ -22,6 +22,7 @@ vi.mock('@/lib/supabase', () => ({
 }));
 
 async function fillOwner(pwd: string) {
+  await userEvent.click(screen.getByRole('button', { name: 'Salão de beleza' }));
   await userEvent.type(screen.getByLabelText('Seu nome'), 'Ana');
   await userEvent.type(screen.getByLabelText('Nome do negócio'), 'Studio Ana');
   await userEvent.type(screen.getByLabelText('E-mail'), 'ana@exemplo.com');

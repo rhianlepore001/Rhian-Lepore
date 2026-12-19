@@ -39,6 +39,25 @@ describe('Register page', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
+  it('não escolhe o negócio pelo dono nem envia sem segmento', async () => {
+    render(<MemoryRouter><Register /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: 'Barbearia' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Salão de beleza' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.submit(screen.getByLabelText('Seu nome').closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Escolha Barbearia ou Salão de beleza');
+    expect(registerMock).not.toHaveBeenCalled();
+  });
+
+  it('mantém a opção da landing e oculta as senhas ao mudar o segmento', async () => {
+    render(<MemoryRouter initialEntries={['/register?type=beauty']}><Register /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: 'Salão de beleza' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar senha' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar confirmação' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Barbearia' }));
+    expect(screen.getByLabelText('Senha')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Confirmar senha')).toHaveAttribute('type', 'password');
+  });
+
   it('explica e-mail já cadastrado e rola até o erro', async () => {
     const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus');
     registerMock.mockResolvedValue({
@@ -51,6 +70,7 @@ describe('Register page', () => {
       </MemoryRouter>
     );
 
+    await userEvent.click(screen.getByRole('button', { name: 'Barbearia' }));
     await userEvent.type(screen.getByLabelText('Seu nome'), 'Marcão');
     await userEvent.type(screen.getByLabelText('Nome do negócio'), 'Barbearia Silva');
     await userEvent.type(screen.getByLabelText('E-mail'), 'marcao@gmail.com');
@@ -130,6 +150,7 @@ describe('Register page', () => {
 
     render(<MemoryRouter><Register /></MemoryRouter>);
 
+    await userEvent.click(screen.getByRole('button', { name: 'Salão de beleza' }));
     await userEvent.click(screen.getByRole('button', { name: 'Portugal · EUR' }));
     await userEvent.type(screen.getByLabelText('WhatsApp'), '912345678');
     await userEvent.type(screen.getByLabelText('Seu nome'), 'Ana');
@@ -140,6 +161,7 @@ describe('Register page', () => {
     await userEvent.click(screen.getByRole('button', { name: /finalizar cadastro/i }));
 
     await waitFor(() => expect(registerMock).toHaveBeenCalledWith(expect.objectContaining({
+      userType: 'beauty',
       phone: '+351912345678',
       region: 'PT',
     })));

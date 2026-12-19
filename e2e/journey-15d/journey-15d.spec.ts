@@ -10,7 +10,6 @@ const BASE = mockBaseUrl();
 
 async function loginMockOwner(page: Page) {
   await page.goto(`${BASE}/#/login`);
-  await page.getByTestId('category-barber').click();
   await page.locator('#login-email').fill(EMAIL);
   await page.locator('#login-password').fill('Senha@Forte1');
   await page.locator('form button[type="submit"]').click();

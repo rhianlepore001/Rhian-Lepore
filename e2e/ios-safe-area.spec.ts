@@ -29,7 +29,6 @@ async function openApp(browser: Browser, viewport: { width: number; height: numb
 
 async function login(page: Page) {
   await page.goto(`${BASE}/#/login`, { waitUntil: 'load' });
-  await page.getByTestId('category-barber').click();
   await page.locator('input[type="email"]').fill(OWNER_EMAIL);
   await page.locator('input[type="password"]').fill(OWNER_PASS);
   await page.locator('button[type="submit"]').click();

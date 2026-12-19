@@ -48,8 +48,7 @@ async function mockBackend(page: Page, userType: 'barber' | 'beauty', trialDays:
 }
 
 async function login(page: Page, userType: 'barber' | 'beauty') {
-  await page.goto(`${BASE}/#/login`);
-  await page.getByRole('button', { name: userType === 'beauty' ? 'Acessar painel para salões de beleza' : 'Acessar painel para barbearias' }).click();
+  await page.goto(`${BASE}/#/login?type=${userType}`);
   await page.getByLabel('E-mail').fill(EMAIL);
   await page.getByLabel('Senha', { exact: true }).fill('Senha@Forte1');
   await page.locator('form button[type="submit"]').click();

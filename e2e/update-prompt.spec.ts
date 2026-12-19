@@ -56,7 +56,6 @@ test('publicação nova: avisa sem recarregar sozinho e, ao tocar em Atualizar, 
   await openAppUnderServiceWorker(page);
 
   // O usuário está preenchendo um formulário quando a publicação sai.
-  await page.getByRole('button', { name: 'Acessar painel para barbearias' }).click();
   await page.getByLabel(/e-?mail/i).first().fill('cliente@exemplo.com');
   await page.evaluate(() => { (window as unknown as { __mesmaPagina: number }).__mesmaPagina = 1; });
   let navigations = 0;

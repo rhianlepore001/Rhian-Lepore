@@ -214,6 +214,7 @@ export const Landing = () => {
   const header = useRef<HTMLElement>(null);
   const activeView = demoViews.find(item => item.id === params.get('tela')) ?? demoViews[0];
   const view = activeView.id;
+  const loginHref = nicheChosen ? `/#/login?type=${niche}` : '/#/login';
   const signupHref = nicheChosen ? `/#/register?type=${niche}` : '/#/register';
   const demoHref = demoLink(niche, activeView.route);
   const demoStartHref = demoLink(niche);
@@ -421,6 +422,7 @@ export const Landing = () => {
           line1={scene.line1}
           line2={scene.line2}
           signupHref={signupHref}
+          loginHref={loginHref}
           demoStartHref={demoStartHref}
           phoneMode={phoneMode}
           menu={menu}
@@ -499,7 +501,7 @@ export const Landing = () => {
             </div>
 
             <div className="landing-nav-actions">
-              <a href="/#/login">Entrar</a>
+              <a href={loginHref}>Entrar</a>
               <a
                 className="landing-button"
                 data-cta="free_trial_header"

@@ -26,6 +26,7 @@ begin
   perform set_config('request.jwt.claim.sub',a,true);
   set local role authenticated;
   assert get_public_establishment_site('casa-a')#>>'{config,primaryAction}'='visit', 'public CTA';
+  assert get_public_establishment_site('casa-a')->>'booking_enabled'='false';
   t := (create_appointment_review_invite(walk)->>'token')::uuid;
   t2 := (create_appointment_review_invite(walk)->>'token')::uuid;
   assert presence_results()->>'total'='3','individual visits';
@@ -41,9 +42,20 @@ begin
     raise exception 'staff read';
   exception when insufficient_privilege then null; end;
   assert record_presence_visit(null,walk,'first',null);
+  perform set_config('request.jwt.claim.sub','',true);
   set local role anon;
+  begin
+    perform record_presence_visit(null,walk,'first','passing');
+    raise exception 'anonymous staff write';
+  exception when insufficient_privilege then null; end;
   assert get_customer_review_invite(t)->>'google_review_url'=url;
+  begin
+    perform record_presence_visit(t,null,'returning','passing');
+    raise exception 'invalid source';
+  exception when invalid_parameter_value then null; end;
+  assert get_customer_review_invite(t)->>'survey_pending'='true';
   assert record_presence_visit(t,null,'first','passing');
+  assert get_customer_review_invite(t2)->>'survey_pending'='false';
   assert not record_presence_visit(t2,null,'first','google');
   assert not record_presence_visit(t,null,'returning',null);
   assert submit_customer_review(t,1,'Teste fictício')->>'google_review_url'=url;
@@ -59,6 +71,33 @@ begin
   assert r->>'paid'='1' and r->>'revenue'='80','verified amounts';
   assert r->>'first'='0' and r->>'returning'='1' and r->>'conflicts'='1','history';
   assert (select count(*)=1 from private.presence_visits where source='passing');
+  update appointments set completed_at=null where client_id=pro and id<>walk;
+  assert presence_results()->>'conflicts'='1','legacy visit without completion timestamp';
+  update appointments set dependent_id=gen_random_uuid() where client_id=pro and id<>walk;
+  assert presence_results()->>'first'='1','different dependent';
+  update appointments set completed_at=now()-interval '31 days', appointment_time=now()-interval '31 days'
+    where id=(select id from appointments where public_booking_id=x limit 1);
+  assert presence_results()->>'revenue'='40','service outside period';
+  insert into finance_records(user_id,appointment_id,revenue,payment_method,status)
+    select a,id,40,'pix','paid' from appointments where public_booking_id=x;
+  assert presence_results()->>'revenue' is null,'duplicate payments';
+  perform set_config('request.jwt.claim.sub',staff,true);
+  update team_members set active=false;
+  assert not presence_can_record(walk);
+  begin
+    perform record_presence_visit(null,walk,'first','other');
+    raise exception 'inactive staff';
+  exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub',a,true);
+  update establishment_sites set published_config='{"googleReviewUrl":"https://g.page/r/abc/review?token=bad"}' where company_id=a;
+  assert not (get_customer_review_invite(t) ? 'google_review_url');
+  update establishment_sites set published=false,presence_enabled=false where company_id=a;
+  assert not (get_customer_review_invite(t) ? 'presence');
+  begin
+    perform presence_results();
+    raise exception 'disabled module';
+  exception when insufficient_privilege then null; end;
+  update establishment_sites set published=true,presence_enabled=true,published_config=jsonb_build_object('googleReviewUrl',url) where company_id=a;
   update appointments set status='Cancelled' where id=walk;
   assert not (get_customer_review_invite(t) ? 'google_review_url');
   begin
@@ -66,4 +105,12 @@ begin
     raise exception 'cancelled';
   exception when insufficient_privilege then null; end;
   assert presence_results()->>'total'='2';
+  assert presence_results()->>'linked_first'='0','unknown visit must not be new';
+  perform record_presence_visit(null,(select id from appointments where public_booking_id=x limit 1),'first','referral');
+  assert presence_results()->>'linked_first'='1','one first visit across several services';
+  assert presence_results()#>>'{declared,referral}'='1' and presence_results()#>>'{links,google}'='2';
+  t := (create_appointment_review_invite((select id from appointments where public_booking_id=y))->>'token')::uuid;
+  assert record_presence_visit(t,null,'first',null);
+  assert get_customer_review_invite(t)->>'survey_pending'='false','respect refusal';
+  assert not record_presence_visit(t,null,'first','google');
 end $$;

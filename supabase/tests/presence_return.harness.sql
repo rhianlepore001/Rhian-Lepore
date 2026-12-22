@@ -3,7 +3,7 @@ create role authenticated;
 create role service_role bypassrls;
 create schema auth;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-create table profiles(id text primary key, business_slug text unique, business_name text, region text, user_type text, company_id text, role text);
+create table profiles(public_booking_enabled boolean default false, id text primary key, business_slug text unique, business_name text, region text, user_type text, company_id text, role text);
 create function get_auth_company_id() returns text language sql stable security definer set search_path='' as $$ select company_id from public.profiles where id=auth.uid()::text $$;
 create function get_auth_role() returns text language sql stable security definer set search_path='' as $$ select role from public.profiles where id=auth.uid()::text $$;
 create table business_settings(user_id text, timezone text);

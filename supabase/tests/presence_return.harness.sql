@@ -12,3 +12,19 @@ create table public_bookings(id uuid primary key default gen_random_uuid(),busin
 create table appointments(id uuid primary key default gen_random_uuid(),user_id text,client_id uuid, dependent_id uuid,professional_id uuid,public_booking_id uuid,appointment_time timestamptz default now()-interval '2 hours',completed_at timestamptz default now()-interval '1 hour',status text default 'Completed',payment_method text default 'pix');
 create table finance_records(id uuid default gen_random_uuid(), user_id text, appointment_id uuid, revenue numeric, payment_method text, status text, type text default 'revenue');
 create table product_sales(company_id uuid,finance_record_id uuid);
+
+create function public.create_public_booking(
+  p_business_id text, p_customer_name text, p_customer_phone text, p_service_ids uuid[],
+  p_professional_id uuid, p_appointment_time timestamptz, p_total_price numeric,
+  p_duration_minutes integer, p_product_lines jsonb
+) returns setof public.public_bookings
+language plpgsql as $$
+declare
+  booked public.public_bookings;
+begin
+  insert into public.public_bookings(business_id,appointment_time)
+    values(p_business_id,p_appointment_time) returning * into booked;
+  insert into public.appointments(user_id,public_booking_id,appointment_time,professional_id,status,completed_at)
+    select p_business_id,booked.id,p_appointment_time,p_professional_id,'Confirmed',null from unnest(p_service_ids);
+  return next booked;
+end $$;

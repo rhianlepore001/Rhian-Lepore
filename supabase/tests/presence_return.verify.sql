@@ -128,3 +128,31 @@ begin
   assert get_customer_review_invite(t)->>'survey_pending'='false','respect refusal';
   assert not record_presence_visit(t,null,'first','google');
 end $$;
+
+do $$
+declare
+  a text := '40000000-0000-4000-8000-000000000004';
+  token uuid := gen_random_uuid();
+  bid uuid;
+  r jsonb;
+begin
+  insert into profiles(id,business_slug,company_id,role,public_booking_enabled) values(a,'casa-c',a,'owner',true);
+  insert into establishment_sites(company_id,published_config,published,presence_enabled)
+    values(a,'{"primaryAction":"booking","googleReviewUrl":"https://g.page/r/Ab_CD-123/review"}',true,true);
+  set local role anon;
+  select id into bid from public.create_public_booking(a,'Fictício','11000000000',array[gen_random_uuid(),gen_random_uuid()],
+    gen_random_uuid(),now()-interval '2 hours',150,60,'[]'::jsonb,token,'google');
+  assert not (get_customer_review_invite(token) ? 'google_review_url'), 'pending appointment';
+  reset role;
+  perform set_config('request.jwt.claim.sub',a,true);
+  r := presence_results();
+  assert r->>'bookings'='1' and r->>'completed'='0' and r->>'linked'='0', 'booking before completion';
+  assert (select count(*)=2 from appointments where user_id=a and public_booking_id=bid and referral_source='google');
+  update appointments set status='Completed', completed_at=now() where id=(select id from appointments where user_id=a and public_booking_id=bid limit 1);
+  assert presence_results()->>'linked'='0' and not (get_customer_review_invite(token) ? 'presence'), 'partial service';
+  update appointments set status='Completed', completed_at=now() where user_id=a and public_booking_id=bid;
+  assert get_customer_review_invite(token)->>'google_review_url'='https://g.page/r/Ab_CD-123/review';
+  r := presence_results();
+  assert r->>'bookings'='1' and r->>'completed'='1' and r->>'linked'='1' and r#>>'{links,google}'='1';
+  assert r->>'first'='0' and r->>'returning'='0' and r->>'paid'='0' and r->>'revenue' is null, 'no responses or payment';
+end $$;

@@ -631,52 +631,352 @@ test('sugestão do AgendiX por imagem vermelha, estilos de letras, cores finas e
 for (const theme of [profile, beautyProfile]) {
   test(`retorno presencial e Google • ${theme.user_type}`, async ({ page }, info) => {
     const dir = `${shots}/retorno/${info.project.name}-${theme.user_type}`;
-    fs.mkdirSync(dir, { recursive:true });
-    const capture = async (label:string) => {
+    fs.mkdirSync(dir, { recursive: true });
+    const capture = async (label: string) => {
       await page.evaluate(() => document.fonts.ready);
-      await page.screenshot({path:`${dir}/${label}.png`,animations:'disabled'});
+      await page.screenshot({ path: `${dir}/${label}.png`, animations: 'disabled' });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     };
-    await page.route('**/*', route => new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort());
+    await page.route('**/*', (route) =>
+      new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort(),
+    );
     await mockPublic(page, true, false, theme);
-    await page.route('**/get_public_establishment_site*', route => json(route,{config:{...config, style:theme === profile?'dark':'light', preset:theme === profile?'urban':'salon', primaryAction:'visit', about:'Dados fictícios.'}}));
+    await page.route('https://www.google.com/maps**', (route) =>
+      route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: '<body style="display:grid;place-items:center;background:#edece6;color:#535149;font:16px sans-serif">Mapa simulado · Rua Teste, 20</body>',
+      }),
+    );
+    await page.route('**/get_public_establishment_site*', (route) =>
+      json(route, {
+        config: {
+          ...config,
+          style: theme === profile ? 'dark' : 'light',
+          preset: theme === profile ? 'urban' : 'salon',
+          headline: theme === profile ? 'Barbearia em Pinheiros' : 'Salão em Pinheiros',
+          primaryAction: 'visit',
+          seoTitle: theme.business_name,
+          seoDescription: 'Serviços de demonstração',
+          about: 'Dados fictícios.',
+        },
+      }),
+    );
     await page.goto('/#/site/mock-house?origem=google');
     await expect(page.locator('.establishment h1')).toBeVisible();
     await finishImages(page);
     await capture('site');
+    await page.locator('.es-hero-actions').getByText('Como chegar').click();
+    await expect(page.getByRole('link', { name: 'Abrir rota no Google Maps' })).toBeInViewport();
+    await capture('rota');
     const token = 'b0000000-0000-4000-8000-000000000033';
     const google = 'https://g.page/r/Ab_CD-123/review';
-    const invite = { status:'ready', business_name:theme.business_name, user_type:theme.user_type, region:'BR', presence:true, google_review_url:google };
-    await page.route('**/get_customer_review_invite*', route => json(route,invite));
-    await page.route('**/submit_customer_review*', route => json(route,{...invite,status:'reviewed',rating:1}));
-    await page.route('**/record_presence_visit*', route => json(route,true));
-    await page.goto('/#/avaliar/'+token);
+    const invite = {
+      status: 'ready',
+      business_name: theme.business_name,
+      user_type: theme.user_type,
+      region: 'BR',
+      presence: true,
+      google_review_url: google,
+    };
+    await page.route('**/get_customer_review_invite*', (route) => json(route, invite));
+    const rating = theme === profile ? 1 : 5;
+    await page.route('**/submit_customer_review*', (route) => json(route, { ...invite, status: 'reviewed', rating }));
+    await page.route('**/record_presence_visit*', (route) => json(route, true));
+    await page.goto('/#/avaliar/' + token);
     await expect(page.getByText(theme.business_name).first()).toBeVisible();
     await capture('convite');
-    const link = page.getByRole('link',{name:'Avaliar no Google'});
-    await expect(link).toHaveAttribute('href',google,{timeout:2500});
-    await expect(link).toHaveAttribute('rel',/noreferrer/);
-    await page.getByText('Primeira visita',{exact:true}).click();
-    await page.getByText('Google / Maps',{exact:true}).click();
+    const link = page.getByRole('link', { name: 'Avaliar no Google' });
+    await expect(link).toHaveAttribute('href', google, { timeout: 2500 });
+    await expect(link).toHaveAttribute('rel', /noreferrer/);
+    await page.context().route(google, (route) => route.fulfill({ body: 'Simulação local' }));
+    const outbound = page.context().waitForEvent('request', (request) => request.url() === google);
+    await link.click();
+    const req = await outbound;
+    expect(req.headers().referer).toBeUndefined();
+    expect(req.url()).toBe(google);
+    if (rating === 1) {
+      await page.getByText('Primeira visita', { exact: true }).click();
+      await capture('origem');
+      await page.getByText('Google / Maps', { exact: true }).click();
+    } else {
+      await page.getByText('Já sou cliente', { exact: true }).click();
+      await expect(page.getByText('Google / Maps')).toHaveCount(0);
+    }
     await expect(page.getByText('Resposta registrada.')).toBeVisible();
-    await page.getByLabel(/Muito ruim/).first().click();
-    await page.getByRole('button',{name:'Enviar avaliação'}).click();
-    await expect(page.getByText('Avaliação enviada')).toBeVisible();
-    await expect(link).toHaveAttribute('href',google);
+    await page
+      .locator('label')
+      .filter({ has: page.getByLabel(rating === 1 ? /Muito ruim/ : /Excelente/) })
+      .click();
+    await page.getByRole('button', { name: 'Enviar avaliação' }).click();
+    await expect(page.getByText('Avaliação enviada ao AgendiX')).toBeVisible();
+    await expect(link).toHaveAttribute('href', google);
     await capture('avaliado');
   });
-  test(`retorno do dono • ${theme.user_type}`, async ({page},info) => {
+  test(`retorno do dono • ${theme.user_type}`, async ({ page }, info) => {
     const dir = `${shots}/retorno/${info.project.name}-${theme.user_type}`;
-    fs.mkdirSync(dir,{recursive:true});
-    await page.route('**/*', route => new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort());
-    await mockPublic(page,true,true,theme);
-    await page.route('**/rest/v1/establishment_sites*',route=>json(route,{company_id:owner,draft_config:config,published_config:config,published:true,presence_enabled:true}));
-    await page.route('**/presence_results*',route=>json(route,{total:12,linked:4,bookings:6,completed:4,links:{google:3,instagram:1},declared:{google:2,passing:1},first:3,returning:5,conflicts:1,paid:3,revenue:165,review_configured:false}));
+    fs.mkdirSync(dir, { recursive: true });
+    await page.route('**/*', (route) =>
+      new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort(),
+    );
+    await page.addInitScript(
+      (mode) => localStorage.setItem('agendix_color_mode', mode),
+      theme === profile ? 'dark' : 'light',
+    );
+    await mockPublic(page, true, true, theme);
+    let live = { ...config, primaryAction: 'booking', googleReviewUrl: '' };
+    await page.route('**/rest/v1/establishment_sites*', (route) => {
+      if (route.request().method() === 'PATCH') live = route.request().postDataJSON().published_config || live;
+      return json(route, {
+        company_id: owner,
+        draft_config: live,
+        published_config: live,
+        published: true,
+        presence_enabled: true,
+      });
+    });
+    await page.route('**/presence_results*', (route) =>
+      json(route, {
+        action: live.primaryAction,
+        total: 12,
+        linked: 4,
+        linked_first: 2,
+        bookings: 6,
+        completed: 4,
+        links: { google: 3, instagram: 1 },
+        declared: { google: 2, passing: 1 },
+        first: 3,
+        returning: 5,
+        conflicts: 1,
+        paid: 3,
+        revenue: 165,
+        review_configured: Boolean(live.googleReviewUrl),
+      }),
+    );
     await page.goto('/#/configuracoes/meu-site');
-    await page.getByRole('tab',{name:/Divulgar/}).click();
-    await page.waitForTimeout(600);
-    await page.screenshot({path:dir+'/dono.png',animations:'disabled'});
-    await expect(page.getByText(/4 de 12/).first()).toBeVisible({timeout:3000});
+    await page.getByRole('tab', { name: /Divulgar/ }).click();
+    await expect(page.getByText(/4 de 12/).first()).toBeVisible();
+    await page.screenshot({ path: dir + '/dono.png', animations: 'disabled' });
+    await page.getByText('Reservas e origem dos clientes').click();
+    await page.getByText('Nos 12 atendimentos concluídos').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: dir + '/detalhes.png', animations: 'disabled' });
+    await page.getByText('Adicionar link de avaliação do Google').click();
+    const input = page.locator('.se-review-url input');
+    await input.fill('https://example.test/invalid');
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await input.fill('https://g.page/r/Ab_CD-123/review');
+    await page.getByRole('button', { name: 'Visitar a casa' }).click();
+    await input.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: dir + '/config.png', animations: 'disabled' });
+    await page.getByRole('tab', { name: /Divulgar/ }).click();
+    await expect(page.getByText(/mudou no rascunho/)).toBeVisible();
+    await page.locator('.se-publish-card').getByRole('button', { name: 'Publicar alterações' }).click();
+    await expect(page.getByText(/3 de 12/).first()).toBeVisible();
+    await expect(page.getByText(/mudou no rascunho/)).toHaveCount(0);
+    await page
+      .getByText(/3 de 12/)
+      .first()
+      .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: dir + '/presencial.png', animations: 'disabled' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+test('retorno sem respostas e sem volume ainda oferece o próximo passo', async ({ page }, info) => {
+  const dir = `${shots}/retorno/${info.project.name}-barber`;
+  fs.mkdirSync(dir, { recursive: true });
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort(),
+  );
+  await mockPublic(page, true, true);
+  await page.route('**/rest/v1/establishment_sites*', (route) =>
+    json(route, {
+      company_id: owner,
+      draft_config: config,
+      published_config: config,
+      published: true,
+      presence_enabled: true,
+    }),
+  );
+  await page.route('**/presence_results*', (route) =>
+    json(route, {
+      action: 'booking',
+      total: 0,
+      linked: 0,
+      bookings: 0,
+      completed: 0,
+      links: {},
+      declared: {},
+      first: 0,
+      returning: 0,
+      conflicts: 0,
+      paid: 0,
+      revenue: null,
+      review_configured: false,
+    }),
+  );
+  await page.goto('/#/configuracoes/meu-site');
+  await page.getByRole('tab', { name: /Divulgar/ }).click();
+  await expect(page.getByText('Nenhum atendimento concluído no período')).toBeVisible();
+  await expect(page.getByText('Copiar link do site para o Google')).toBeVisible();
+  await page.screenshot({ path: dir + '/vazio.png', animations: 'disabled' });
+  await page.route('**/get_customer_review_invite*', (route) =>
+    json(route, {
+      status: 'ready',
+      business_name: profile.business_name,
+      presence: true,
+      survey_pending: false,
+      google_review_url: 'https://g.page/r/Ab_CD-123/review',
+    }),
+  );
+  await page.goto('/#/avaliar/b0000000-0000-4000-8000-000000000033');
+  await expect(page.getByText('Avaliar no Google')).toBeVisible();
+  await expect(page.getByText('Primeira visita')).toHaveCount(0);
+});
+
+test('retorno na Agenda para atendimento presencial concluído', async ({ page }, info) => {
+  const dir = `${shots}/retorno/${info.project.name}-barber`;
+  fs.mkdirSync(dir, { recursive: true });
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort(),
+  );
+  await mockPublic(page, true, true);
+  const appointmentId = 'c0000000-0000-4000-8000-000000000033';
+  const client = { id: 'c0000000-0000-4000-8000-000000000039', name: 'João Fictício', phone: '' };
+  const member = {
+    id: teamId,
+    name: 'Dono Fictício',
+    user_id: owner,
+    active: true,
+    is_owner: true,
+    staff_user_id: owner,
+  };
+  await page.route('**/get_team_roster_v1*', (route) => json(route, [member]));
+  await page.route('**/team_members*', (route) => json(route, [member]));
+  await page.route('**/appointments*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (!params.get('status')?.includes('Completed')) return json(route, []);
+    const date = params.get('appointment_time')?.slice(4, 14);
+    return json(route, [
+      {
+        id: appointmentId,
+        user_id: owner,
+        clients: client,
+        client_id: client.id,
+        appointment_time: date + 'T13:00:00Z',
+        duration_minutes: 45,
+        professional_id: teamId,
+        status: 'Completed',
+        price: 50,
+        service: 'Corte',
+        payment_method: 'pix',
+        origin: 'manual',
+      },
+    ]);
+  });
+  await page.route('**/presence_can_record*', (route) => json(route, true));
+  await page.route('**/record_presence_visit*', (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      p_kind: 'first',
+      p_source: 'passing',
+      p_token: null,
+      p_appointment_id: appointmentId,
+    });
+    return json(route, true);
+  });
+  await page.route('**/create_appointment_review_invite*', (route) =>
+    json(route, { status: 'ready', token: 'f0000000-0000-4000-8000-000000000021' }),
+  );
+  await page.goto('/#/agenda');
+  await page
+    .getByRole('button', { name: /João.*Corte/ })
+    .first()
+    .click({ timeout: 18000 });
+  await page.getByText('Origem do cliente (opcional)').click();
+  await page.getByText('Passou em frente').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: dir + '/equipe.png', animations: 'disabled' });
+  await page.getByText('Passou em frente').click();
+  await expect(page.getByText('Resposta registrada.')).toBeVisible();
+  await page.getByRole('button', { name: 'Solicitar avaliação' }).click();
+  await expect(page.getByLabel('Link para o cliente avaliar')).toHaveValue(/#\/avaliar\/f0000000-/);
+  await page.screenshot({ path: dir + '/compartilhar.png', animations: 'disabled' });
+});
+
+test('retorno do link Google preserva a origem no agendamento online real', async ({ page }, info) => {
+  const dir = `${shots}/retorno/${info.project.name}-barber`;
+  fs.mkdirSync(dir, { recursive: true });
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort(),
+  );
+  await mockPublic(page);
+  await page.goto('/#/site/mock-house?origem=google');
+  await page.locator('.es-hero-actions .es-button').click();
+  const booking = page.locator('iframe[title="Agendamento do estabelecimento"]');
+  await expect(booking).toHaveAttribute('src', /origem=google/);
+  await expect(booking.contentFrame().locator('#booking-root')).toBeVisible({ timeout: 16000 });
+  await page.screenshot({ path: dir + '/reserva.png', animations: 'disabled' });
+});
+
+test('retorno na fila apenas com comanda encerrada e atendimento vinculado', async ({ page }) => {
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort(),
+  );
+  await mockPublic(page, true, true);
+  const closed = {
+    id: 'item-1',
+    business_id: owner,
+    client_name: 'Cliente fictício',
+    client_phone: '11000000000',
+    status: 'completed',
+    ticket_status: 'settled',
+    joined_at: new Date().toISOString(),
+    settled_appointment_id: 'c0000000-0000-4000-8000-000000000033',
+  };
+  await page.route('**/queue_entries*', (route) =>
+    json(route, [closed, { ...closed, id: 'item-2', ticket_status: 'open', settled_appointment_id: null }]),
+  );
+  await page.route('**/presence_can_record*', (route) => json(route, true));
+  await page.goto('/#/fila/historico');
+  await expect(page.getByText('Cliente fictício')).toHaveCount(2);
+  await expect(page.getByText('Convite após o atendimento')).toHaveCount(1, { timeout: 3000 });
+  await page.getByText('Convite após o atendimento').click();
+  await expect(page.getByRole('button', { name: 'Solicitar avaliação' })).toBeVisible();
+});
+
+for (const theme of [profile, beautyProfile]) {
+  const style = theme === profile ? 'light' : 'dark';
+  test(`retorno por contato sem prometer reserva • ${theme.user_type} ${style}`, async ({ page }, info) => {
+    const dir = `${shots}/retorno/${info.project.name}-${theme.user_type}`;
+    fs.mkdirSync(dir, { recursive: true });
+    await page.route('**/*', (route) =>
+      new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort(),
+    );
+    const calls = await mockPublic(page, true, false, theme);
+    await page.route('**/get_public_establishment_site*', (route) =>
+      json(route, {
+        config: {
+          ...config,
+          style,
+          background: style === 'dark' ? '#09090B' : '#FBF7F0',
+          preset: theme === profile ? 'urban' : 'salon',
+          headline: theme.business_name,
+          primaryAction: 'whatsapp',
+          contact: { phone: '11900000000' },
+          about: 'Dados fictícios.',
+        },
+      }),
+    );
+    await page.goto('/#/site/mock-house?origem=google');
+    const hero = page.locator('.es-hero-actions');
+    const contact = hero.getByRole('link', { name: /WhatsApp/ });
+    await expect(contact).toHaveAttribute('href', /^https:\/\/wa\.me\/5511900000000/);
+    const site = page.locator('.establishment').first();
+    await expect(site).toHaveAttribute('data-style', style);
+    await expect(site).toHaveCSS('background-color', style === 'dark' ? 'rgb(9, 9, 11)' : 'rgb(251, 247, 240)');
+    await expect(page.locator('iframe[title="Agendamento do estabelecimento"]')).toHaveCount(0);
+    await expect(hero).not.toContainText('Agendar');
+    await finishImages(page);
+    await page.screenshot({ path: dir + '/contato.png', animations: 'disabled' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(calls).not.toContain('record_presence_visit');
   });
 }

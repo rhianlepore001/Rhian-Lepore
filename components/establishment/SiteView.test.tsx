@@ -94,7 +94,7 @@ describe('SiteView public site', () => {
     expect(screen.getByText('Termos de Uso')).toBeInTheDocument();
     expect(container.textContent?.toLowerCase()).not.toContain('agendix');
     fireEvent.click(screen.getByRole('button', { name: 'Entendi' }));
-    expect(screen.getByText('Agendamento online com confirmação rápida')).toBeInTheDocument();
+    expect(screen.getByText('Agendamento online')).toBeInTheDocument();
   });
 
   it('renderiza logo nos modos both e logo, com fallback quando a imagem falha', () => {
@@ -665,14 +665,67 @@ describe('SiteView public site', () => {
 });
 
 describe('Presença orientada à visita', () => {
-  it.each([undefined, 'srv-1'])('não oferece agendamento em modo presencial (%s)', serviceId => {
-    const { container } = render(<SiteView data={baseData} serviceId={serviceId} config={{ ...defaultConfig(baseData), primaryAction: 'visit', ctaLabel: 'Reserve agora' }} />);
+  it.each([undefined, 'srv-1'])('não oferece agendamento em modo presencial (%s)', (serviceId) => {
+    const { container } = render(
+      <SiteView
+        data={baseData}
+        serviceId={serviceId}
+        config={{ ...defaultConfig(baseData), primaryAction: 'visit', ctaLabel: 'Reserve agora' }}
+      />,
+    );
     expect(container.querySelector('.es-header-cta')?.textContent).toContain('Como chegar');
-    expect(container.querySelectorAll('button.es-button')).toSatisfy((nodes: NodeListOf<Element>) => !Array.from(nodes).some(node => /Agendar|Reserve agora/.test(node.textContent || '')));
-    expect(container.querySelector('.es-footer-note')?.textContent).not.toMatch(/Agendamento/);
+    expect(container.querySelectorAll('button.es-button')).toSatisfy(
+      (nodes: NodeListOf<Element>) =>
+        !Array.from(nodes).some((node) => /Agendar|Reserve agora/.test(node.textContent || '')),
+    );
+    expect(container.querySelector('.es-footer-note')?.textContent ?? '').not.toMatch(/Agendamento/);
   });
   it('usa apenas WhatsApp válido como ação principal', () => {
-    const { container } = render(<SiteView data={baseData} config={{ ...defaultConfig(baseData), primaryAction: 'whatsapp' }} />);
+    const { container } = render(
+      <SiteView data={baseData} config={{ ...defaultConfig(baseData), primaryAction: 'whatsapp' }} />,
+    );
     expect(container.querySelector('.es-header-cta a')?.getAttribute('href')).toMatch(/^https:\/\/wa.me\//);
   });
+});
+
+it('respeita o bloqueio de reservas mesmo com catálogo ativo', () => {
+  const { container } = render(
+    <SiteView data={{ ...baseData, bookingEnabled: false }} config={defaultConfig(baseData)} />,
+  );
+  expect(container.querySelector('.es-header-cta')?.textContent).toContain('Como chegar');
+  expect(container.querySelector('.es-team-book')).toBeNull();
+});
+
+it.each([{ team: [] }, { services: [{ ...baseData.services[0], price: 0 }] }])(
+  'evita agenda sem condições para reservar',
+  (override) => {
+    const { container } = render(<SiteView data={{ ...baseData, ...override }} config={defaultConfig(baseData)} />);
+    expect(container.querySelector('.es-header-cta')?.textContent).toContain('Como chegar');
+  },
+);
+it.each(['999999999', '00000000000'])('descarta telefone BR sem DDD ou inválido %s', (phone) => {
+  const { container } = render(
+    <SiteView data={{ ...baseData, phone }} config={{ ...defaultConfig(baseData), primaryAction: 'whatsapp' }} />,
+  );
+  expect(container.querySelector('a[href^="https://wa.me/"]')).toBeNull();
+});
+
+it('oferta sem serviço válido mantém acesso ao catálogo sem pré-seleção', () => {
+  const { container } = render(
+    <SiteView
+      data={baseData}
+      config={{
+        ...defaultConfig(baseData),
+        offer: { enabled: true, title: 'Corte', condition: 'Teste', serviceId: 'removed' },
+      }}
+    />,
+  );
+  expect(container.querySelector('.es-header-cta button')).toBeInTheDocument();
+});
+
+it('não exibe rota sem alvo quando o serviço saiu do catálogo', () => {
+  const { container } = render(
+    <SiteView data={baseData} serviceId="removed" config={{ ...defaultConfig(baseData), primaryAction: 'visit' }} />,
+  );
+  expect(container.querySelector('.es-header-cta button')).toBeNull();
 });

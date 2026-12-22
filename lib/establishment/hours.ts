@@ -86,9 +86,10 @@ export function openingStatus(
   const today = hours.filter(row => weekdayNumbers(row.day).includes(weekday));
   if (!today.length) return null;
   const blocks = today.flatMap(row => parseHourBlocks(row.hours)).sort((a, b) => a.start - b.start);
-  if (!blocks.length) return { open: false, label: 'Fechado hoje' };
-  if (blocks.some(block => minutes >= block.start && minutes < block.end)) {
-    return { open: true, label: `Aberto hoje até ${formatClock(Math.max(...blocks.map(block => block.end)))}` };
+  if (!blocks.length) return today.every(row => /fechad/i.test(row.hours)) ? { open: false, label: 'Fechado hoje' } : null;
+  const current = blocks.find(block => minutes >= block.start && minutes < block.end);
+  if (current) {
+    return { open: true, label: `Aberto hoje até ${formatClock(current.end)}` };
   }
   const next = blocks.find(block => minutes < block.start);
   if (next) {

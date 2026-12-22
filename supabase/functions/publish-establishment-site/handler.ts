@@ -22,6 +22,7 @@ export interface PublishSiteDeps {
     logo?: string;
     cover?: string;
     presenceEnabled: boolean;
+    bookingEnabled?: boolean;
     published: boolean;
     publishedConfig: Record<string, unknown> | null;
     services: PrerenderServiceItem[];
@@ -340,10 +341,11 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
     const kindLabel = site.kind === 'beauty' ? 'Salão de beleza' : site.kind === 'studio' ? 'Estúdio' : 'Barbearia';
     const title = plainText(cfg.seoTitle, 140) || `${safeSiteName} — ${kindLabel}`;
     const headlineWithDot = headline ? (/[.!?…]$/.test(headline) ? headline : `${headline}.`) : '';
+    const booking = site.bookingEnabled !== false && site.services.some(item => item.price > 0 && item.duration > 0) && cfg.primaryAction !== 'visit' && cfg.primaryAction !== 'whatsapp';
     const description =
       plainText(cfg.seoDescription, 280) ||
-      `${headlineWithDot} Agende seu horário online em ${safeSiteName}.`.trim();
-    const ctaLabel = plainText(cfg.ctaLabel, 60) || 'Agendar agora';
+      `${headlineWithDot} ${booking ? "Agende seu horário online em" : "Conheça"} ${safeSiteName}.`.trim();
+    const ctaLabel = booking ? plainText(cfg.ctaLabel, 60) || 'Agendar agora' : 'Conhecer a casa';
     const coverRemoved = cfg.coverRemoved === true;
     const logoRemoved = cfg.logoRemoved === true;
     const ogImage =
@@ -391,8 +393,8 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
         instagram: effectiveInstagram,
         headline,
         title: `${safeServiceName} — ${safeSiteName}`,
-        description: plainText(service.description, 280) || description,
-        ctaLabel,
+        description: plainText(service.description, 280) || (service.price > 0 && service.duration > 0 ? description : `Conheça ${safeSiteName}.`),
+        ctaLabel: service.price > 0 && service.duration > 0 ? ctaLabel : 'Conhecer a casa',
         ogImage: safeAsset(service.image, origin) || ogImage,
         logo,
         services: site.services,

@@ -1,12 +1,13 @@
 import { supabase } from '@/lib/supabase';
 import { loadSiteDraft, saveSiteDraft, siteDraftKey } from '@/lib/establishment/draft';
-import { defaultConfig, isReservedSiteSlug, normalizeSiteConfig, safeImageUrl, sanitizePublicData, type SiteConfig, type SiteData } from '@/lib/establishment/model';
+import { defaultConfig, isReservedSiteSlug, normalizeSiteConfig, safeGoogleReviewUrl, safeImageUrl, sanitizePublicData, type SiteConfig, type SiteData } from '@/lib/establishment/model';
 
 export { loadSiteDraft, saveSiteDraft };
 
 export async function loadSite(slug: string, options: { preview?: boolean } = {}): Promise<SiteData | null> {
   if (!/^[a-z0-9][a-z0-9_-]{0,99}$/i.test(slug) || (!options.preview && isReservedSiteSlug(slug))) return null;
   let publishedConfig: unknown;
+  let bookingEnabled: boolean | undefined;
   if (!options.preview) {
     const published = await supabase.rpc('get_public_establishment_site', { p_slug: slug });
     if (published.error) {
@@ -15,6 +16,7 @@ export async function loadSite(slug: string, options: { preview?: boolean } = {}
     }
     if (!published.data) return null;
     publishedConfig = published.data.config;
+    bookingEnabled = published.data.booking_enabled;
   }
   const profileResult = await supabase.rpc('get_public_profile_by_slug', { p_slug: slug });
   if (profileResult.error) throw profileResult.error;
@@ -35,7 +37,7 @@ export async function loadSite(slug: string, options: { preview?: boolean } = {}
     return result.status === 'fulfilled' && !result.value.error ? result.value.data : undefined;
   };
   const data = sanitizePublicData({ profile, settings: publicValue(0), services: publicValue(1), categories: publicValue(2), team: publicValue(3), gallery: publicValue(4), reviews: publicValue(5), clubPlans: publicValue(6) });
-  return { ...data, config: publishedConfig ? normalizeSiteConfig(publishedConfig, defaultConfig(data)) : undefined };
+  return { ...data, bookingEnabled, config: publishedConfig ? normalizeSiteConfig(publishedConfig, defaultConfig(data)) : undefined };
 }
 
 export interface OwnerSiteDraft {
@@ -44,6 +46,7 @@ export interface OwnerSiteDraft {
   published: boolean;
   presenceEnabled: boolean;
   publishedLogo?: string;
+  publishedReviewUrl?: string;
 }
 
 function missingSiteTable(error: { code?: string } | null): boolean {
@@ -75,6 +78,7 @@ export async function loadOwnerSite(companyId: string, fallback: SiteConfig): Pr
     storage: 'remote',
     published,
     presenceEnabled: data.presence_enabled === true,
+    publishedReviewUrl: published ? safeGoogleReviewUrl(data.published_config?.googleReviewUrl) : undefined,
     publishedLogo: published ? activePublishedLogo(data.published_config, fallback.logo) : undefined,
   };
 }

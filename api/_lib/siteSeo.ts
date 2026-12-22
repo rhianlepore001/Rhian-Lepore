@@ -11,6 +11,7 @@ const EMPTY_SITEMAP_XML = [
 ].join('\n');
 
 export interface VercelSiteSeoDeps {
+  isPublished?: (slug: string) => Promise<boolean>;
   readPublishedFile: (path: string) => Promise<string | null>;
 }
 
@@ -117,9 +118,11 @@ export function createVercelSiteSeoHandler(deps: VercelSiteSeoDeps) {
     const html = await deps.readPublishedFile(storagePath);
     if (!html) {
       const origem = (url.searchParams.get('origem') || '').trim();
-      const location = /^[a-z0-9_-]{1,40}$/i.test(origem)
-        ? `/#/book/${encodeURIComponent(decodedSlug)}?origem=${encodeURIComponent(origem)}`
-        : `/#/book/${encodeURIComponent(decodedSlug)}`;
+      const published = await deps.isPublished?.(decodedSlug);
+      const target = published
+        ? `/#/site/${decodedSlug}${decodedServiceId ? '/servico/' + decodedServiceId : ''}`
+        : `/#/book/${decodedSlug}`;
+      const location = /^[a-z0-9_-]{1,40}$/i.test(origem) ? `${target}?origem=${encodeURIComponent(origem)}` : target;
       return new Response(null, {
         status: 302,
         headers: {

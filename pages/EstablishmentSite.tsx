@@ -24,8 +24,8 @@ export function EstablishmentSite() {
   useEffect(() => {
     window.scrollTo(0, 0);
     if (!site) return;
-    const seo = buildSeo(site.data, site.config, window.location.origin);
     const currentService = site.data.services.find(s => s.id === serviceId);
+    const seo = buildSeo(currentService ? { ...site.data, services: [currentService] } : site.data, site.config, window.location.origin);
     const previousTitle = document.title;
     document.title = currentService ? `${currentService.name} — ${site.data.name}` : seo.title;
     const cleanups: Array<() => void> = [];

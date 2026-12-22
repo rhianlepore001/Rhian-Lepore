@@ -441,3 +441,12 @@
 .se-fine-colors .se-chip-row{margin-top:2px}
 .se-fine-colors .se-color{flex-wrap:wrap}
 
+
+.se-results h2{font-size:17px;font-weight:600;line-height:1.35;text-wrap:pretty}
+.se-results h2 b{display:block;color:var(--se-accent);font-size:30px;font-weight:700;letter-spacing:-.03em}
+.se-breakdown{display:grid;gap:4px;margin:0;font-variant-numeric:tabular-nums}
+.se-breakdown:empty{display:none}
+.se-breakdown div{display:flex;justify-content:space-between;padding:6px 12px;border-radius:6px;background:var(--se-surface)}
+.se-breakdown dd{font-weight:700;margin:0}
+.se-results .se-save{white-space:normal}
+.site-editor .se-review-url input{font-size:16px}

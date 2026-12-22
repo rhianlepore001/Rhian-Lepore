@@ -118,3 +118,9 @@ describe('Vercel SEO endpoint (/s/:slug & /sitemap.xml)', () => {
     expect(missingService.headers.get('Location')).toBe('/#/book/salao-nao-publicado');
   });
 });
+
+it('mantém o site publicado e o serviço quando o HTML ainda não sincronizou', async () => {
+  const handler = createVercelSiteSeoHandler({ readPublishedFile: async () => null, isPublished: async () => true });
+  const result = await handler(new Request('https://example.test/s/casa/servico/corte?origem=google'));
+  expect(result.headers.get('Location')).toBe('/#/site/casa/servico/corte?origem=google');
+});

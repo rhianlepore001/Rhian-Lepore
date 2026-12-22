@@ -17,12 +17,12 @@ const handler = createPublishEstablishmentSiteHandler({
   async getOwnerSiteByUser(userId) {
     const { data: profile } = await admin
       .from('profiles')
-      .select('id, company_id, role, business_slug, business_name, user_type, region, address_street, phone, instagram_handle, logo_url, cover_photo_url')
+      .select('id, company_id, role, business_slug, business_name, user_type, region, address_street, phone, instagram_handle, logo_url, cover_photo_url, public_booking_enabled')
       .eq('id', userId)
       .maybeSingle();
     if (!profile || profile.role !== 'owner') return null;
     const companyId = profile.id;
-    const [{ data: site }, { data: services }] = await Promise.all([
+    const [{ data: site }, { data: services }, { data: team }] = await Promise.all([
       admin
         .from('establishment_sites')
         .select('published, presence_enabled, published_config')
@@ -33,6 +33,7 @@ const handler = createPublishEstablishmentSiteHandler({
         .select('id, name, description, price, duration_minutes, image_url')
         .eq('user_id', companyId)
         .eq('active', true),
+      admin.from('team_members').select('id').eq('user_id', companyId).eq('active', true).is('deleted_at', null).limit(1),
     ]);
     return {
       companyId,
@@ -46,6 +47,7 @@ const handler = createPublishEstablishmentSiteHandler({
       instagram: profile.instagram_handle || undefined,
       logo: profile.logo_url || undefined,
       cover: profile.cover_photo_url || undefined,
+      bookingEnabled: profile.public_booking_enabled !== false && Boolean(team?.length),
       presenceEnabled: site?.presence_enabled === true,
       published: site?.published === true,
       publishedConfig: (site?.published_config as Record<string, unknown> | null) || null,
@@ -54,7 +56,7 @@ const handler = createPublishEstablishmentSiteHandler({
         name: item.name,
         description: item.description || undefined,
         price: Number(item.price || 0),
-        duration: Number(item.duration_minutes || 30),
+        duration: Number(item.duration_minutes || 0),
         image: item.image_url || undefined,
       })),
     };

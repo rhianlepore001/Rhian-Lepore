@@ -663,3 +663,16 @@ describe('SiteView public site', () => {
     expect(updatedQuery.get('brand')?.toLowerCase()).toBe('#2a4d3e');
   });
 });
+
+describe('Presença orientada à visita', () => {
+  it.each([undefined, 'srv-1'])('não oferece agendamento em modo presencial (%s)', serviceId => {
+    const { container } = render(<SiteView data={baseData} serviceId={serviceId} config={{ ...defaultConfig(baseData), primaryAction: 'visit', ctaLabel: 'Reserve agora' }} />);
+    expect(container.querySelector('.es-header-cta')?.textContent).toContain('Como chegar');
+    expect(container.querySelectorAll('button.es-button')).toSatisfy((nodes: NodeListOf<Element>) => !Array.from(nodes).some(node => /Agendar|Reserve agora/.test(node.textContent || '')));
+    expect(container.querySelector('.es-footer-note')?.textContent).not.toMatch(/Agendamento/);
+  });
+  it('usa apenas WhatsApp válido como ação principal', () => {
+    const { container } = render(<SiteView data={baseData} config={{ ...defaultConfig(baseData), primaryAction: 'whatsapp' }} />);
+    expect(container.querySelector('.es-header-cta a')?.getAttribute('href')).toMatch(/^https:\/\/wa.me\//);
+  });
+});

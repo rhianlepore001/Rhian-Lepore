@@ -1,5 +1,6 @@
+import { VisitQuestion } from '@/components/reviews/VisitQuestion';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, Star } from 'lucide-react';
+import { Check, ExternalLink, Star } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui';
@@ -63,6 +64,24 @@ function CustomerReviewForm({ validToken }: { validToken: string | null }) {
     return (
         <main className="min-h-screen bg-theme-bg px-4 py-6 text-theme-text sm:py-12">
             <div className="mx-auto max-w-xl space-y-4">
+                {validToken && visit?.presence && !query.isError && (visit.status === 'ready' || visit.status === 'reviewed') && (
+                    <section className="space-y-4 rounded-2xl border border-theme-border bg-theme-card p-5 sm:p-7">
+                        <div>
+                            <p className="break-words text-sm font-semibold text-theme-accent">{visit.business_name}</p>
+                            <h1 className="mt-1 text-2xl font-bold tracking-tight">Obrigado pela visita!</h1>
+                        </div>
+                        {visit.google_review_url && (
+                            <div className="space-y-2">
+                                <p className="text-sm leading-relaxed text-theme-textSecondary">Se quiser, compartilhe sua experiência publicamente no Google. Não precisa responder aqui.</p>
+                                <a className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-theme-accent px-4 font-semibold text-[var(--color-on-accent)]"
+                                    target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" href={visit.google_review_url}>
+                                    Avaliar no Google <ExternalLink aria-hidden="true" className="size-4" />
+                                </a>
+                            </div>
+                        )}
+                        {visit.survey_pending !== false && <VisitQuestion target={{ token: validToken }} />}
+                    </section>
+                )}
                 {validToken && query.isPending ? (
                     <p role="status" className="rounded-2xl border border-theme-border bg-theme-card p-5 text-theme-textSecondary">Carregando atendimento…</p>
                 ) : query.isError && !visit ? (
@@ -73,8 +92,10 @@ function CustomerReviewForm({ validToken }: { validToken: string | null }) {
                 ) : visit?.status === 'ready' ? (
                     <section className="space-y-5 rounded-2xl border border-theme-border bg-theme-card p-5 sm:p-7">
                         <header className="space-y-2">
-                            <p className="break-words text-sm font-semibold text-theme-accent">{visit.business_name}</p>
-                            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Avalie seu atendimento</h1>
+                            {visit.presence ? <h2 className="text-xl font-bold tracking-tight">Avaliação no AgendiX</h2> : <>
+                                <p className="break-words text-sm font-semibold text-theme-accent">{visit.business_name}</p>
+                                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Avalie seu atendimento</h1>
+                            </>}
                             {appointmentDate && <p className="text-sm text-theme-textSecondary">Atendimento de {appointmentDate}</p>}
                         </header>
                         <form onSubmit={handleSubmit} className="space-y-5">
@@ -136,13 +157,13 @@ function CustomerReviewForm({ validToken }: { validToken: string | null }) {
                     </section>
                 ) : (
                     <section className="space-y-3 rounded-2xl border border-theme-border bg-theme-card p-5 sm:p-7">
-                        {visit?.business_name && visit.status !== 'unavailable' && (
+                        {!visit?.presence && visit?.business_name && visit.status !== 'unavailable' && (
                             <p className="break-words text-sm font-semibold text-theme-accent">{visit.business_name}</p>
                         )}
                         {visit?.status === 'reviewed' ? (
                             <>
                                 <Check className="size-6 text-theme-accent" aria-hidden="true" />
-                                <h1 ref={successRef} tabIndex={-1} className="text-2xl font-bold tracking-tight">Avaliação enviada</h1>
+                                <h1 ref={successRef} tabIndex={-1} className="text-2xl font-bold tracking-tight">{visit.presence ? 'Avaliação enviada ao AgendiX' : 'Avaliação enviada'}</h1>
                                 <p className="text-sm text-theme-textSecondary">Obrigado por avaliar. Sua nota foi {visit.rating} de 5.</p>
                                 {businessSlug && (
                                     <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-theme-accent underline underline-offset-4" to={`/book/${businessSlug}?agendar=1&avaliacoes=1`}>

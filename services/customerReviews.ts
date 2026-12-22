@@ -1,3 +1,4 @@
+import { safeGoogleReviewUrl } from '@/lib/establishment/model';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
 
@@ -14,6 +15,9 @@ const inviteSchema = z.object({
     timezone: z.string().nullish(),
     appointment_time: z.string().nullish(),
     rating: reviewRating.nullish(),
+    presence: z.boolean().optional(),
+    survey_pending: z.boolean().optional(),
+    google_review_url: z.unknown().transform(safeGoogleReviewUrl).optional(),
 });
 
 const pageSchema = z.object({

@@ -6,6 +6,8 @@ declare
   g uuid := gen_random_uuid();
   x uuid := gen_random_uuid();
   y uuid := gen_random_uuid();
+  product uuid := gen_random_uuid();
+  skipped uuid := gen_random_uuid();
   walk uuid := gen_random_uuid();
   pro uuid := gen_random_uuid();
   t uuid;
@@ -69,6 +71,18 @@ begin
   r := presence_results();
   assert r->>'bookings'='1' and r->>'completed'='1' and r->>'linked'='2', 'group and services';
   assert r->>'paid'='1' and r->>'revenue'='80','verified amounts';
+  insert into finance_records(id,user_id,appointment_id,revenue,payment_method,status)
+    select product,a,id,125,'pix','paid' from appointments where public_booking_id=x limit 1;
+  insert into product_sales(company_id,finance_record_id) values(a::uuid,product);
+  assert presence_results()->>'revenue'='80','product must not inflate or invalidate service revenue';
+  update appointments set payment_method=null where public_booking_id=x;
+  assert presence_results()->>'revenue' is null,'missing payment method';
+  update appointments set payment_method='pix' where public_booking_id=x;
+  insert into public_bookings(id,business_id,referral_source) values(skipped,a,'instagram');
+  insert into appointments(user_id,public_booking_id,status) values(a,skipped,'NoShow');
+  assert presence_results()->>'bookings'='1' and presence_results()->>'linked'='2','no-show';
+  update appointments set status='Cancelled' where public_booking_id=skipped;
+  assert presence_results()->>'bookings'='1' and presence_results()->>'linked'='2','cancelled reservation';
   assert r->>'first'='0' and r->>'returning'='1' and r->>'conflicts'='1','history';
   assert (select count(*)=1 from private.presence_visits where source='passing');
   update appointments set completed_at=null where client_id=pro and id<>walk;

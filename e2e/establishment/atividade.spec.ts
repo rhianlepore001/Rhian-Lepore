@@ -130,7 +130,15 @@ for (const theme of [profile, beautyProfile]) {
           else if (state === 'zero') await expect(region).toContainText('Nenhuma abertura registrada');
           else await expect(region).toContainText(state === 'parcial' ? '2 aberturas' : '14 aberturas');
           if (state === 'limite') await expect(region).toContainText('Contagem parcial');
-          if (state === 'presencial') await expect(page.getByText(/2 de 8/).first()).toBeVisible();
+          if (state === 'presencial') {
+            await expect(page.getByText(/2 de 8/).first()).toBeVisible();
+            const linked = page.getByText('3 atendimentos concluídos com link identificado.');
+            await expect(linked).toBeVisible();
+            await page
+              .getByRole('region', { name: 'Resultados do Presença' })
+              .evaluate((el) => el.scrollIntoView({ block: 'start' }));
+            await shot(page, dir + 'historico');
+          }
         }
         if (state === 'zero') {
           await expect(region.getByText('Atividade do site', { exact: true })).toBeInViewport();

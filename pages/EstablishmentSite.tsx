@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { SiteView } from '../components/establishment/SiteView';
+import { presenceRoute } from '../lib/establishment/presenceCapture';
 import { getDemoSite } from '../lib/establishment/demos';
 import { buildSeo, defaultConfig, serializeJsonLd, type SiteConfig, type SiteData } from '../lib/establishment/model';
 
 export function EstablishmentSite() {
   const { slug = '', serviceId } = useParams();
+  const location = useLocation();
+  const { testing } = presenceRoute();
   const [site, setSite] = useState<{ data: SiteData; config: SiteConfig } | null>(() => getDemoSite(slug));
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'missing'>(site ? 'ready' : 'loading');
   useEffect(() => {
@@ -23,7 +26,7 @@ export function EstablishmentSite() {
   }, [slug]);
   useEffect(() => {
     window.scrollTo(0, 0);
-    if (!site) return;
+    if (!site || site.data.slug !== slug) return;
     const currentService = site.data.services.find(s => s.id === serviceId);
     const seo = buildSeo(currentService ? { ...site.data, services: [currentService] } : site.data, site.config, window.location.origin);
     const previousTitle = document.title;
@@ -43,7 +46,7 @@ export function EstablishmentSite() {
     meta('description', seo.description); meta('og:title', document.title, true); meta('og:description', seo.description, true); meta('og:url', canonicalHref, true); meta('og:type', 'website', true);
     meta('twitter:card', 'summary_large_image'); meta('twitter:title', document.title); meta('twitter:description', seo.description);
     if (ogImage) meta('og:image', new URL(ogImage, window.location.origin).href, true);
-    if (site.data.demo) meta('robots', 'noindex, nofollow');
+    if (site.data.demo || testing) meta('robots', 'noindex, nofollow');
     const previousCanonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     const canonical = document.createElement('link'); canonical.rel = 'canonical'; canonical.href = canonicalHref;
     const previousHref = previousCanonical?.href;
@@ -51,7 +54,7 @@ export function EstablishmentSite() {
     else document.head.append(canonical);
     const json = document.createElement('script'); json.type = 'application/ld+json'; json.textContent = serializeJsonLd(seo.jsonLd); document.head.append(json);
     return () => { document.title = previousTitle; json.remove(); cleanups.forEach(fn => fn()); if (previousCanonical) previousCanonical.href = previousHref || ''; else canonical.remove(); };
-  }, [site, serviceId, slug]);
-  if (status !== 'ready' || !site) return <div className="es-load" role="status"><h1>{status === 'loading' ? 'Preparando sua visita…' : status === 'error' ? 'Não foi possível abrir o site.' : 'Este site ainda não está disponível.'}</h1>{status === 'error' && <button onClick={() => window.location.reload()}>Tentar novamente</button>}{status === 'missing' && <a href={`/#/book/${encodeURIComponent(slug)}`}>Ir para o agendamento</a>}</div>;
-  return <SiteView data={site.data} config={site.config} serviceId={serviceId} />;
+  }, [site, serviceId, slug, testing]);
+  if (status !== 'ready' || !site || site.data.slug !== slug) return <div className="es-load" role="status"><h1>{status === 'loading' ? 'Preparando sua visita…' : status === 'error' ? 'Não foi possível abrir o site.' : 'Este site ainda não está disponível.'}</h1>{status === 'error' && <button onClick={() => window.location.reload()}>Tentar novamente</button>}{status === 'missing' && !testing && <a href={`/#/book/${encodeURIComponent(slug)}`}>Ir para o agendamento</a>}</div>;
+  return <SiteView key={location.pathname + location.search} publicPage data={site.data} config={site.config} serviceId={serviceId} />;
 }

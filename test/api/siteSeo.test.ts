@@ -148,3 +148,17 @@ it('mantém o teste na página do site mesmo quando não existe HTML nem publica
   const handler = createVercelSiteSeoHandler({readPublishedFile:async()=>null});
   expect((await handler(new Request('https://example.test/s/casa?teste=1'))).headers.get('Location')).toBe('/#/site/casa?teste=1');
 });
+
+it('preserva a simulação em navegadores sem URLSearchParams.size', async () => {
+  class LegacyParams extends URLSearchParams {}
+  Object.defineProperty(LegacyParams.prototype, 'size', { value: undefined });
+  const origin = 'https://example.test';
+  const target = '/#/site/casa';
+  const search = '?teste=1';
+  let href = '';
+  runInNewContext(fs.readFileSync('public/presenca/site-boot.js','utf8'), {
+    URL, URLSearchParams: LegacyParams, document: { currentScript: { getAttribute: () => target } },
+    window: { location: { search, origin, replace: (url: string) => { href = url; } } },
+  });
+  expect(href).toBe(origin + target + search);
+});

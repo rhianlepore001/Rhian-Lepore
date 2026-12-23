@@ -238,9 +238,11 @@ test('RPCs públicas: publicação, sanitização, equipe vigente, mini mapa seg
   expect(schema.hasOfferCatalog.itemListElement[0].price).toBe(50);
 
   const mapIframe = page.locator('iframe[title="Mapa com a localização de Casa Mock (fictícia)"]');
-  await expect(mapIframe).toHaveAttribute('src', /^https:\/\/www\.google\.com\/maps\?q=.*&output=embed$/);
+  await expect(mapIframe).toHaveCount(0);
   await expect(page.locator('.es-map-embed')).not.toHaveAttribute('data-interactive', 'true');
   await page.getByRole('button', { name: 'Explorar mapa' }).click();
+  await expect(mapIframe).toHaveAttribute('src', /^https:\/\/www\.google\.com\/maps\?q=.*&output=embed$/);
+  await expect(mapIframe).toHaveAttribute('referrerpolicy', 'no-referrer');
   await expect(page.locator('.es-map-embed')).toHaveAttribute('data-interactive', 'true');
   await expect(page.getByRole('button', { name: 'Bloquear mapa' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('link', { name: 'Como chegar' })).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps/);

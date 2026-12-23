@@ -127,7 +127,7 @@ export function createVercelSiteSeoHandler(deps: VercelSiteSeoDeps) {
       const target = testing || published
         ? `/#/site/${decodedSlug}${decodedServiceId ? '/servico/' + decodedServiceId : ''}`
         : `/#/book/${decodedSlug}`;
-      const location = params.size ? `${target}?${params}` : target;
+      const location = params.toString() ? `${target}?${params}` : target;
       return new Response(null, {
         status: 302,
         headers: {

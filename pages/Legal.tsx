@@ -64,7 +64,7 @@ export const Legal: React.FC = () => {
                                 interesse (nicho escolhido, rolagem da página, tempo de permanência e clique
                                 em criar conta), início e conclusão do cadastro e as etapas da configuração
                                 inicial da sua conta, e para melhorar e direcionar anúncios, inclusive a quem
-                                já visitou o site (remarketing). Não rastreamos a agenda, o painel nem as
+                                já visitou o site (remarketing). Não usamos a Meta para rastrear a agenda, o painel nem as
                                 páginas públicas de atendimento dos nossos clientes.
                             </p>
                             <p className={P_CLASS}>
@@ -98,6 +98,21 @@ export const Legal: React.FC = () => {
                                 interesse legítimo, e não compartilhamos com terceiros. Essas informações são apagadas
                                 quando sua conta é excluída. O identificador de clique da Meta só é gravado se você
                                 tiver aceitado os cookies de marketing. Você pode pedir acesso ou exclusão pelo e-mail de suporte.
+                            </p>
+                        </section>
+                        <section className={SECTION_CLASS}>
+                            <h2 className={H2_CLASS}>7. Estatísticas nos sites dos estabelecimentos</h2>
+                            <p className={P_CLASS}>
+                                Com permissão específica em cada página, o estabelecimento pode contar aberturas,
+                                o canal indicado no link e cliques em agendar, WhatsApp e rota para melhorar o site.
+                                Essa medição não usa cookies, dados da conta, nome, telefone ou conteúdo das conversas.
+                                O AgendiX processa os eventos para a casa, sem repassá-los à Meta.
+                            </p>
+                            <p className={P_CLASS}>
+                                Um código aleatório por abertura evita duplicações por até uma hora. O painel mostra
+                                totais dos últimos 30 dias. Recusar não limita o serviço. Revogar no início da página
+                                interrompe os próximos envios, sem desfazer os totais já registrados.
+                                Separadamente, uma reserva pode guardar a marca do link de divulgação.
                             </p>
                         </section>
                     </div>

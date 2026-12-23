@@ -1,10 +1,12 @@
 import React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SiteView } from './SiteView';
 import { contrastRatio, defaultConfig, type SiteConfig, type SiteData } from '../../lib/establishment/model';
 import { getDemoSite } from '../../lib/establishment/demos';
+import { HashRouter, Route, Routes } from 'react-router-dom';
+import { EstablishmentSite } from '../../pages/EstablishmentSite';
 
 const baseData: SiteData = {
   id: 'est-1',
@@ -237,11 +239,7 @@ describe('SiteView public site', () => {
     };
     const { container } = render(<SiteView data={baseData} config={config} />);
 
-    const mapIframe = screen.getByTitle('Mapa com a localização de Corte Fino');
-    expect(mapIframe).toHaveAttribute('src', 'https://www.google.com/maps?q=-23.5649%2C-46.6519&hl=pt-BR&z=16&output=embed');
-    expect(mapIframe).toHaveAttribute('loading', 'lazy');
-    expect(mapIframe).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-
+    expect(screen.queryByTitle(/Mapa com a localização/)).not.toBeInTheDocument();
     const mapBox = container.querySelector('.es-map-embed')!;
     expect(mapBox).not.toHaveAttribute('data-interactive', 'true');
     const toggleBtn = screen.getByRole('button', { name: 'Explorar mapa' });
@@ -250,11 +248,24 @@ describe('SiteView public site', () => {
     expect(mapBox).toHaveAttribute('data-interactive', 'true');
     expect(screen.getByRole('button', { name: 'Bloquear mapa' })).toHaveAttribute('aria-pressed', 'true');
 
+    const mapIframe = screen.getByTitle('Mapa com a localização de Corte Fino');
+    expect(mapIframe).toHaveAttribute('src', 'https://www.google.com/maps?q=-23.5649%2C-46.6519&hl=pt-BR&z=16&output=embed');
+    expect(mapIframe).toHaveAttribute('loading', 'lazy');
+    expect(mapIframe).toHaveAttribute('referrerpolicy', 'no-referrer');
+
+    await user.click(toggleBtn);
+    expect(screen.queryByTitle(/Mapa com a localização/)).not.toBeInTheDocument();
+
     expect(screen.getByText('Av. Paulista, 1000 — Bela Vista, São Paulo')).toBeInTheDocument();
     expect(screen.getByText(/Próximo ao metrô Trianon-Masp/)).toBeInTheDocument();
     const directions = screen.getByRole('link', { name: 'Como chegar' });
     expect(directions).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=-23.5649,-46.6519');
     expect(container.textContent?.toLowerCase()).not.toContain('agendix');
+  });
+
+  it('preserva a prévia de localização no editor sem referenciador', () => {
+    render(<SiteView data={baseData} config={defaultConfig(baseData)} preview />);
+    expect(screen.getByTitle(/Mapa com a localização/)).toHaveAttribute('referrerpolicy', 'no-referrer');
   });
 
   it('mantém mapa ilustrativo sem iframe externo no modo demonstração', () => {
@@ -394,7 +405,7 @@ describe('SiteView public site', () => {
     fireEvent.error(lightboxImg);
     expect(screen.getByText('Não foi possível carregar esta imagem.')).toBeInTheDocument();
 
-    await new Promise(resolve => setTimeout(resolve, 220));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 220)); });
     expect(screen.getByText('Não foi possível carregar esta imagem.')).toBeInTheDocument();
   });
 
@@ -728,4 +739,223 @@ it('não exibe rota sem alvo quando o serviço saiu do catálogo', () => {
     <SiteView data={baseData} serviceId="removed" config={{ ...defaultConfig(baseData), primaryAction: 'visit' }} />,
   );
   expect(container.querySelector('.es-header-cta button')).toBeNull();
+});
+
+const publicSite = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  subscribe: vi.fn(),
+}));
+vi.mock('../../lib/supabase', () => ({ supabase: { rpc: publicSite.rpc, auth: { onAuthStateChange: publicSite.subscribe } } }));
+
+describe('Presença • entrada pública e estatísticas opcionais', () => {
+  const send = vi.fn<typeof fetch>();
+  const payloads = () => send.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+  const choose = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const click = (selector: string) => fireEvent.click(document.querySelector(selector)!);
+  async function open(path = '/site/corte-fino', data: SiteData | null = baseData) {
+    const responses: Record<string, unknown> = data ? {
+      get_public_establishment_site: { config: data.config, booking_enabled: data.bookingEnabled },
+      get_public_profile_by_slug: {
+        id: data.id, business_slug: data.slug, business_name: data.name, address_street: data.address,
+        phone: data.phone, instagram_handle: data.instagram,
+      },
+      get_public_services_catalog: data.services.map(item => ({ ...item, duration_minutes: item.duration })),
+      get_public_team_catalog: data.team.map(item => ({ ...item, active: true })),
+      get_public_membership_plans: data.clubPlans?.map(item => ({ ...item, price_cents: item.priceCents })),
+    } : {};
+    publicSite.rpc.mockImplementation(async (name: string) => ({ data: responses[name] || null, error: null }));
+    window.history.replaceState(null, '', '/#' + path);
+    const view = render(
+      <React.StrictMode>
+        <HashRouter>
+          <Routes>
+            <Route path="/site/:slug" element={<EstablishmentSite />} />
+            <Route path="/site/:slug/servico/:serviceId" element={<EstablishmentSite />} />
+          </Routes>
+        </HashRouter>
+      </React.StrictMode>,
+    );
+    if (data) await screen.findByRole('main');
+    else await screen.findByText('Este site ainda não está disponível.');
+    return view;
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('scrollTo', vi.fn());
+    vi.stubGlobal('fetch', send.mockReset().mockImplementation(async () => new Response('true')));
+    publicSite.subscribe.mockImplementation(listener => {
+      listener('INITIAL_SESSION', null);
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('não mede antes da escolha ou na recusa, mantém a reserva e leva apenas a marca válida entre páginas', async () => {
+    const storage = vi.spyOn(Storage.prototype, 'setItem');
+    await open('/site/corte-fino?origem=instagram&nome=teste');
+    expect(document.querySelector('a[href*="/servico/srv-1"]')).toHaveAttribute('href', '/#/site/corte-fino/servico/srv-1?origem=instagram');
+    choose('Recusar');
+    click('.es-sticky button');
+    expect(screen.getByTitle('Agendamento do estabelecimento')).toHaveAttribute('src', expect.stringContaining('origem=instagram'));
+    expect(storage).not.toHaveBeenCalled();
+    storage.mockRestore();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['?origem=google', 'google'], ['?origem=qr', 'qr'], ['?origem=other', 'other'],
+    ['?origem=InStAgRaM', 'instagram'], ['?origem=teste%40example.invalid', 'unknown'],
+    ['?origem=qr&origem=google', 'unknown'], ['', 'unknown'],
+  ])('limita a marca %s e envia só os quatro campos sem sessão nem referenciador', async (query, source) => {
+    sessionStorage.setItem('agendix:presence:origin:corte-fino', 'qr');
+    await open('/site/corte-fino/servico/srv-1' + query);
+    expect(send).not.toHaveBeenCalled();
+    choose('Permitir');
+    await waitFor(() => expect(send).toHaveBeenCalledOnce());
+    const [url, options] = send.mock.calls[0];
+    expect(url).toBe(import.meta.env.VITE_SUPABASE_URL + '/rest/v1/rpc/record_presence_event');
+    expect(options).toMatchObject({ method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', keepalive: true });
+    const headers = new Headers(options?.headers);
+    expect(headers.get('apikey')).toBe(import.meta.env.VITE_SUPABASE_ANON_KEY);
+    expect(headers.has('authorization')).toBe(false);
+    expect(payloads()).toEqual([{
+      p_kind: 'view', p_slug: 'corte-fino', p_source: source,
+      p_view: expect.stringMatching(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/),
+    }]);
+    click('.es-sticky button');
+    const sourceInCore = ['other', 'unknown'].includes(source) ? 'site' : source;
+    expect(screen.getByTitle('Agendamento do estabelecimento')).toHaveAttribute('src', expect.stringContaining('origem=' + sourceInCore));
+  });
+
+  it('não bloqueia o botão enquanto aguarda a abertura e deduplica o clique entre CTAs', async () => {
+    let acknowledge!: (value: Response) => void;
+    send.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
+    await open();
+    choose('Permitir');
+    click('.es-hero-actions button');
+    expect(screen.getByTitle('Agendamento do estabelecimento')).toBeInTheDocument();
+    click('.es-booking-dialog .es-dialog-close');
+    click('.es-sticky button');
+    expect(send).toHaveBeenCalledOnce();
+    acknowledge(new Response('true'));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(payloads()[1]).toEqual({ ...payloads()[0], p_kind: 'booking' });
+  });
+
+  it('separa a saída para a rota do deslocamento na página e deduplica WhatsApp', async () => {
+    const scroll = vi.fn();
+    await open('/site/corte-fino', { ...baseData, bookingEnabled: false });
+    document.querySelector<HTMLElement>('#location')!.scrollIntoView = scroll;
+    choose('Permitir');
+    click('.es-sticky button');
+    expect(scroll).toHaveBeenCalled();
+    click('.es-location-actions a.es-button');
+    click('.es-hero-actions a.es-ghost');
+    click('.es-location-actions a.es-ghost');
+    await waitFor(() => expect(payloads().map(p => p.p_kind)).toEqual(['view', 'directions', 'whatsapp']));
+  });
+
+  it('uma falha transitória repete o mesmo nonce uma vez, sem repetir recusas do servidor', async () => {
+    send.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(new Response('false'));
+    await open();
+    choose('Permitir');
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    click('.es-sticky button');
+    await act(async () => {});
+    expect(payloads()).toEqual([payloads()[0], payloads()[0]]);
+  });
+
+  it('a revogação cancela o envio pendente e os cliques seguintes, sem recriar a abertura', async () => {
+    let acknowledge!: (value: Response) => void;
+    send.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
+    await open();
+    choose('Recusar');
+    choose('Alterar escolha');
+    choose('Permitir');
+    click('.es-hero-actions a.es-ghost');
+    choose('Revogar');
+    expect(send.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    await act(async () => acknowledge(new Response('true')));
+    click('.es-sticky button');
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it('aguarda visibilidade e cria outro nonce só quando a nova página é autorizada', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await open('/site/corte-fino?origem=google');
+    choose('Permitir');
+    expect(send).not.toHaveBeenCalled();
+    visibility.mockReturnValue('visible');
+    visibility.mockRestore();
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(document, new Event('visibilitychange'));
+    expect(send).toHaveBeenCalledOnce();
+    window.location.hash = '#/site/corte-fino/servico/srv-2?origem=google';
+    await screen.findByRole('heading', { name: 'Barba completa', level: 1 });
+    expect(send).toHaveBeenCalledOnce();
+    expect(document.querySelector('.es-breadcrumb a')).toHaveAttribute('href', '/#/site/corte-fino?origem=google');
+    choose('Permitir');
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(payloads()[1].p_view).not.toBe(payloads()[0].p_view);
+  });
+
+  it('bloqueia sessão desconhecida ou autenticada, inclusive se o login acontecer depois', async () => {
+    publicSite.subscribe.mockImplementation(() => ({ data: { subscription: { unsubscribe: vi.fn() } } }));
+    await open();
+    expect(screen.queryByText('Permitir')).toBeNull();
+    const auth = publicSite.subscribe.mock.calls.at(-1)![0];
+    act(() => auth('INITIAL_SESSION', {}));
+    expect(screen.queryByText('Permitir')).toBeNull();
+    act(() => auth('SIGNED_OUT', null));
+    choose('Permitir');
+    act(() => auth('SIGNED_IN', {}));
+    click('.es-sticky button');
+    await act(async () => {});
+    expect(screen.queryByText('Revogar')).toBeNull();
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it.each([{ globalPrivacyControl: true }, { doNotTrack: '1' }])('respeita sinal do navegador %j', async preference => {
+    vi.stubGlobal('navigator', { ...navigator, ...preference });
+    await open();
+    expect(screen.queryByText('Permitir')).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('não mede prévia, demo ou serviço inexistente', async () => {
+    const preview = render(<SiteView data={baseData} config={defaultConfig(baseData)} preview />);
+    expect(screen.queryByText('Permitir')).toBeNull();
+    preview.unmount();
+    const demo = await open('/site/demo-corte-fino');
+    expect(screen.queryByText('Permitir')).toBeNull();
+    demo.unmount();
+    await open('/site/corte-fino/servico/ausente');
+    expect(screen.queryByText('Permitir')).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('preserva o teste do dono sem reserva, contato, mapa externo ou captura', async () => {
+    const { container } = await open('/site/corte-fino?teste=1');
+    expect(screen.getByText('Modo de teste')).toBeInTheDocument();
+    expect(screen.queryByText('Permitir')).toBeNull();
+    expect(container.querySelector('a[href*="/servico/srv-1"]')).toHaveAttribute('href', '/#/site/corte-fino/servico/srv-1?teste=1');
+    expect(container.querySelector('a[href^="http"], a[href^="tel:"], a[href*="/clube/"]')).toBeNull();
+    click('.es-sticky button');
+    expect(screen.getByText(/Teste sem reserva/)).toBeInTheDocument();
+    click('.es-location-actions .es-button');
+    expect(screen.getByText(/Teste sem abrir a rota/)).toBeInTheDocument();
+    click('.es-hero-actions .es-ghost');
+    expect(screen.getByText(/Teste sem abrir o WhatsApp/)).toBeInTheDocument();
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('no teste de site despublicado não encaminha à agenda real', async () => {
+    await open('/site/corte-fino?teste=1', null);
+    expect(screen.queryByRole('link', { name: 'Ir para o agendamento' })).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
 });

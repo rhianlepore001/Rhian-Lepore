@@ -321,7 +321,7 @@
 .es-kicker::before{
   content:'';width:16px;height:1px;background:var(--es-accent);flex-shrink:0;opacity:.85;
 }
-.es-hero h1{font-size:1.72rem;max-width:22ch}
+.es-hero h1{font-size:1.72rem;max-width:22ch;overflow-wrap:anywhere}
 .establishment[data-preset=salon] .es-hero h1{font-size:1.96rem;line-height:1.04}
 .establishment[data-preset=editorial] .es-hero h1{font-size:1.8rem}
 .es-lede{font-size:.9rem;line-height:1.52;color:var(--es-body);max-width:44ch}
@@ -1411,6 +1411,7 @@
   .establishment .es-hero .es-offer-detail,
   .establishment .es-hero .es-lede{display:none}
   .establishment .es-hero.es-has-cover .es-hero-media{height:min(58svh,500px)}
+  .establishment .es-hero.es-has-cover:has(.es-measure) .es-hero-media{height:min(46svh,400px)}
 }
 
 .establishment .es-section{padding:28px 0 24px}
@@ -1534,10 +1535,11 @@
 
 @media(min-width:768px){
   .establishment:not([data-preview]) .es-hero.es-has-cover{
-    display:grid;grid-template-columns:1fr;grid-template-rows:minmax(380px,1.35fr) auto;
-    height:calc(100svh - 84px);max-height:calc(100svh - 84px);min-height:0;
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(clamp(224px,39svh,380px),1fr) auto;
+    min-height:calc(100svh - 84px);
   }
   .establishment:not([data-preview]) .es-hero.es-has-cover .es-hero-media{height:100%;min-height:0}
+  .establishment:not([data-preview]) .es-hero.es-has-cover .es-hero-photo{position:absolute;inset:0}
   .establishment .es-hero.es-has-cover .es-hero-copy{padding:16px var(--es-inline) 18px;gap:7px}
   .establishment .es-hero.es-has-cover h1,
   .establishment[data-preset=salon] .es-hero.es-has-cover h1,
@@ -1961,4 +1963,18 @@
     animation:none!important;transition:none!important;transform:none!important;
   }
   .establishment .es-section-reviews .es-carousel-slide[data-active=false] .es-review-quote{opacity:1}
+}
+
+.establishment .es-measure{
+  width:100%;max-width:52ch;margin-top:6px;padding-top:8px;
+  border-top:1px solid var(--es-line);font-size:.84rem;line-height:1.42;color:var(--es-body);
+}
+.es-measure > div{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px}
+.establishment .es-measure button{
+  min-height:44px;padding:0 2px;color:var(--es-ink);font-weight:600;
+  text-decoration:underline;text-underline-offset:4px;
+}
+.establishment .es-test-banner{
+  padding:10px var(--es-inline);font-size:.88rem;line-height:1.4;
+  background:var(--es-ink);color:var(--es-bg);text-align:center;
 }

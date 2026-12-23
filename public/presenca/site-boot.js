@@ -8,7 +8,7 @@
   const params = new URLSearchParams();
   if (['google', 'instagram', 'qr', 'other'].includes(source)) params.set('origem', source);
   if (query.getAll('teste').includes('1')) params.set('teste', '1');
-  const next = new URL(params.size ? `${target}?${params}` : target, window.location.origin);
+  const next = new URL(params.toString() ? `${target}?${params}` : target, window.location.origin);
   if (next.origin !== window.location.origin) return;
   window.location.replace(next.href);
 })();

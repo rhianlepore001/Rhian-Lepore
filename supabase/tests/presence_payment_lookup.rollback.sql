@@ -1,0 +1,1 @@
+drop index concurrently public.presence_payment_appointment_idx;

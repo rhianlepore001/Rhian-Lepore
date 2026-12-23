@@ -1,5 +1,7 @@
 # Presença • da descoberta ao atendimento
 
+Esta é a avaliação do primeiro ciclo. Para as alterações posteriores à versão 45eeafa2, consulte [atividade, privacidade e prévia do Dashboard](cenarios.md).
+
 Base 55bd64a0. Diagnóstico pré-implementação, hipóteses e contrato de aceite (TLC).
 
 O mapa Graphify está em 6af8a006. Conferimos os caminhos no código atual. O PRD ainda debate SEO e rotas já entregues em api/site-seo, site-boot e publish-establishment-site. /s/slug e serviço levam ao site, com fallback para book. SiteEditor e establishmentSite separam rascunho, liberação e publicação. sharing já gera QR e URLs marcadas. SiteView conserva origem na sessão e abre o booking real, mas todos os CTAs presumem reserva. A migração v2 já propaga referral_source. O CRM identifica cadastro, não descoberta. O checkout pode usar preço previsto e gerar registro sem método. Agenda oferece convite individual em detalhes de concluído, inclusive presencial. A migration 20261121083646 permite vários tokens por visita. PublicReview publica avaliação sem identificar o cliente. Não há painel de atribuição, vínculo com Google nem medição de tráfego comprovada.
@@ -20,7 +22,7 @@ A página pública conserva slug, serviço, prévia, identidade e o agendamento 
 
 O dono reutiliza o endereço e Maps existentes e informa o link direto de avaliação em Textos. São aceitos apenas HTTPS em g.page/r/…/review ou search.google.com/local/writereview com placeid. A validação limita o destino, mas o dono precisa conferir a empresa correta. O link marcado de divulgação é para o campo Site do Google. O botão de reserva do perfil exige um caminho próprio que conclua o agendamento. Nenhum perfil é editado automaticamente.
 
-Descoberta e atendimento são sinais separados. O Core já guarda a marca da sessão por slug e a transfere quando a assinatura da RPC suporta a origem. Ela pode ter sido compartilhada. A versão antiga da RPC continua aceitando reserva e pode perder a marca. “Site sem canal” identifica o caminho do site, sem atribuir um canal externo. Não há contador de acessos, ranking, ROI, cliques ou avaliações publicadas no Google.
+Descoberta e atendimento são sinais separados. O Core já guarda a marca da sessão por slug e a transfere quando a assinatura da RPC suporta a origem. Ela pode ter sido compartilhada. A versão antiga da RPC continua aceitando reserva e pode perder a marca. “Site sem canal” identifica o caminho do site, sem atribuir um canal externo. O primeiro ciclo não tinha contagem de acessos ou cliques. O ciclo seguinte acrescentou contagem opcional por abertura e tipo de clique. Ranking, ROI e avaliações publicadas no Google continuam fora do relatório.
 
 Na Agenda, o profissional responsável ou o dono abre um concluído. A Agenda filtra atendimentos da fila, então o Histórico da fila também oferece o convite em comandas encerradas com atendimento vinculado. A RPC valida de novo a empresa, o profissional e a conclusão. O convite do Core segue disponível sem Presença. A extensão exige módulo habilitado e site publicado. O compartilhamento é manual. Google aparece antes ou depois da avaliação do AgendiX, sem depender de resposta ou nota. No canal do AgendiX, nota e comentário podem aparecer publicamente. A declaração de origem fica em tabela privada com RLS, sem nome ou telefone adicional.
 

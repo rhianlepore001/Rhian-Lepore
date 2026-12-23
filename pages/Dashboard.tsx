@@ -13,6 +13,7 @@ import { useTodayAgenda, useQueueWaitingCount } from '../hooks/useTodayAgenda';
 import { useOccupancyRate } from '../hooks/useOccupancyRate';
 import { useStaffEarnings } from '../hooks/useStaffEarnings';
 import { SetupCopilot } from '../components/dashboard/SetupCopilot';
+import { PresencePreview } from '../components/dashboard/PresencePreview';
 import { SmartNotificationsBanner } from '../components/SmartNotifications';
 import { NextAppointmentHero } from '../components/dashboard/NextAppointmentHero';
 import { AttentionInbox, type AttentionItem } from '../components/dashboard/AttentionInbox';
@@ -313,6 +314,8 @@ export const Dashboard: React.FC = () => {
           ) : undefined
         }
       />
+
+      <PresencePreview />
 
       {redirectToast && (
         <div

@@ -52,3 +52,29 @@ export async function loadPresenceResults() {
     if (error) throw error;
     return results.parse(data);
 }
+
+const instant = z.string().datetime({ offset: true });
+const traffic = z.object({
+    views: count,
+    booking: count,
+    whatsapp: count,
+    directions: count,
+    sources: z.object({ google: count, instagram: count, qr: count, other: count, unknown: count }),
+    limited: z.boolean(),
+    as_of: instant,
+    since: instant,
+}).refine(value =>
+    Date.parse(value.since) < Date.parse(value.as_of) &&
+    Object.values(value.sources).reduce((sum, n) => sum + n, 0) === value.views,
+);
+
+export type TrafficDays = 7 | 30;
+
+export async function loadPresenceTraffic(days: TrafficDays) {
+    const { data, error } = await supabase.rpc('presence_traffic', { p_days: days });
+    if (error) throw error;
+    const report = traffic.parse(data);
+    const rounding = Date.parse(report.as_of) - Date.parse(report.since) - days * 86400000;
+    if (rounding < 0 || rounding >= 60000) throw new Error('Período de atividade inválido');
+    return report;
+}

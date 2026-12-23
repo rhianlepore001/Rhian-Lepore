@@ -6,5 +6,5 @@ export default defineConfig({
   grep: /atividade/,
   testMatch: /atividade\.spec\.ts/,
   timeout: 160000,
-  outputDir: '../../artifacts/atividade-results',
+  outputDir: '../../artifacts/establishment-test-results/atividade',
 });

@@ -822,3 +822,16 @@ describe('SiteEditor panel', () => {
   });
 });
 
+
+it('protege o rascunho e permite nova leitura antes de editar em qualquer aba', async () => {
+  loadOwnerSiteMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+    storage: 'remote', published: false, presenceEnabled: true, config: defaultConfig(data),
+  });
+  render(<SiteEditor data={data} initial={defaultConfig(data)} companyId="business" />);
+  expect(screen.queryByText('Liberar publicação')).toBeNull();
+  expect(await screen.findByText('Não foi possível confirmar a publicação.')).toBeVisible();
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(saveOwnerSiteDraftMock).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByRole('button', { name: 'Publicar' })).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -123,4 +124,27 @@ it('mantém o site publicado e o serviço quando o HTML ainda não sincronizou',
   const handler = createVercelSiteSeoHandler({ readPublishedFile: async () => null, isPublished: async () => true });
   const result = await handler(new Request('https://example.test/s/casa/servico/corte?origem=google'));
   expect(result.headers.get('Location')).toBe('/#/site/casa/servico/corte?origem=google');
+});
+
+it.each([
+  ['?origem=google&extra=valor.invalido+1', '?origem=google'],
+  ['?origem=google&origem=qr', ''],
+  ['?origem=desconhecida&extra=1234', ''],
+  ['?teste=1&origem=qr', '?origem=qr&teste=1'],
+])('filtra parâmetros no HTML e no redirecionamento de %s', async (search, expected) => {
+  const target = '/#/site/casa';
+  const origin = 'https://example.test';
+  const handler = createVercelSiteSeoHandler({readPublishedFile:async()=>null, isPublished:async()=>true});
+  expect((await handler(new Request(origin+'/s/casa'+search))).headers.get('Location')).toBe(target+expected);
+  let href = '';
+  runInNewContext(fs.readFileSync('public/presenca/site-boot.js','utf8'), {
+    URL, URLSearchParams, document: { currentScript: { getAttribute: () => target } },
+    window: { location: { search, origin, replace: (url: string) => { href = url; } } },
+  });
+  expect(href).toBe(origin+target+expected);
+});
+
+it('mantém o teste na página do site mesmo quando não existe HTML nem publicação', async () => {
+  const handler = createVercelSiteSeoHandler({readPublishedFile:async()=>null});
+  expect((await handler(new Request('https://example.test/s/casa?teste=1'))).headers.get('Location')).toBe('/#/site/casa?teste=1');
 });

@@ -117,12 +117,17 @@ export function createVercelSiteSeoHandler(deps: VercelSiteSeoDeps) {
 
     const html = await deps.readPublishedFile(storagePath);
     if (!html) {
-      const origem = (url.searchParams.get('origem') || '').trim();
+      const markers = url.searchParams.getAll('origem');
+      const source = markers.length === 1 ? markers[0].trim().toLowerCase() : '';
+      const testing = url.searchParams.getAll('teste').includes('1');
+      const params = new URLSearchParams();
+      if (['google', 'instagram', 'qr', 'other'].includes(source)) params.set('origem', source);
+      if (testing) params.set('teste', '1');
       const published = await deps.isPublished?.(decodedSlug);
-      const target = published
+      const target = testing || published
         ? `/#/site/${decodedSlug}${decodedServiceId ? '/servico/' + decodedServiceId : ''}`
         : `/#/book/${decodedSlug}`;
-      const location = /^[a-z0-9_-]{1,40}$/i.test(origem) ? `${target}?origem=${encodeURIComponent(origem)}` : target;
+      const location = params.size ? `${target}?${params}` : target;
       return new Response(null, {
         status: 302,
         headers: {

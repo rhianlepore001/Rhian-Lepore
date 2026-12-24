@@ -7,11 +7,28 @@ begin
     assert presence_traffic(30) is null and presence_summary() is null, 'unavailable without purge';
     reset role;
     perform private.purge_presence_traffic();
+    perform set_config('request.jwt.claim.sub','',true);
+    assert not record_presence_event('casa-c',gen_random_uuid(),'view','google'), 'manual cleanup cannot enable collection';
+    perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000004',true);
+    assert presence_summary() is null and presence_traffic(7) is null, 'manual cleanup cannot imply available analytics';
+    if current_setting('listen_addresses')<>'' or exists(select from pg_catalog.pg_extension where extname='pg_cron') then
+        raise exception 'simulation requires isolated socket-only harness without pg_cron';
+    end if;
+    insert into private.presence_retention(run_id,ran_at) values(-1,now());
+    assert presence_traffic(7) is null, 'timestamp alone cannot enable collection';
+end $$;
+
+create or replace function private.presence_cron_ready(p_run_id bigint)
+returns boolean language sql stable security invoker set search_path='' as $$ select p_run_id=-1 $$;
+
+do $$
+begin
+    perform set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000004',true);
     update private.presence_retention set ran_at=now()-interval '2 hours';
     assert presence_traffic(7) is null, 'expired maintenance';
     perform set_config('request.jwt.claim.sub','',true);
     assert not record_presence_event('casa-c',gen_random_uuid(),'view','google'), 'collection stops when maintenance expires';
-    perform private.purge_presence_traffic();
+    update private.presence_retention set ran_at=now();
 end $$;
 
 do $$
@@ -142,6 +159,7 @@ begin
         foreach who in array array['anon','authenticated'] loop
             assert not has_table_privilege(who,tbl,'SELECT, INSERT, UPDATE, DELETE, TRUNCATE');
             assert not has_function_privilege(who,'private.purge_presence_traffic()','EXECUTE');
+            assert not has_function_privilege(who,'private.presence_cron_ready(bigint)','EXECUTE');
         end loop;
     end loop;
 end $$;

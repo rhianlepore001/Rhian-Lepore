@@ -33,23 +33,57 @@ revoke all on private.presence_openings,private.presence_minutes from public,ano
 
 create table private.presence_retention (
     singleton boolean primary key default true check (singleton),
+    run_id bigint not null,
     ran_at timestamptz not null
 );
 alter table private.presence_retention enable row level security;
 revoke all on private.presence_retention from public,anon,authenticated,service_role;
 
 create function private.purge_presence_traffic() returns void
-language sql security invoker set search_path = '' as $$
+language plpgsql security invoker set search_path = '' as $$
+begin
     delete from private.presence_openings where opened_at<=now()-interval '1 hour';
     delete from private.presence_minutes where bucket<date_trunc('minute',now())-interval '720 hours';
-    insert into private.presence_retention(ran_at) values(now())
-        on conflict(singleton) do update set ran_at=excluded.ran_at;
-$$;
+    if exists (select from pg_catalog.pg_extension where extname='pg_cron') then
+        insert into private.presence_retention(run_id,ran_at)
+            select runid,now() from cron.job_run_details
+            where job_pid=pg_backend_pid() and status='running' and database=current_database()
+              and username=current_user and command='select private.purge_presence_traffic()'
+            order by runid desc limit 1
+        on conflict(singleton) do update set run_id=excluded.run_id,ran_at=excluded.ran_at;
+    end if;
+end $$;
 revoke all on function private.purge_presence_traffic() from public,anon,authenticated,service_role;
+
+create function private.presence_cron_ready(p_run_id bigint)
+returns boolean language plpgsql stable security invoker set search_path = '' as $$
+begin
+    if not exists (select from pg_catalog.pg_extension where extname='pg_cron')
+       or current_setting('cron.launch_active_jobs',true) is distinct from 'on'
+       or current_setting('cron.log_run',true) is distinct from 'on' then
+        return false;
+    end if;
+    return exists (
+        select from cron.job_run_details r join cron.job j on j.jobid=r.jobid
+        where r.runid=p_run_id and r.status='succeeded' and r.end_time>now()-interval '2 hours'
+          and j.jobname='agendix-presence-traffic-expiry' and j.active and j.schedule='7 * * * *'
+          and j.command='select private.purge_presence_traffic()' and r.command=j.command
+          and j.database=current_database() and r.database=j.database
+          and j.username=current_user and r.username=j.username
+          and not exists (select from cron.job_run_details later
+              where later.runid>r.runid and later.jobid=j.jobid and later.status='failed')
+    );
+exception when insufficient_privilege or undefined_table or invalid_schema_name or undefined_column then
+    return false;
+end $$;
+revoke all on function private.presence_cron_ready(bigint) from public,anon,authenticated,service_role;
 
 do $$
 begin
     if exists (select 1 from pg_catalog.pg_extension where extname='pg_cron') then
+        if exists (select from cron.job where jobname='agendix-presence-traffic-expiry' and username=current_user) then
+            raise exception 'presence_cron_name_conflict';
+        end if;
         perform cron.schedule('agendix-presence-traffic-expiry','7 * * * *','select private.purge_presence_traffic()');
     end if;
 end $$;
@@ -69,7 +103,8 @@ begin
         or p_slug is null or octet_length(p_slug) not between 1 and 256 then
         return false;
     end if;
-    if not exists (select 1 from private.presence_retention where ran_at>now()-interval '2 hours') then
+    if not exists (select from private.presence_retention
+        where ran_at>now()-interval '2 hours' and private.presence_cron_ready(run_id)) then
         return false;
     end if;
     select min(s.company_id) into tenant
@@ -137,7 +172,8 @@ begin
     if not exists (select 1 from public.establishment_sites s where s.company_id=tenant and s.presence_enabled and s.published) then
         return null;
     end if;
-    if not exists (select 1 from private.presence_retention where ran_at>now()-interval '2 hours') then
+    if not exists (select from private.presence_retention
+        where ran_at>now()-interval '2 hours' and private.presence_cron_ready(run_id)) then
         return null;
     end if;
     since := date_trunc('minute',now())-p_days*interval '24 hours';

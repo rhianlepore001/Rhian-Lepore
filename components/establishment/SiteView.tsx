@@ -3,6 +3,8 @@ import {
   accessibleAccent,
   accessibleButton,
   applyNormalizedSiteConfig,
+  canBook,
+  validSitePhone,
   defaultConfig,
   formatPrice,
   headerSurface,
@@ -22,6 +24,8 @@ import {
   type SiteData,
   type SiteService,
 } from '../../lib/establishment/model';
+import { usePresenceConsent } from './PresenceConsent';
+import { presenceRoute } from '../../lib/establishment/presenceCapture';
 import { studioCopy } from '../../lib/establishment/copy';
 import { openingStatus, timezoneForRegion, weekdayNumbers } from '../../lib/establishment/hours';
 import { buildGoogleMapsDirectionsUrl, buildSafeMapEmbedUrl } from '../../lib/establishment/location';
@@ -37,6 +41,7 @@ interface SiteViewProps {
   config: SiteConfig;
   serviceId?: string;
   preview?: boolean;
+  publicPage?: boolean;
 }
 
 interface BookingContext {
@@ -44,8 +49,6 @@ interface BookingContext {
   professionalId?: string;
   offer?: boolean;
 }
-
-const ALLOWED_ORIGINS = new Set(['instagram', 'google', 'qr']);
 
 function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).map(part => part[0]).slice(0, 2).join('').toUpperCase();
@@ -88,34 +91,6 @@ function currentWeekdayIndex(timeZone: string): number {
   } catch {
     return new Date().getDay();
   }
-}
-
-function readOriginParam(slug?: string): string | undefined {
-  if (typeof window === 'undefined') return undefined;
-  const hashQuery = window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '';
-  const fromHash = new URLSearchParams(hashQuery).get('origem')?.trim().toLowerCase();
-  const fromSearch = new URLSearchParams(window.location.search).get('origem')?.trim().toLowerCase();
-  const found = [fromHash, fromSearch].find(val => val && ALLOWED_ORIGINS.has(val));
-  const key = slug ? `agendix:presence:origin:${slug}` : '';
-  if (found) {
-    if (key) {
-      try {
-        sessionStorage.setItem(key, found);
-      } catch {
-        // ignore storage errors
-      }
-    }
-    return found;
-  }
-  if (key) {
-    try {
-      const stored = sessionStorage.getItem(key)?.trim().toLowerCase();
-      if (stored && ALLOWED_ORIGINS.has(stored)) return stored;
-    } catch {
-      // ignore storage errors
-    }
-  }
-  return undefined;
 }
 
 function openNativeDialog(element: HTMLDialogElement | null) {
@@ -224,6 +199,7 @@ function LocationMap({
   demo,
   preview,
   directionsUrl,
+  onDirections,
 }: {
   accent: string;
   name: string;
@@ -235,9 +211,10 @@ function LocationMap({
   demo: boolean;
   preview?: boolean;
   directionsUrl?: string;
+  onDirections: () => void;
 }) {
   const [loaded, setLoaded] = useState(false);
-  const [interactive, setInteractive] = useState(false);
+  const [interactiveUrl, setInteractiveUrl] = useState<string>();
   const rawEmbedUrl = useMemo(
     () => (demo ? undefined : buildSafeMapEmbedUrl({ address, lat, lng, region })),
     [demo, address, lat, lng, region],
@@ -258,7 +235,7 @@ function LocationMap({
 
   useEffect(() => {
     setLoaded(false);
-    setInteractive(false);
+    setInteractiveUrl(undefined);
   }, [embedUrl]);
 
   if (!embedUrl) {
@@ -267,6 +244,7 @@ function LocationMap({
         <a
           className="es-map es-map-link"
           href={directionsUrl}
+          onClick={onDirections}
           target="_blank"
           rel="noreferrer"
           aria-label={`Abrir localização de ${name} no mapa`}
@@ -284,6 +262,7 @@ function LocationMap({
     );
   }
 
+  const interactive = interactiveUrl === embedUrl;
   return (
     <div
       className="es-map es-map-embed"
@@ -292,18 +271,23 @@ function LocationMap({
     >
       <MapSketch accent={accent} />
       {mapPinSvg}
-      <iframe
-        title={`Mapa com a localização de ${name}`}
-        src={embedUrl}
-        loading="lazy"
-        referrerPolicy="strict-origin-when-cross-origin"
-        onLoad={() => setLoaded(true)}
-      />
+      {(preview || interactive) && (
+        <iframe
+          title={`Mapa com a localização de ${name}`}
+          src={embedUrl}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(true)}
+        />
+      )}
       <button
         type="button"
         className="es-map-toggle"
         aria-pressed={interactive}
-        onClick={() => setInteractive(prev => !prev)}
+        onClick={() => {
+          if (!preview) setLoaded(false);
+          setInteractiveUrl(interactive ? undefined : embedUrl);
+        }}
       >
         {interactive ? 'Bloquear mapa' : 'Explorar mapa'}
       </button>
@@ -314,7 +298,7 @@ function LocationMap({
 
 export { placeFromAddress };
 
-export function SiteView({ data: sourceData, config: incoming, serviceId, preview = false }: SiteViewProps) {
+export function SiteView({ data: sourceData, config: incoming, serviceId, preview = false, publicPage = false }: SiteViewProps) {
   const config = useMemo(() => normalizeSiteConfig(incoming, defaultConfig(sourceData)), [incoming, sourceData]);
   const data = useMemo(() => applyNormalizedSiteConfig(sourceData, config), [sourceData, config]);
   const copy = useMemo(() => studioCopy(data.kind, data.region), [data.kind, data.region]);
@@ -383,7 +367,13 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
   );
 
   const service = serviceId ? data.services.find(item => item.id === serviceId) : undefined;
-  const home = `/#/site/${encodeURIComponent(data.slug)}`;
+  const { source, testing, suffix } = presenceRoute();
+  const { prompt, record } = usePresenceConsent(
+    publicPage && !testing && !preview && !data.demo && (!serviceId || Boolean(service)),
+    data.slug, () => setLegalDoc('privacy'),
+  );
+  const sitePath = `/#/site/${encodeURIComponent(data.slug)}`;
+  const home = sitePath + suffix;
   const beauty = data.kind === 'beauty';
   const cover = data.cover;
   const logo = data.logo;
@@ -397,6 +387,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
   const offer = offerDisplay(config.offer);
   const offerVisible = Boolean(
     config.offer.enabled &&
+      (!config.offer.serviceId || data.services.some(item => item.id === config.offer.serviceId && item.price > 0 && item.duration > 0)) &&
       offer.title &&
       (!config.offer.expires || new Date(`${config.offer.expires}T23:59:59`).getTime() >= Date.now()),
   );
@@ -436,6 +427,11 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
       setNotice('A prévia não faz agendamentos. Abra o site para testar o fluxo.');
       return;
     }
+    if (testing) {
+      setNotice('Teste sem reserva. A agenda real não foi aberta.');
+      return;
+    }
+    record('booking');
     setBooking(context);
   };
 
@@ -731,7 +727,6 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const originSource = useMemo(() => readOriginParam(data.slug), [data.slug]);
   const params = new URLSearchParams({
     agendar: '1',
     embed: 'site',
@@ -745,26 +740,19 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
   });
   if (booking?.serviceId) params.set('rebook', booking.serviceId);
   if (booking?.professionalId) params.set('pro', booking.professionalId);
-  params.set('origem', originSource || 'site');
+  params.set('origem', source === 'unknown' || source === 'other' ? 'site' : source);
 
   const bookingSlug = data.demo ? `simulacao-${beauty ? 'beauty' : 'barber'}` : encodeURIComponent(data.slug);
   const bookingUrl = data.demo
     ? `/demo-preview#/demo/${beauty ? 'beauty' : 'barber'}/book/${bookingSlug}?${params}`
     : `/#/book/${bookingSlug}?${params}`;
 
-  const serviceLink = (targetId: string) => `${home}/servico/${encodeURIComponent(targetId)}`;
+  const serviceLink = (targetId: string) => `${sitePath}/servico/${encodeURIComponent(targetId)}${suffix}`;
   const imageError = (event: React.SyntheticEvent<HTMLImageElement>) => {
     event.currentTarget.closest('.es-photo')?.setAttribute('data-broken', 'true');
   };
 
-  const primary = (label: string, context: BookingContext = {}, className = '', withArrow = true) => (
-    <button type="button" className={`es-button ${className}`} onClick={() => openBooking(context)}>
-      <span>{label}</span>
-      {withArrow && arrowRightSvg}
-    </button>
-  );
-
-  const whatsapp = data.phone ? buildWhatsAppLink(data.phone, data.region) : undefined;
+  const whatsapp = data.phone && validSitePhone(data.phone, data.region) ? buildWhatsAppLink(data.phone, data.region) : undefined;
   const directionsUrl = buildGoogleMapsDirectionsUrl({
     name: data.name,
     address: data.address,
@@ -775,6 +763,39 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
   const hasLocationTarget = Boolean(data.address || directionsUrl || (data.lat !== undefined && data.lng !== undefined));
   const id = (section: string) => `${preview ? 'preview-' : ''}${section}`;
   const has = (key: (typeof sections)[number]['id']) => sections.some(section => section.id === key);
+
+  const online = canBook(data, config) && (!serviceId || !!service && service.price > 0 && service.duration > 0);
+  const contactFirst = !online && whatsapp && (config.primaryAction === 'whatsapp' || !has('location'));
+  const outgoing = (action: 'whatsapp' | 'directions', className: string, children: React.ReactNode) => {
+    if (testing) {
+      const message = action === 'whatsapp' ? 'Teste sem abrir o WhatsApp.' : 'Teste sem abrir a rota no Google Maps.';
+      return <button type="button" className={className} onClick={() => setNotice(message)}>{children}</button>;
+    }
+    return (
+      <a className={className} href={action === 'whatsapp' ? whatsapp : directionsUrl}
+        target="_blank" rel="noopener noreferrer" onClick={() => record(action)}>
+        {children}
+      </a>
+    );
+  };
+  const primary = (label: string, context: BookingContext = {}, className = '', withArrow = true) => {
+    if (serviceId && !service) return null;
+    const classes = `es-button ${className}`;
+    const arrow = withArrow && arrowRightSvg;
+    if (online && context.serviceId && !data.services.some(item => item.id === context.serviceId && item.price > 0 && item.duration > 0)) return null;
+    if (online) return (
+      <button type="button" className={classes} onClick={() => openBooking(context)}>
+        <span>{label}</span>{arrow}
+      </button>
+    );
+    if (contactFirst) return outgoing('whatsapp', classes, <><span>WhatsApp</span>{arrow}</>);
+    if (!has('location')) return null;
+    return (
+      <button type="button" className={classes} onClick={() => scrollTo('location')}>
+        <span>{hasLocationTarget ? copy.directions : 'Ver horários'}</span>{arrow}
+      </button>
+    );
+  };
 
   const nav = [
     {
@@ -851,9 +872,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
               {arrowRightSvg}
             </a>
           </div>
-          <button type="button" className="es-button" onClick={() => openBooking({ serviceId: item.id })}>
-            <span>Agendar</span>
-          </button>
+          {primary(data.region === 'PT' ? 'Marcar' : 'Agendar', { serviceId: item.id }, '', false)}
         </article>
       );
     }
@@ -923,9 +942,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
             </div>
           )}
           <div className="es-service-actions">
-            <button type="button" className="es-button es-book es-button-block" onClick={() => openBooking({ serviceId: item.id })}>
-              <span>{bookLabel}</span>
-            </button>
+            {primary(bookLabel, { serviceId: item.id }, 'es-book es-button-block', false)}
             <a className="es-service-more" href={serviceLink(item.id)}>
               Ver página do serviço
               {arrowRightSvg}
@@ -951,9 +968,10 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
           lat={data.lat}
           lng={data.lng}
           region={data.region}
-          demo={data.demo}
+          demo={data.demo || testing}
           preview={preview}
           directionsUrl={directionsUrl}
+          onDirections={() => record('directions')}
         />
       )}
       <div className="es-location-info">
@@ -983,8 +1001,8 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
         )}
         {(data.phone || data.instagram) && (
           <div className="es-location-meta">
-            {data.phone && <a href={`tel:${data.phone.replace(/\s+/g, '')}`}>{data.phone}</a>}
-            {data.instagram && (
+            {!testing && data.phone && <a href={`tel:${data.phone.replace(/\s+/g, '')}`}>{data.phone}</a>}
+            {!testing && data.instagram && (
               <a href={`https://www.instagram.com/${data.instagram.replace(/^@/, '')}/`} target="_blank" rel="noreferrer">
                 @{data.instagram.replace(/^@/, '')}
               </a>
@@ -992,11 +1010,8 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
           </div>
         )}
         <div className="es-location-actions">
-          {directionsUrl && !data.demo && (
-            <a className="es-button" href={directionsUrl} target="_blank" rel="noreferrer">
-              <span>{copy.directions}</span>
-              {arrowRightSvg}
-            </a>
+          {directionsUrl && !data.demo && outgoing('directions', 'es-button',
+            <><span>{online ? copy.directions : 'Abrir rota no Google Maps'}</span>{arrowRightSvg}</>,
           )}
           {data.demo && data.address && (
             <span className="es-button" aria-disabled="true">
@@ -1004,9 +1019,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
             </span>
           )}
           {whatsapp && (
-            <a className="es-ghost" href={whatsapp} target="_blank" rel="noreferrer">
-              WhatsApp
-            </a>
+            outgoing('whatsapp', 'es-ghost', 'WhatsApp')
           )}
         </div>
       </div>
@@ -1288,9 +1301,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                         <h3>{person.name}</h3>
                         {person.bio && <p>{person.bio}</p>}
                       </div>
-                      <button type="button" className="es-button es-team-book" onClick={() => openBooking({ professionalId: person.id })}>
-                        <span>{copy.bookWith(person.name)}</span>
-                      </button>
+                      {online && primary(copy.bookWith(person.name), { professionalId: person.id }, 'es-team-book', false)}
                     </div>
                   </article>
                 ))}
@@ -1393,12 +1404,14 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                             : copy.clubUnlimited}
                         </span>
                       </p>
-                      {preview || data.demo ? (
+                      {preview || data.demo || testing ? (
                         <button
                           type="button"
                           className="es-button es-button-block"
                           onClick={() => {
-                            if (preview) {
+                            if (testing) {
+                              setNotice('Teste sem assinatura. Nenhum plano foi contratado.');
+                            } else if (preview) {
                               setNotice('A prévia não realiza assinaturas. Abra o site para testar o fluxo.');
                             } else {
                               setSelectedClubPlan(plan);
@@ -1538,6 +1551,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
       </header>
 
       <main id="es-content" tabIndex={-1}>
+        {testing && <p className="es-test-banner"><strong>Modo de teste</strong> · Sem estatísticas, reservas ou contatos reais.</p>}
         {serviceId ? (
           service ? (
             <>
@@ -1568,12 +1582,11 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                     photo(service.image, service.name, { className: 'es-detail-photo es-detail-photo-mobile', priority: true, width: 720, height: 540 })}
                   <div className="es-detail-actions" data-sticky-twin={showSticky || undefined}>
                     {primary(copy.bookService, { serviceId: service.id }, 'es-button-block')}
-                    {whatsapp && (
-                      <a className="es-ghost es-button-block" href={whatsapp} target="_blank" rel="noreferrer">
-                        {copy.whatsappQuestion}
-                      </a>
+                    {whatsapp && !contactFirst && (
+                      outgoing('whatsapp', 'es-ghost es-button-block', copy.whatsappQuestion)
                     )}
                   </div>
+                  {prompt}
                   {service.includes.length > 0 && (
                     <div className="es-detail-block">
                       <h2>{copy.includes}</h2>
@@ -1593,10 +1606,8 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                       <p>{service.audience}</p>
                     </div>
                   )}
-                  {showSticky && whatsapp && (
-                    <a className="es-text-button es-detail-whatsapp-mobile" href={whatsapp} target="_blank" rel="noreferrer">
-                      {copy.whatsappQuestion}
-                    </a>
+                  {showSticky && !contactFirst && whatsapp && (
+                    outgoing('whatsapp', 'es-text-button es-detail-whatsapp-mobile', copy.whatsappQuestion)
                   )}
                 </div>
                 {service.image &&
@@ -1625,14 +1636,20 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                           <h3>{pairs[0].caption ? pairs[0].caption.split('—')[0].trim() : service.name}</h3>
                           <p>
                             {beauty
-                              ? 'Deslize o divisor ao lado para conferir o caimento e a luminosidade do resultado antes de escolher seu horário.'
-                              : 'Deslize o divisor ao lado para ver o acabamento de perto e escolha o melhor horário na agenda.'}
+                              ? 'Deslize o divisor ao lado para conferir o caimento e a luminosidade do resultado.'
+                              : 'Deslize o divisor ao lado para ver o acabamento de perto.'}
                           </p>
                           {primary(copy.bookService, { serviceId: service.id })}
                         </aside>
                       )}
                     </div>
                   </div>
+                </section>
+              )}
+              {!online && has('location') && (
+                <section id={id('location')} className="es-section es-wrap">
+                  <h2>{copy.locationTitle()}</h2>
+                  {locationBlock}
                 </section>
               )}
               {data.services.length > 1 && (
@@ -1691,10 +1708,8 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                 )}
                 <div className="es-hero-actions es-hero-enter" style={{ '--es-delay': '195ms' } as React.CSSProperties}>
                   {primary(ctaLabel, offerVisible ? { serviceId: config.offer.serviceId, offer: true } : {})}
-                  {whatsapp && (
-                    <a className="es-ghost" href={whatsapp} target="_blank" rel="noreferrer">
-                      {copy.whatsapp}
-                    </a>
+                  {whatsapp && !contactFirst && (
+                    outgoing('whatsapp', 'es-ghost', copy.whatsapp)
                   )}
                 </div>
                 {offerVisible && (
@@ -1715,7 +1730,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                     )}
                   </p>
                 )}
-                {(hasRating || status || data.hours[0]) && (
+                {(hasRating || status) && (
                   <div className="es-trust es-hero-enter-fade" style={{ '--es-delay': '230ms' } as React.CSSProperties}>
                     {hasRating && (
                       <strong className="es-trust-rating">
@@ -1725,7 +1740,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                         <span>{data.rating!.toFixed(1).replace('.', ',')} · {data.reviewCount} {reviewWord}</span>
                       </strong>
                     )}
-                    {hasRating && (status || data.hours[0]) && (
+                    {hasRating && status && (
                       <span className="es-trust-sep" aria-hidden="true">|</span>
                     )}
                     {status && (
@@ -1734,11 +1749,9 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
                         {status.label}
                       </em>
                     )}
-                    {!status && data.hours[0] && (
-                      <em className="es-trust-status">{copy.openToday(data.hours[0].hours)}</em>
-                    )}
                   </div>
                 )}
+                {prompt}
               </div>
             </section>
 
@@ -1781,7 +1794,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
               <div className="es-wrap">
                 <div className="es-close-inner">
                   {offerVisible && <p className="es-kicker">{offer.title}</p>}
-                  <h2>{copy.closeTitle(data.name)}</h2>
+                  <h2>{online ? copy.closeTitle(data.name) : data.name}</h2>
                   {primary(ctaLabel, offerVisible ? { serviceId: config.offer.serviceId, offer: true } : {})}
                 </div>
               </div>
@@ -1826,7 +1839,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
               ))}
             <button type="button" onClick={() => setLegalDoc('privacy')}>Privacidade</button>
             <button type="button" onClick={() => setLegalDoc('terms')}>Termos</button>
-            <span className="es-footer-note">{copy.footerNote}</span>
+            {online && <span className="es-footer-note">{copy.footerNote}</span>}
           </div>
         </div>
       </footer>
@@ -1875,9 +1888,7 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
             {data.demo && <small>{copy.demoBooking}</small>}
             {whatsapp && (
               <div>
-                <a className="es-booking-whatsapp" href={whatsapp} target="_blank" rel="noreferrer">
-                  Prefere falar no WhatsApp?
-                </a>
+                {outgoing('whatsapp', 'es-booking-whatsapp', 'Prefere falar no WhatsApp?')}
               </div>
             )}
           </div>
@@ -2029,10 +2040,11 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
               className="es-button es-button-block"
               onClick={() => {
                 setSelectedClubPlan(null);
-                openBooking();
+                if (online) openBooking();
+                else scrollTo('services');
               }}
             >
-              <span>Simular agendamento</span>
+              <span>{online ? 'Simular agendamento' : copy.seeServices}</span>
               {arrowRightSvg}
             </button>
           </div>
@@ -2064,10 +2076,21 @@ export function SiteView({ data: sourceData, config: incoming, serviceId, previe
               </button>
             </div>
             {legalDoc === 'privacy' ? (
-              <p className="es-club-desc">
-                {data.name} utiliza os dados informados no agendamento exclusivamente para confirmar horários,
-                avisar sobre remarcações e realizar o atendimento solicitado, em conformidade com a legislação de proteção de dados.
-              </p>
+              <>
+                <p className="es-club-desc">
+                  {data.name} usa os dados da reserva para confirmar horários, avisar sobre remarcações e atender você.
+                  A reserva pode guardar a marca do link de divulgação, mesmo com as estatísticas desativadas.
+                </p>
+                <p className="es-club-desc">
+                  Se permitir, a casa verá totais de aberturas, canais indicados nos links e cliques em agendar, WhatsApp e rota
+                  dos últimos 30 dias. Um código aleatório válido por até uma hora evita repetições nesta página.
+                  A medição não usa cookies, nome, telefone nem o conteúdo das conversas.
+                </p>
+                <p className="es-club-desc">
+                  Você pode recusar e usar o site normalmente. Use Revogar junto ao início da página para interromper novos envios.
+                  Os totais já registrados permanecem.
+                </p>
+              </>
             ) : (
               <p className="es-club-desc">
                 Os agendamentos feitos no site de {data.name} seguem os horários disponíveis, valores exibidos no catálogo

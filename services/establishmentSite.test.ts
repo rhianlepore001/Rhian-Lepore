@@ -28,16 +28,31 @@ describe('public site reads', () => {
     rpc.mockResolvedValue({ data: null, error: null });
     expect(await loadSite('safe')).toBeNull();
     expect(rpc).toHaveBeenCalledOnce();
-    expect(rpc).toHaveBeenCalledWith('get_public_establishment_site', { p_slug: 'safe' });
+    expect(rpc).toHaveBeenCalledWith('get_presence_site', { p_slug: 'safe' });
   });
   it('keeps the old schema safe while waiting for migration approval', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'PGRST202' } });
     expect(await loadSite('safe')).toBeNull();
   });
+  it('mantém o site legado se a leitura nova ainda não está no cache do PostgREST', async () => {
+    rpc.mockResolvedValueOnce({ error: { code: 'PGRST202' } })
+      .mockResolvedValueOnce({ data: { config: { style: 'light' } } })
+      .mockResolvedValueOnce({ data: { id: 'old', business_name: 'Casa' } })
+      .mockResolvedValue({ data: null });
+    const legacy = await loadSite('safe');
+    expect(legacy?.config?.style).toBe('light');
+    expect(legacy?.bookingEnabled).toBe(false);
+    expect(rpc.mock.calls.slice(0, 2).map(([name]) => name)).toEqual(['get_presence_site', 'get_public_establishment_site']);
+  });
+  it('não tenta outra leitura após falha de autorização', async () => {
+    rpc.mockResolvedValueOnce({ error: { code: '42501' } });
+    await expect(loadSite('safe')).rejects.toMatchObject({ code: '42501' });
+    expect(rpc).toHaveBeenCalledOnce();
+  });
   it('uses only public RPC allowlists scoped to the resolved public profile', async () => {
     rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
       if (name === 'get_public_profile_by_slug') return { data: { id: 'company-a', business_slug: 'safe', business_name: 'Safe' }, error: null };
-      if (name === 'get_public_establishment_site') return { data: { config: { style: 'light' } }, error: null };
+      if (name === 'get_presence_site') return { data: { config: { style: 'light' } }, error: null };
       expect(args.p_business_id).toBe('company-a');
       if (name === 'get_public_categories_catalog') return { data: [{ id: 'cat-1', name: 'Cortes' }], error: null };
       if (name === 'get_public_services_catalog') return { data: [{ id: 'cut', name: 'Corte', price: 50, duration_minutes: 30, category_id: 'cat-1', active: true }], error: null };
@@ -56,7 +71,7 @@ describe('public site reads', () => {
   it('allows an explicit owner preview before publication without exposing private rows', async () => {
     rpc.mockImplementation(async (name: string) => ({ data: name === 'get_public_profile_by_slug' ? { id: 'a', business_slug: 'safe', business_name: 'Safe' } : null, error: null }));
     expect((await loadSite('safe', { preview: true }))?.name).toBe('Safe');
-    expect(rpc.mock.calls.map(call => call[0])).not.toContain('get_public_establishment_site');
+    expect(rpc.mock.calls.map(call => call[0])).not.toContain('get_presence_site');
   });
   it('rejects path-like and empty slugs before reading', async () => {
     expect(await loadSite('../private')).toBeNull();
@@ -95,7 +110,7 @@ describe('owner draft adapter', () => {
     expect(table.eq).toHaveBeenCalledWith('company_id', 'company-a');
     table.maybeSingle.mockResolvedValue({ data: { company_id: 'company-a' }, error: null });
     expect(await saveOwnerSiteDraft('company-a', result.config)).toEqual({ storage: 'remote' });
-    expect(table.update).toHaveBeenCalledWith({ draft_config: result.config });
+    expect(table.update).toHaveBeenCalledWith({ draft_config: { ...result.config, primaryAction: 'booking', googleReviewUrl: null } });
     expect(table.update.mock.calls[0][0]).not.toHaveProperty('published');
     expect(loadSiteDraft('company-a', defaultConfig(empty)).headline).toBe('Meu site');
   });
@@ -115,7 +130,7 @@ describe('owner draft adapter', () => {
     table.single.mockResolvedValue({ data: { company_id: 'company-a' }, error: null });
     const config = defaultConfig(empty);
     expect(await saveOwnerSiteDraft('company-a', config)).toEqual({ storage: 'remote' });
-    expect(table.insert).toHaveBeenCalledWith({ company_id: 'company-a', draft_config: config });
+    expect(table.insert).toHaveBeenCalledWith({ company_id: 'company-a', draft_config: { ...config, primaryAction: 'booking', googleReviewUrl: null } });
   });
   it('never alters profiles while saving a private draft', async () => {
     table.maybeSingle.mockResolvedValue({ data: { company_id: 'company-a' }, error: null });
@@ -133,7 +148,7 @@ describe('owner publication adapter', () => {
     const config = defaultConfig(empty);
     const result = await publishOwnerSite('company-a', config);
     expect(result).toEqual({ published: true, sharePageSynced: true });
-    expect(table.update).toHaveBeenCalledWith({ draft_config: config, published_config: config, published: true });
+    expect(table.update).toHaveBeenCalledWith({ draft_config: { ...config, primaryAction: 'booking', googleReviewUrl: null }, published_config: { ...config, primaryAction: 'booking', googleReviewUrl: null }, published: true });
     expect(table.eq).toHaveBeenCalledWith('company_id', 'company-a');
     expect(table.update.mock.calls[0][0]).not.toHaveProperty('presence_enabled');
     expect(invoke).toHaveBeenCalledWith('publish-establishment-site', { body: { action: 'publish' } });

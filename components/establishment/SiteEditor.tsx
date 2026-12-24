@@ -1,3 +1,4 @@
+import { PresenceResults } from './PresenceResults';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -26,6 +27,9 @@ import {
   accessibleAccent,
   accessibleButton,
   buildSeo,
+  canBook,
+  safeGoogleReviewUrl,
+  validSitePhone,
   defaultBackground,
   defaultConfig,
   FOCUS_PRESETS,
@@ -86,6 +90,7 @@ interface SiteEditorProps {
   companyId: string;
   demo?: boolean;
   embedded?: boolean;
+  openResults?: boolean;
   autosaveDelayMs?: number;
 }
 
@@ -518,21 +523,29 @@ export function SiteEditor({
   companyId,
   demo = false,
   embedded = false,
+  openResults = false,
   autosaveDelayMs = 900,
 }: SiteEditorProps) {
   const [initialDraft] = useState(() => loadSiteDraft(companyId, initial));
   const [config, setConfig] = useState<SiteConfig>(initialDraft);
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(initialDraft));
   const [hydrated, setHydrated] = useState(demo);
-  const [step, setStep] = useState<EditorStep>('brand');
+  const [step, setStep] = useState<EditorStep>(openResults ? 'share' : 'brand');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [readAttempt, setReadAttempt] = useState(0);
   const [saved, setSaved] = useState('');
   const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>('idle');
   const [autosaveError, setAutosaveError] = useState('');
+  const [publishedReviewUrl, setPublishedReviewUrl] = useState<string>();
+  const [publicationVersion, setPublicationVersion] = useState(0);
+  const [manualCopy, setManualCopy] = useState('');
+  const [reviewInput, setReviewInput] = useState(initialDraft.googleReviewUrl || '');
+  const invalidReview = Boolean(reviewInput.trim() && !safeGoogleReviewUrl(reviewInput));
   const [locationInput, setLocationInput] = useState(() => initialLocationText(initialDraft));
   const [locationError, setLocationError] = useState('');
   const [mode, setMode] = useState<'mobile' | 'desktop'>('mobile');
   const [expanded, setExpanded] = useState(false);
-  const [previewCollapsed, setPreviewCollapsed] = useState(false);
+  const [previewCollapsed, setPreviewCollapsed] = useState(openResults);
   const [confirmReset, setConfirmReset] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [pendingLeave, setPendingLeave] = useState<PendingLeave | null>(null);
@@ -912,9 +925,11 @@ export function SiteEditor({
       .then(m => m.loadOwnerSite(companyId, initialRef.current))
       .then(result => {
         if (!active) return;
+        setLoadFailed(false);
         setStorage(result.storage);
         setPresenceEnabled(result.presenceEnabled);
         setPublished(result.published);
+        setPublishedReviewUrl(result.publishedReviewUrl);
         publishedLogoRef.current = result.publishedLogo || '';
         if (result.config && !userEditedRef.current) {
           const nextJson = JSON.stringify(result.config);
@@ -923,6 +938,7 @@ export function SiteEditor({
           setConfig(result.config);
           setSavedJson(nextJson);
           setLocationInput(initialLocationText(result.config));
+          setReviewInput(result.config.googleReviewUrl || '');
           setLocationError('');
         }
         setHydrated(true);
@@ -930,13 +946,13 @@ export function SiteEditor({
       .catch(() => {
         if (active) {
           setHydrated(true);
-          setSaved('Não foi possível ler o rascunho remoto. Sua cópia local continua disponível.');
+          setLoadFailed(true);
         }
       });
     return () => {
       active = false;
     };
-  }, [companyId, demo]);
+  }, [companyId, demo, readAttempt]);
 
   useEffect(() => {
     if (pendingLeave) {
@@ -1099,7 +1115,7 @@ export function SiteEditor({
   const shareLinks = useMemo(() => buildShareLinks(shareOrigin, data.slug || 'site'), [shareOrigin, data.slug]);
 
   useEffect(() => {
-    if (step !== 'share') return;
+    if (step !== 'share' || (!demo && !(presenceEnabled && published))) return;
     let active = true;
     void renderQrDataUrl(shareLinks.qr, 420, 2)
       .then(url => {
@@ -1111,10 +1127,15 @@ export function SiteEditor({
     return () => {
       active = false;
     };
-  }, [step, shareLinks.qr]);
+  }, [step, shareLinks.qr, demo, presenceEnabled, published]);
 
   const changePublication = async (unpublish = false) => {
     if (demo || storage !== 'remote' || !presenceEnabled || publishingRef.current) return;
+    if (!unpublish && (invalidReview || missingTarget)) {
+      changeStep('intro');
+      setSaved('Confira o botão principal e o link de avaliação antes de publicar.');
+      return;
+    }
     publishingRef.current = true;
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current);
@@ -1145,6 +1166,8 @@ export function SiteEditor({
           setAutosaveError('');
         }
         setPublished(!unpublish);
+        setPublishedReviewUrl(unpublish ? undefined : snapshot.googleReviewUrl);
+        setPublicationVersion(n => n + 1);
         const shareSynced = result?.sharePageSynced !== false;
         if (unpublish) {
           setSaved(
@@ -1213,14 +1236,20 @@ export function SiteEditor({
   };
 
   const copyText = (value: string, message: string) => {
+    const fallback = () => {
+      setManualCopy(value);
+      setSaved('Selecione e copie o endereço abaixo.');
+      window.requestAnimationFrame(() => document.getElementById('se-manual-copy')?.focus());
+    };
+    setManualCopy('');
     if (!navigator.clipboard?.writeText) {
-      setSaved('Não foi possível copiar automaticamente. Selecione o endereço abaixo.');
+      fallback();
       return;
     }
     void navigator.clipboard
       .writeText(value)
       .then(() => setSaved(message))
-      .catch(() => setSaved('Não foi possível copiar automaticamente. Selecione o endereço abaixo.'));
+      .catch(fallback);
   };
 
   const downloadQr = async () => {
@@ -1244,6 +1273,7 @@ export function SiteEditor({
         logo: effectiveLogo || undefined,
         link: shareLinks.qr,
         qrDataUrl: dataUrl,
+        booking: false,
         region: data.region,
       });
       const popup = window.open('', '_blank');
@@ -1489,6 +1519,10 @@ export function SiteEditor({
   );
   const effectivePhone = (config.contact?.phone ?? data.phone)?.trim();
 
+  const missingTarget = config.primaryAction === 'whatsapp' ? !validSitePhone(effectivePhone, data.region)
+    : config.primaryAction === 'visit' ? !config.sections.some(s => s.id === 'location' && s.enabled) || !(effectiveAddress || confirmedCoordinates || config.contact?.mapsUrl || data.hours.length)
+    : false;
+
   const handleLocationInputChange = (raw: string) => {
     setLocationInput(raw);
     const parsed = parseGoogleMapsLocationInput(raw);
@@ -1567,6 +1601,7 @@ export function SiteEditor({
           : 'Rascunho salvo';
 
   const isSiteLive = published && (demo || presenceEnabled);
+  const testUrl = `/#/site/${encodeURIComponent(data.slug || 'site')}${demo ? '' : '?teste=1'}`;
   const noticeState =
     autosaveStatus === 'error'
       ? 'error'
@@ -1575,6 +1610,33 @@ export function SiteEditor({
         : !demo && !presenceEnabled
           ? 'pending'
           : 'draft';
+  const focusResults = useRef(openResults);
+  useEffect(() => {
+    if (!focusResults.current || !hydrated || loadFailed || step !== 'share') return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>('.site-editor .se-publish-card');
+      if (!target) return;
+      focusResults.current = false;
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [step, hydrated, loadFailed]);
+
+  if (!hydrated) return <p className="se-load" role="status">Conferindo a publicação…</p>;
+  if (loadFailed) return (
+    <div className="site-editor">
+      <section className="se-publish-card" role="alert">
+        <strong>Não foi possível confirmar a publicação.</strong>
+        <p>Vamos carregar o rascunho salvo antes de abrir a edição.</p>
+        <button type="button" className="se-secondary" onClick={() => {
+          setHydrated(false);
+          setReadAttempt(n => n + 1);
+        }}>Tentar novamente</button>
+      </section>
+    </div>
+  );
   const showNoticeBanner = autosaveStatus === 'error' || demo || presenceEnabled || step !== 'share';
 
   return (
@@ -1622,10 +1684,10 @@ export function SiteEditor({
           ) : null}
           {(isSiteLive || demo) && (
             <a
-              href={`/#/site/${data.slug || 'site'}`}
+              href={testUrl}
               target="_blank"
               rel="noreferrer"
-              aria-label="Abrir site em nova aba"
+              aria-label={demo ? 'Abrir site em nova aba' : 'Testar site em nova aba'}
             >
               <ExternalLink size={18} />
             </a>
@@ -1666,19 +1728,26 @@ export function SiteEditor({
         </div>
       )}
 
-      {saved && (
+      {saved && !(step === 'share' && saved === 'Link para o campo Site copiado.') && (
         <p role="status" className="se-feedback">
           <Check size={16} aria-hidden="true" />
           {saved}
         </p>
       )}
 
+      {manualCopy && step === 'share' && <label className="se-field">
+        <span>Endereço para copiar</span>
+        <input id="se-manual-copy" readOnly value={manualCopy} onFocus={event => event.target.select()} />
+      </label>}
       <div className="se-workspace" data-preview-collapsed={previewCollapsed || undefined}>
         <div
           className="se-controls"
           aria-hidden={expanded || Boolean(pendingLeave) || undefined}
           {...(expanded || pendingLeave ? { inert: true } : {})}
         >
+          {!demo && presenceEnabled && step !== 'share' && (
+            <button type="button" className="se-secondary" onClick={() => changeStep('share')}>Ver resultados do Presença</button>
+          )}
           <section className="se-checklist" aria-label="Progresso do site">
             <div className="se-checklist-top">
               <strong>Seu site está {completeness.percent}% pronto</strong>
@@ -2130,6 +2199,24 @@ export function SiteEditor({
                 'Bom: Diagnóstico antes do corte, café passado na hora · Evite: Profissionais qualificados',
               )}
 
+              <div className="se-block-group">
+                <span className="se-label-title">O que o cliente pode fazer?</span>
+                <div className="se-chip-row">
+                  {([['booking', 'Agendar online'], ['visit', 'Visitar a casa'], ['whatsapp', 'Falar no WhatsApp']] as const).map(([value, label]) => (
+                    <button type="button" className="se-chip" key={value} aria-pressed={(config.primaryAction || 'booking') === value}
+                      onClick={() => update({ primaryAction: value })}>{label}</button>
+                  ))}
+                </div>
+                <p className="se-help">{config.primaryAction === 'visit' ? 'Mostra localização e horários da casa, sem oferecer reserva.'
+                  : config.primaryAction === 'whatsapp' ? 'Abre uma conversa. Nenhum horário é reservado.'
+                  : data.bookingEnabled === false ? 'Reservas online estão desligadas em Ajustes. O site mostra localização ou contato.'
+                  : canBook(data, config) ? 'Usa a agenda do AgendiX. Confira os serviços e horários antes de divulgar.'
+                  : 'Para reservar, cadastre profissional e serviço com preço e duração. Até lá, o site usa localização ou contato.'}</p>
+                {missingTarget && <p role="alert">{config.primaryAction === 'whatsapp'
+                  ? 'Informe um WhatsApp válido em Dúvidas frequentes e contato.'
+                  : 'Ative Onde estamos e informe endereço ou horários.'}</p>}
+              </div>
+              {canBook(data, config) && <>
               {field(
                 'Texto do botão principal',
                 config.ctaLabel ?? '',
@@ -2151,6 +2238,20 @@ export function SiteEditor({
                 ))}
               </div>
 
+              </>}
+              <label className="se-field se-review-url">
+                <span>Link de avaliação do Google (opcional)</span>
+                <input type="url" inputMode="url" value={reviewInput} spellCheck={false} autoCapitalize="none"
+                  placeholder="https://g.page/r/…/review" aria-invalid={invalidReview}
+                  onChange={event => {
+                    const value = event.target.value;
+                    setReviewInput(value);
+                    if (!value.trim() || safeGoogleReviewUrl(value)) update({ googleReviewUrl: safeGoogleReviewUrl(value) });
+                  }} />
+                {invalidReview ? <span role="alert">Link não salvo. Cole o link direto de avaliação g.page ou search.google.com.</span>
+                  : <small>Copie em “Pedir avaliações” no Perfil da Empresa. Depois de publicar, todos os convites de atendimentos concluídos terão essa opção.</small>}
+              </label>
+              {config.googleReviewUrl && !invalidReview && <a className="se-secondary" target="_blank" rel="noopener noreferrer" href={config.googleReviewUrl}>Conferir a casa no Google</a>}
               <div className="se-block-group">
                 <span className="se-label-title">Diferenciais da casa</span>
                 <p className="se-help se-help-tight">
@@ -2410,7 +2511,7 @@ export function SiteEditor({
                         <input
                           type="text"
                           value={locationInput}
-                          placeholder="Maps ou -23.56, -46.68"
+                          placeholder="Perfil da casa no Maps ou coordenadas"
                           autoCapitalize="none"
                           autoCorrect="off"
                           spellCheck={false}
@@ -2426,7 +2527,7 @@ export function SiteEditor({
                         </p>
                       ) : (
                         <small id="se-location-hint" className="se-field-hint">
-                          Se quiser travar o pino exato no mapa, cole aqui o link de Compartilhar do Google Maps ou as coordenadas.
+                          Para ligar o site ao perfil da casa, abra o perfil no Google Maps e cole o link de Compartilhar. Também pode usar coordenadas para marcar o local.
                         </small>
                       )}
                     </div>
@@ -2843,6 +2944,13 @@ export function SiteEditor({
 
           {step === 'share' && (
             <>
+              {!demo && isSiteLive && <PresenceResults key={companyId + publicationVersion} slug={data.slug} copied={saved === 'Link para o campo Site copiado.'} reviewConfigured={Boolean(publishedReviewUrl)}
+                linkChanged={config.googleReviewUrl !== publishedReviewUrl} bookingAvailable={canBook(data, initial)} region={data.region} published={isSiteLive}
+                onCopy={() => copyText(shareLinks.google, 'Link para o campo Site copiado.')}
+                onSetup={() => {
+                  changeStep('intro');
+                  window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.se-review-url input')?.focus());
+                }} />}
               {demo ? (
                 <section className="se-publish-card" data-state="demo" aria-label="Publicação do site">
                   <span className="se-status-badge">Demonstração interativa</span>
@@ -2853,7 +2961,7 @@ export function SiteEditor({
                   <div className="se-publish-card-actions">
                     <a
                       className="se-save"
-                      href={`/#/site/${data.slug || 'site'}`}
+                      href={testUrl}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -2898,7 +3006,7 @@ export function SiteEditor({
                   <p className="se-help se-help-tight">
                     {isSiteLive
                       ? 'Suas edições já ficam salvas no rascunho automático. Toque abaixo quando quiser atualizar o endereço público.'
-                      : 'Seu rascunho já está salvo e liberado. Toque em Publicar site para colocar seu endereço no ar para clientes.'}
+                      : 'Confira o botão e os dados na prévia. Depois de publicar, você poderá divulgar o endereço e acompanhar aberturas e cliques aqui.'}
                   </p>
                   <div className="se-publish-card-actions">
                     <button
@@ -2912,12 +3020,12 @@ export function SiteEditor({
                     {isSiteLive ? (
                       <a
                         className="se-secondary"
-                        href={`/#/site/${data.slug || 'site'}`}
+                        href={testUrl}
                         target="_blank"
                         rel="noreferrer"
                       >
                         <ExternalLink size={15} aria-hidden="true" />
-                        Abrir site publicado
+                        Testar site publicado
                       </a>
                     ) : (
                       <button type="button" className="se-secondary" onClick={() => setExpanded(true)}>
@@ -2932,15 +3040,10 @@ export function SiteEditor({
               <details open>
                 <summary>Compartilhar, QR Code e Google</summary>
                 <div className="se-detail-content">
+                  {(demo || isSiteLive) && <>
                   <div className="se-block-group se-share-block">
-                    <span className="se-label-title">
-                      {!demo && !isSiteLive ? 'Link e QR Code do site (ativos após publicação)' : 'Compartilhar agora'}
-                    </span>
-                    {!demo && !isSiteLive && (
-                      <p className="se-help se-help-tight">
-                        Seu endereço e QR Code já ficam prontos para conferência e passam a funcionar assim que a publicação for liberada.
-                      </p>
-                    )}
+                    <span className="se-label-title">Compartilhar agora</span>
+                    <p className="se-help">No Google, use o campo Site. Reserve o campo Agendamento para um link onde o cliente consegue concluir a reserva.</p>
                     <p className="se-share-url">{shareLinks.direct}</p>
                     <div className="se-share-buttons">
                       <button
@@ -2993,6 +3096,7 @@ export function SiteEditor({
                       </div>
                     </div>
                   </div>
+                  </>}
 
                   <div className="se-block-group">
                     <span className="se-label-title">Como seu site aparece no Google</span>
@@ -3073,6 +3177,7 @@ export function SiteEditor({
                               userEditedRef.current = true;
                               const next = defaultConfig(data);
                               setConfig(next);
+                              setReviewInput('');
                               setLocationInput(initialLocationText(next));
                               setLocationError('');
                               setConfirmReset(false);

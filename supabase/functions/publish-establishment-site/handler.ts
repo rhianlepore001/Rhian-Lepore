@@ -9,7 +9,7 @@ export interface PrerenderServiceItem {
 
 export interface PublishSiteDeps {
   getUserFromToken: (token: string) => Promise<{ id: string } | null>;
-  getOwnerSiteByUser: (userId: string) => Promise<{
+  getOwnerSiteByUser: (userId: string, action: 'publish' | 'unpublish') => Promise<{
     companyId: string;
     role: string;
     slug: string | null;
@@ -22,13 +22,14 @@ export interface PublishSiteDeps {
     logo?: string;
     cover?: string;
     presenceEnabled: boolean;
+    bookingEnabled?: boolean;
     published: boolean;
     publishedConfig: Record<string, unknown> | null;
     services: PrerenderServiceItem[];
   } | null>;
   listPublishedSlugs: () => Promise<Array<{ slug: string; updated_at?: string }>>;
   uploadPublishedFile: (path: string, content: string, contentType: string) => Promise<void>;
-  removePublishedPrefix: (prefix: string) => Promise<void>;
+  removePublishedPrefix: (prefix: string, explicit: boolean) => Promise<void>;
   siteOrigin: string;
 }
 
@@ -287,7 +288,17 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
       return json({ error: 'unauthorized' }, 401);
     }
 
-    const site = await deps.getOwnerSiteByUser(user.id);
+    let action: 'publish' | 'unpublish' = 'publish';
+    try {
+      const body = (await request.json()) as { action?: string };
+      if (body?.action === 'unpublish') action = 'unpublish';
+    } catch {
+      action = 'publish';
+    }
+
+    const unavailable = () => json({ error: 'publication_unavailable' }, 503);
+    const site = await deps.getOwnerSiteByUser(user.id, action).catch(() => undefined);
+    if (site === undefined) return unavailable();
     if (!site || site.role !== 'owner' || site.companyId !== user.id) {
       return json({ error: 'forbidden' }, 403);
     }
@@ -297,20 +308,21 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
     }
     site.slug = normalizedSlug;
 
-    let action: 'publish' | 'unpublish' = 'publish';
-    try {
-      const body = (await request.json()) as { action?: string };
-      if (body?.action === 'unpublish') action = 'unpublish';
-    } catch {
-      action = 'publish';
-    }
-
     const origin = new URL(deps.siteOrigin).origin;
     const slugLower = site.slug;
 
-    if (action === 'unpublish' || !site.published || !site.presenceEnabled) {
-      await deps.removePublishedPrefix(`sites/${slugLower}`);
-      const slugs = await deps.listPublishedSlugs();
+    const slugs = await deps.listPublishedSlugs().catch(() => null);
+    if (!slugs && action !== 'unpublish') return unavailable();
+    const remove = action === 'unpublish' || !site.published || !site.presenceEnabled;
+    if (remove) {
+      try {
+        await deps.removePublishedPrefix(`sites/${slugLower}`, action === 'unpublish');
+      } catch {
+        return unavailable();
+      }
+    }
+    if (!slugs) return unavailable();
+    if (remove) {
       await deps.uploadPublishedFile('sitemap.xml', renderSitemap(slugs, origin), 'application/xml; charset=utf-8');
       return json({ ok: true, published: false });
     }
@@ -340,10 +352,11 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
     const kindLabel = site.kind === 'beauty' ? 'Salão de beleza' : site.kind === 'studio' ? 'Estúdio' : 'Barbearia';
     const title = plainText(cfg.seoTitle, 140) || `${safeSiteName} — ${kindLabel}`;
     const headlineWithDot = headline ? (/[.!?…]$/.test(headline) ? headline : `${headline}.`) : '';
+    const booking = site.bookingEnabled !== false && site.services.some(item => item.price > 0 && item.duration > 0) && cfg.primaryAction !== 'visit' && cfg.primaryAction !== 'whatsapp';
     const description =
       plainText(cfg.seoDescription, 280) ||
-      `${headlineWithDot} Agende seu horário online em ${safeSiteName}.`.trim();
-    const ctaLabel = plainText(cfg.ctaLabel, 60) || 'Agendar agora';
+      `${headlineWithDot} ${booking ? "Agende seu horário online em" : "Conheça"} ${safeSiteName}.`.trim();
+    const ctaLabel = booking ? plainText(cfg.ctaLabel, 60) || 'Agendar agora' : 'Conhecer a casa';
     const coverRemoved = cfg.coverRemoved === true;
     const logoRemoved = cfg.logoRemoved === true;
     const ogImage =
@@ -391,8 +404,8 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
         instagram: effectiveInstagram,
         headline,
         title: `${safeServiceName} — ${safeSiteName}`,
-        description: plainText(service.description, 280) || description,
-        ctaLabel,
+        description: plainText(service.description, 280) || (service.price > 0 && service.duration > 0 ? description : `Conheça ${safeSiteName}.`),
+        ctaLabel: service.price > 0 && service.duration > 0 ? ctaLabel : 'Conhecer a casa',
         ogImage: safeAsset(service.image, origin) || ogImage,
         logo,
         services: site.services,
@@ -405,7 +418,6 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
       );
     }
 
-    const slugs = await deps.listPublishedSlugs();
     await deps.uploadPublishedFile('sitemap.xml', renderSitemap(slugs, origin), 'application/xml; charset=utf-8');
 
     return json({ ok: true, published: true, slug: slugLower });

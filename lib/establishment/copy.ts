@@ -34,7 +34,7 @@ export function studioCopy(kind: SiteKind, region: 'BR' | 'PT' = 'BR') {
     hoursCaption: 'Atendimento com hora marcada.',
     demoBanner: 'Demonstração.',
     demoHint: 'dados fictícios',
-    footerNote: pt ? 'Marcação online com confirmação rápida' : 'Agendamento online com confirmação rápida',
+    footerNote: pt ? 'Marcação online' : 'Agendamento online',
     whatsapp: pt ? 'Prefere falar pelo WhatsApp?' : 'Prefere falar?',
     whatsappQuestion: pt ? 'Tirar dúvida no WhatsApp' : 'Tirar dúvida no WhatsApp',
     directions: 'Como chegar',

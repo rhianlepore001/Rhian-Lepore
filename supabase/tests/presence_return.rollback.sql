@@ -1,12 +1,10 @@
 begin;
 drop function public.presence_results(), public.presence_can_record(uuid), public.record_presence_visit(uuid,uuid,text,text),
-    public.get_public_establishment_site(text), public.get_customer_review_invite(uuid);
+    public.get_presence_site(text), public.get_presence_invite(uuid);
 drop function private.presence_results(), private.presence_can_record(uuid), private.record_presence_visit(uuid,uuid,text,text),
     private.presence_staff_visit(uuid), private.presence_invite(uuid), private.presence_site(text), private.presence_review_url(jsonb);
-alter function private.get_public_establishment_site(text) set schema public;
-alter function private.get_customer_review_invite(uuid) set schema public;
-grant execute on function public.get_public_establishment_site(text) to anon,authenticated,service_role;
-grant execute on function public.get_customer_review_invite(uuid) to anon,authenticated;
+drop trigger preserve_presence_settings on public.establishment_sites;
+drop function private.preserve_presence_settings();
 drop table private.presence_visits;
 commit;
 do $$

@@ -13,7 +13,7 @@ create table private.presence_visits (
 );
 create index presence_visits_company_idx on private.presence_visits(company_id);
 alter table private.presence_visits enable row level security;
-revoke all on private.presence_visits from public, anon, authenticated;
+revoke all on private.presence_visits from public, anon, authenticated, service_role;
 
 create function private.presence_review_url(c jsonb) returns text
 language sql immutable set search_path = '' as $$
@@ -21,24 +21,40 @@ language sql immutable set search_path = '' as $$
         then c->>'googleReviewUrl' end
 $$;
 
-alter function public.get_public_establishment_site(text) set schema private;
-alter function public.get_customer_review_invite(uuid) set schema private;
-revoke all on function private.get_public_establishment_site(text),private.get_customer_review_invite(uuid),
-    private.presence_review_url(jsonb) from public,anon,authenticated,service_role;
+revoke all on function private.presence_review_url(jsonb) from public,anon,authenticated,service_role;
+
+create function private.preserve_presence_settings() returns trigger
+language plpgsql security invoker set search_path = '' as $$
+declare
+    field text;
+begin
+    foreach field in array array['primaryAction','googleReviewUrl'] loop
+        if old.draft_config ? field and not (new.draft_config ? field) then
+            new.draft_config := jsonb_set(new.draft_config, array[field], old.draft_config->field);
+        end if;
+        if old.published_config ? field and not (new.published_config ? field) then
+            new.published_config := jsonb_set(new.published_config, array[field], old.published_config->field);
+        end if;
+    end loop;
+    return new;
+end $$;
+revoke all on function private.preserve_presence_settings() from public,anon,authenticated,service_role;
+create trigger preserve_presence_settings before update of draft_config,published_config
+    on public.establishment_sites for each row execute function private.preserve_presence_settings();
 
 create function private.presence_site(p_slug text) returns jsonb
 language sql stable security definer set search_path = '' as $$
     select jsonb_set(site.doc, '{config,primaryAction}', to_jsonb(
         case when s.published_config->>'primaryAction' in ('visit','whatsapp') then s.published_config->>'primaryAction' else 'booking' end))
         || jsonb_build_object('booking_enabled',coalesce(p.public_booking_enabled,true))
-    from (select private.get_public_establishment_site(p_slug) as doc) site
+    from (select public.get_public_establishment_site(p_slug) as doc) site
     join public.profiles p on p.business_slug=p_slug
     join public.establishment_sites s on s.company_id=p.id and s.published and s.presence_enabled
 $$;
 
 create function private.presence_invite(p_token uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-    select private.get_customer_review_invite(p_token) || coalesce((
+    select public.get_customer_review_invite(p_token) || coalesce((
         select jsonb_strip_nulls(jsonb_build_object('presence',true,
             'survey_pending',not exists(
                 select 1 from private.presence_visits v
@@ -65,7 +81,7 @@ language sql stable security definer set search_path = '' as $$
             and tm.id=a.professional_id and tm.staff_user_id=auth.uid() and tm.active and tm.deleted_at is null)))
       and private.customer_review_visit_is_complete(a.user_id,a.public_booking_id,a.id)
 $$;
-revoke all on function private.presence_staff_visit(uuid) from public,anon,authenticated;
+revoke all on function private.presence_staff_visit(uuid) from public,anon,authenticated,service_role;
 
 create function private.presence_can_record(p_appointment_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -184,9 +200,9 @@ begin
     ) from classified);
 end $$;
 
-create function public.get_public_establishment_site(p_slug text) returns jsonb
+create function public.get_presence_site(p_slug text) returns jsonb
 language sql stable security invoker set search_path='' return private.presence_site(p_slug);
-create function public.get_customer_review_invite(p_token uuid) returns jsonb
+create function public.get_presence_invite(p_token uuid) returns jsonb
 language sql stable security invoker set search_path='' return private.presence_invite(p_token);
 create function public.presence_can_record(p_appointment_id uuid) returns boolean
 language sql stable security invoker set search_path='' return private.presence_can_record(p_appointment_id);
@@ -195,13 +211,13 @@ language sql security invoker set search_path='' return private.record_presence_
 create function public.presence_results() returns jsonb
 language sql stable security invoker set search_path='' return private.presence_results();
 
-revoke all on function public.get_public_establishment_site(text),private.presence_site(text),
-    public.get_customer_review_invite(uuid),private.presence_invite(uuid),
+revoke all on function public.get_presence_site(text),private.presence_site(text),
+    public.get_presence_invite(uuid),private.presence_invite(uuid),
     public.presence_can_record(uuid),private.presence_can_record(uuid),
     public.record_presence_visit(uuid,uuid,text,text),private.record_presence_visit(uuid,uuid,text,text),
-    public.presence_results(),private.presence_results() from public,anon,authenticated;
-grant execute on function public.get_public_establishment_site(text),private.presence_site(text) to anon,authenticated,service_role;
-grant execute on function public.get_customer_review_invite(uuid),private.presence_invite(uuid),
+    public.presence_results(),private.presence_results() from public,anon,authenticated,service_role;
+grant execute on function public.get_presence_site(text),private.presence_site(text) to anon,authenticated,service_role;
+grant execute on function public.get_presence_invite(uuid),private.presence_invite(uuid),
     public.record_presence_visit(uuid,uuid,text,text),private.record_presence_visit(uuid,uuid,text,text) to anon,authenticated;
 grant execute on function public.presence_can_record(uuid),private.presence_can_record(uuid),
     public.presence_results(),private.presence_results() to authenticated;

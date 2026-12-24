@@ -27,7 +27,13 @@ function CustomerReviewForm({ validToken }: { validToken: string | null }) {
     const submission = useMutation({
         mutationFn: () => submitCustomerReview(validToken!, rating, comment),
         onSuccess: result => {
-            queryClient.setQueryData(customerReviewInviteKey(validToken), result);
+            const updated = result.status === 'reviewed' && visit?.presence ? {
+                ...result,
+                presence: true,
+                survey_pending: visit.survey_pending,
+                google_review_url: visit.google_review_url,
+            } : result;
+            queryClient.setQueryData(customerReviewInviteKey(validToken), updated);
             void queryClient.invalidateQueries({ queryKey: PUBLIC_CUSTOMER_REVIEWS_KEY });
         },
         onError: error => {

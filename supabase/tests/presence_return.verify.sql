@@ -15,6 +15,11 @@ declare
   r jsonb;
   url text := 'https://g.page/r/Ab_CD-123/review';
 begin
+  assert not has_function_privilege('service_role','public.get_presence_invite(uuid)','execute'), 'unexpected service grant';
+  assert not has_function_privilege('service_role','public.record_presence_visit(uuid,uuid,text,text)','execute');
+  assert not has_function_privilege('service_role','public.presence_results()','execute');
+  assert has_function_privilege('service_role','public.get_customer_review_invite(uuid)','execute');
+  assert has_function_privilege('service_role','public.get_presence_site(text)','execute');
   insert into profiles(id,business_slug,company_id,role) values (a,'casa-a',a,'owner'),(b,'casa-b',b,'owner'),(staff,'staff-a',a,'staff');
   insert into team_members values(pro,a,staff::uuid,true,null);
   insert into establishment_sites(company_id,published_config,published,presence_enabled) values(a,jsonb_build_object('primaryAction','visit','googleReviewUrl',url),true,true),(b,'{}',true,true);
@@ -27,8 +32,10 @@ begin
     select a,id,40,'pix',case when public_booking_id=x then 'paid' else 'pending' end from appointments where user_id=a;
   perform set_config('request.jwt.claim.sub',a,true);
   set local role authenticated;
-  assert get_public_establishment_site('casa-a')#>>'{config,primaryAction}'='visit', 'public CTA';
-  assert get_public_establishment_site('casa-a')->>'booking_enabled'='false';
+  assert not (get_public_establishment_site('casa-a')->'config' ? 'primaryAction'), 'Core stays unchanged';
+  assert not (get_presence_site('casa-a')->'config' ? 'googleReviewUrl');
+  assert get_presence_site('casa-a')#>>'{config,primaryAction}'='visit', 'public CTA';
+  assert get_presence_site('casa-a')->>'booking_enabled'='false';
   t := (create_appointment_review_invite(walk)->>'token')::uuid;
   t2 := (create_appointment_review_invite(walk)->>'token')::uuid;
   assert presence_results()->>'total'='3','individual visits';
@@ -50,18 +57,20 @@ begin
     perform record_presence_visit(null,walk,'first','passing');
     raise exception 'anonymous staff write';
   exception when insufficient_privilege then null; end;
-  assert get_customer_review_invite(t)->>'google_review_url'=url;
+  assert get_presence_invite(t)->>'google_review_url'=url;
   begin
     perform record_presence_visit(t,null,'returning','passing');
     raise exception 'invalid source';
   exception when invalid_parameter_value then null; end;
-  assert get_customer_review_invite(t)->>'survey_pending'='true';
+  assert get_presence_invite(t)->>'survey_pending'='true';
   assert record_presence_visit(t,null,'first','passing');
-  assert get_customer_review_invite(t2)->>'survey_pending'='false';
+  assert get_presence_invite(t2)->>'survey_pending'='false';
   assert not record_presence_visit(t2,null,'first','google');
   assert not record_presence_visit(t,null,'returning',null);
-  assert submit_customer_review(t,1,'Teste fictício')->>'google_review_url'=url;
-  assert not (get_customer_review_invite(t) ?| array['source','client_id','company_id','visit_kind']);
+  assert not (get_customer_review_invite(t) ? 'presence');
+  assert submit_customer_review(t,1,'Teste fictício')->>'status'='reviewed';
+  assert get_presence_invite(t)->>'google_review_url'=url and get_presence_invite(t)->>'status'='reviewed';
+  assert not (get_presence_invite(t) ?| array['source','client_id','company_id','visit_kind']);
   begin
     perform presence_results();
     raise exception 'anon read';
@@ -104,16 +113,16 @@ begin
   exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub',a,true);
   update establishment_sites set published_config='{"googleReviewUrl":"https://g.page/r/abc/review?token=bad"}' where company_id=a;
-  assert not (get_customer_review_invite(t) ? 'google_review_url');
+  assert not (get_presence_invite(t) ? 'google_review_url');
   update establishment_sites set published=false,presence_enabled=false where company_id=a;
-  assert not (get_customer_review_invite(t) ? 'presence');
+  assert not (get_presence_invite(t) ? 'presence');
   begin
     perform presence_results();
     raise exception 'disabled module';
   exception when insufficient_privilege then null; end;
   update establishment_sites set published=true,presence_enabled=true,published_config=jsonb_build_object('googleReviewUrl',url) where company_id=a;
   update appointments set status='Cancelled' where id=walk;
-  assert not (get_customer_review_invite(t) ? 'google_review_url');
+  assert not (get_presence_invite(t) ? 'google_review_url');
   begin
     perform record_presence_visit(t,null,'first','passing');
     raise exception 'cancelled';
@@ -125,7 +134,7 @@ begin
   assert presence_results()#>>'{declared,referral}'='1' and presence_results()#>>'{links,google}'='2';
   t := (create_appointment_review_invite((select id from appointments where public_booking_id=y))->>'token')::uuid;
   assert record_presence_visit(t,null,'first',null);
-  assert get_customer_review_invite(t)->>'survey_pending'='false','respect refusal';
+  assert get_presence_invite(t)->>'survey_pending'='false','respect refusal';
   assert not record_presence_visit(t,null,'first','google');
 end $$;
 
@@ -142,16 +151,16 @@ begin
   set local role anon;
   select id into bid from public.create_public_booking(a,'Fictício','11000000000',array[gen_random_uuid(),gen_random_uuid()],
     gen_random_uuid(),now()-interval '2 hours',150,60,'[]'::jsonb,token,'google');
-  assert not (get_customer_review_invite(token) ? 'google_review_url'), 'pending appointment';
+  assert not (get_presence_invite(token) ? 'google_review_url'), 'pending appointment';
   reset role;
   perform set_config('request.jwt.claim.sub',a,true);
   r := presence_results();
   assert r->>'bookings'='1' and r->>'completed'='0' and r->>'linked'='0', 'booking before completion';
   assert (select count(*)=2 from appointments where user_id=a and public_booking_id=bid and referral_source='google');
   update appointments set status='Completed', completed_at=now() where id=(select id from appointments where user_id=a and public_booking_id=bid limit 1);
-  assert presence_results()->>'linked'='0' and not (get_customer_review_invite(token) ? 'presence'), 'partial service';
+  assert presence_results()->>'linked'='0' and not (get_presence_invite(token) ? 'presence'), 'partial service';
   update appointments set status='Completed', completed_at=now() where user_id=a and public_booking_id=bid;
-  assert get_customer_review_invite(token)->>'google_review_url'='https://g.page/r/Ab_CD-123/review';
+  assert get_presence_invite(token)->>'google_review_url'='https://g.page/r/Ab_CD-123/review';
   r := presence_results();
   assert r->>'bookings'='1' and r->>'completed'='1' and r->>'linked'='1' and r#>>'{links,google}'='1';
   assert r->>'first'='0' and r->>'returning'='0' and r->>'paid'='0' and r->>'revenue' is null, 'no responses or payment';

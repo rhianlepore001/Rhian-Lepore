@@ -7,7 +7,7 @@ export const profile = { id: owner, business_slug: 'mock-house', business_name: 
 export const beautyProfile = { ...profile, user_type: 'beauty', business_name: 'Studio Mock (fictício)', logo_url: '/presenca/demo-logo-salon.svg', cover_photo_url: '/presenca/rhian/salon-hero.webp' };
 export const config = { style: 'dark', preset: 'urban', headline: 'Barbearia em Pinheiros', about: 'Corte com hora marcada.', accent: '#C89B79', offer: { enabled: false, title: '', condition: '' }, contact: { addressNote: 'Ao lado do metrô Fradique Coutinho' }, differences: ['Atendimento reservado.'], faq: [], sections: [{ id: 'services', enabled: true }, { id: 'gallery', enabled: true }, { id: 'team', enabled: true }, { id: 'reviews', enabled: true }, { id: 'club', enabled: true }, { id: 'faq', enabled: true }, { id: 'location', enabled: true }], seoTitle: 'Casa Mock — barbearia em Pinheiros', seoDescription: 'Cortes com hora marcada em Pinheiros.' };
 const catalog = {
-  get_public_establishment_site: { config },
+  get_presence_site: { config },
   get_public_profile_by_slug: profile,
   get_public_business_settings_json: { business_hours: { mon: { isOpen: true, blocks: [{ start: '09:00', end: '20:00' }] }, sun: { isOpen: false, blocks: [] } } },
   get_public_categories_catalog: [{ id: 'cat-1', name: 'Cabelo' }],
@@ -35,7 +35,7 @@ export async function mockPublic(page: Page, published = true, authenticated = f
     calls.push(endpoint);
     if (url.pathname.includes('/auth/')) return json(route, endpoint === 'user' ? user : session);
     if (endpoint === 'get_public_profile_by_slug') return json(route, themeProfile);
-    if (endpoint in catalog) return json(route, endpoint === 'get_public_establishment_site' && !published ? null : catalog[endpoint as keyof typeof catalog]);
+    if (endpoint in catalog) return json(route, endpoint === 'get_presence_site' && !published ? null : catalog[endpoint as keyof typeof catalog]);
     if (endpoint === 'profiles') return json(route, [themeProfile]);
     if (endpoint === 'establishment_sites') return json(route, { code: 'PGRST205', message: 'Table not found' }, 404);
     if (endpoint === 'get_auth_company_id') return json(route, owner);

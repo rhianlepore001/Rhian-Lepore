@@ -754,7 +754,7 @@ describe('Presença • entrada pública e estatísticas opcionais', () => {
   const click = (selector: string) => fireEvent.click(document.querySelector(selector)!);
   async function open(path = '/site/corte-fino', data: SiteData | null = baseData) {
     const responses: Record<string, unknown> = data ? {
-      get_public_establishment_site: { config: data.config, booking_enabled: data.bookingEnabled },
+      get_presence_site: { config: data.config, booking_enabled: data.bookingEnabled },
       get_public_profile_by_slug: {
         id: data.id, business_slug: data.slug, business_name: data.name, address_street: data.address,
         phone: data.phone, instagram_handle: data.instagram,

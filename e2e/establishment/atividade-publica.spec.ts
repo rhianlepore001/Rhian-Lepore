@@ -32,7 +32,7 @@ async function open(page: Page, {
   });
   await page.context().routeWebSocket(/^(?!ws:\/\/localhost:3015)/, socket => socket.close());
   await mockPublic(page, true, authenticated, theme);
-  await page.route('**/get_public_establishment_site*', route => json(route, {
+  await page.route('**/get_presence_site*', route => json(route, {
     config: {
       ...config, style, headline, primaryAction, preset: theme === beautyProfile ? 'salon' : 'urban',
       background: style === 'dark' ? '#09090B' : '#FBF7F0',

@@ -231,7 +231,7 @@ test('RPCs públicas: publicação, sanitização, equipe vigente, mini mapa seg
   await expect(page.locator('body')).not.toContainText('Nome Completo Privado');
   await expect(page.locator('body')).not.toContainText('cliente@example.test');
   await expect(page.locator('body')).not.toContainText('11999998888');
-  expect(calls).toContain('get_public_establishment_site');
+  expect(calls).toContain('get_presence_site');
   const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() || '{}');
   expect(schema['@type']).toBe('HairSalon');
   expect(schema.address.streetAddress).toContain('Pinheiros');
@@ -270,7 +270,7 @@ test('preset editorial clássico: identidade pergaminho, Fraunces e zero overflo
       ],
     }),
   );
-  await page.route('**/get_public_establishment_site*', async route => {
+  await page.route('**/get_presence_site*', async route => {
     const editorialConfig = {
       ...config,
       style: 'light',
@@ -512,7 +512,7 @@ test('sugestão do AgendiX por imagem vermelha, estilos de letras, cores finas e
     }
     return json(route, [{ company_id: owner, draft_config: savedDraft, published: true, presence_enabled: true }]);
   });
-  await page.route('**/rest/v1/rpc/get_public_establishment_site*', route =>
+  await page.route('**/rest/v1/rpc/get_presence_site*', route =>
     json(route, { config: savedDraft }),
   );
 
@@ -605,7 +605,7 @@ for (const theme of [profile, beautyProfile]) {
         body: '<body style="display:grid;place-items:center;background:#edece6;color:#535149;font:16px sans-serif">Mapa simulado · Rua Teste, 20</body>',
       }),
     );
-    await page.route('**/get_public_establishment_site*', (route) =>
+    await page.route('**/get_presence_site*', (route) =>
       json(route, {
         config: {
           ...config,
@@ -636,9 +636,9 @@ for (const theme of [profile, beautyProfile]) {
       presence: true,
       google_review_url: google,
     };
-    await page.route('**/get_customer_review_invite*', (route) => json(route, invite));
+    await page.route('**/get_presence_invite*', (route) => json(route, invite));
     const rating = theme === profile ? 1 : 5;
-    await page.route('**/submit_customer_review*', (route) => json(route, { ...invite, status: 'reviewed', rating }));
+    await page.route('**/submit_customer_review*', (route) => json(route, { status: 'reviewed', rating, business_name: theme.business_name, user_type: theme.user_type }));
     await page.route('**/record_presence_visit*', (route) => json(route, true));
     await page.goto('/#/avaliar/' + token);
     await expect(page.getByText(theme.business_name).first()).toBeVisible();
@@ -777,7 +777,7 @@ test('retorno sem respostas e sem volume ainda oferece o próximo passo', async 
   await expect(page.getByText('Nenhum atendimento concluído no período')).toBeVisible();
   await expect(page.getByText('Copiar link do site para o Google')).toBeVisible();
   await page.screenshot({ path: dir + '/vazio.png', animations: 'disabled' });
-  await page.route('**/get_customer_review_invite*', (route) =>
+  await page.route('**/get_presence_invite*', (route) =>
     json(route, {
       status: 'ready',
       business_name: profile.business_name,
@@ -909,7 +909,7 @@ for (const theme of [profile, beautyProfile]) {
       new URL(route.request().url()).hostname === 'localhost' ? route.continue() : route.abort(),
     );
     const calls = await mockPublic(page, true, false, theme);
-    await page.route('**/get_public_establishment_site*', (route) =>
+    await page.route('**/get_presence_site*', (route) =>
       json(route, {
         config: {
           ...config,

@@ -9,14 +9,17 @@ export async function loadSite(slug: string, options: { preview?: boolean } = {}
   let publishedConfig: unknown;
   let bookingEnabled: boolean | undefined;
   if (!options.preview) {
-    const published = await supabase.rpc('get_public_establishment_site', { p_slug: slug });
+    const result = await supabase.rpc('get_presence_site', { p_slug: slug });
+    const published = result.error?.code === 'PGRST202'
+      ? await supabase.rpc('get_public_establishment_site', { p_slug: slug })
+      : result;
     if (published.error) {
       if (published.error.code === 'PGRST202' || published.error.code === '42883') return null;
       throw published.error;
     }
     if (!published.data) return null;
     publishedConfig = published.data.config;
-    bookingEnabled = published.data.booking_enabled;
+    bookingEnabled = result.error ? false : published.data.booking_enabled;
   }
   const profileResult = await supabase.rpc('get_public_profile_by_slug', { p_slug: slug });
   if (profileResult.error) throw profileResult.error;
@@ -83,18 +86,23 @@ export async function loadOwnerSite(companyId: string, fallback: SiteConfig): Pr
   };
 }
 
+function remoteConfig(config: SiteConfig) {
+  return { ...config, primaryAction: config.primaryAction ?? 'booking', googleReviewUrl: safeGoogleReviewUrl(config.googleReviewUrl) ?? null };
+}
+
 export async function saveOwnerSiteDraft(companyId: string, config: SiteConfig): Promise<{ storage: 'local' | 'remote' }> {
   siteDraftKey(companyId);
-  const existing = await supabase.from('establishment_sites').update({ draft_config: config }).eq('company_id', companyId).select('company_id').maybeSingle();
+  const snapshot = remoteConfig(config);
+  const existing = await supabase.from('establishment_sites').update({ draft_config: snapshot }).eq('company_id', companyId).select('company_id').maybeSingle();
   if (missingSiteTable(existing.error)) {
     saveSiteDraft(companyId, config);
     return { storage: 'local' };
   }
   if (existing.error) throw existing.error;
   if (!existing.data) {
-    const inserted = await supabase.from('establishment_sites').insert({ company_id: companyId, draft_config: config }).select('company_id').single();
+    const inserted = await supabase.from('establishment_sites').insert({ company_id: companyId, draft_config: snapshot }).select('company_id').single();
     if (inserted.error?.code === '23505') {
-      const retry = await supabase.from('establishment_sites').update({ draft_config: config }).eq('company_id', companyId).select('company_id').single();
+      const retry = await supabase.from('establishment_sites').update({ draft_config: snapshot }).eq('company_id', companyId).select('company_id').single();
       if (retry.error) throw retry.error;
     } else if (inserted.error) throw inserted.error;
   }
@@ -109,9 +117,10 @@ export interface PublicationResult {
 
 export async function publishOwnerSite(companyId: string, config: SiteConfig): Promise<PublicationResult> {
   siteDraftKey(companyId);
+  const snapshot = remoteConfig(config);
   const existing = await supabase
     .from('establishment_sites')
-    .update({ draft_config: config, published_config: config, published: true })
+    .update({ draft_config: snapshot, published_config: snapshot, published: true })
     .eq('company_id', companyId)
     .select('company_id')
     .maybeSingle();
@@ -119,13 +128,13 @@ export async function publishOwnerSite(companyId: string, config: SiteConfig): P
   if (!existing.data) {
     const inserted = await supabase
       .from('establishment_sites')
-      .insert({ company_id: companyId, draft_config: config })
+      .insert({ company_id: companyId, draft_config: snapshot })
       .select('company_id')
       .single();
     if (inserted.error) throw inserted.error;
     const retry = await supabase
       .from('establishment_sites')
-      .update({ draft_config: config, published_config: config, published: true })
+      .update({ draft_config: snapshot, published_config: snapshot, published: true })
       .eq('company_id', companyId)
       .select('company_id')
       .single();

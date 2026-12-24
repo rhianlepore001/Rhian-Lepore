@@ -9,7 +9,7 @@ export interface PrerenderServiceItem {
 
 export interface PublishSiteDeps {
   getUserFromToken: (token: string) => Promise<{ id: string } | null>;
-  getOwnerSiteByUser: (userId: string) => Promise<{
+  getOwnerSiteByUser: (userId: string, action: 'publish' | 'unpublish') => Promise<{
     companyId: string;
     role: string;
     slug: string | null;
@@ -29,7 +29,7 @@ export interface PublishSiteDeps {
   } | null>;
   listPublishedSlugs: () => Promise<Array<{ slug: string; updated_at?: string }>>;
   uploadPublishedFile: (path: string, content: string, contentType: string) => Promise<void>;
-  removePublishedPrefix: (prefix: string) => Promise<void>;
+  removePublishedPrefix: (prefix: string, explicit: boolean) => Promise<void>;
   siteOrigin: string;
 }
 
@@ -288,7 +288,17 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
       return json({ error: 'unauthorized' }, 401);
     }
 
-    const site = await deps.getOwnerSiteByUser(user.id);
+    let action: 'publish' | 'unpublish' = 'publish';
+    try {
+      const body = (await request.json()) as { action?: string };
+      if (body?.action === 'unpublish') action = 'unpublish';
+    } catch {
+      action = 'publish';
+    }
+
+    const unavailable = () => json({ error: 'publication_unavailable' }, 503);
+    const site = await deps.getOwnerSiteByUser(user.id, action).catch(() => undefined);
+    if (site === undefined) return unavailable();
     if (!site || site.role !== 'owner' || site.companyId !== user.id) {
       return json({ error: 'forbidden' }, 403);
     }
@@ -298,20 +308,21 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
     }
     site.slug = normalizedSlug;
 
-    let action: 'publish' | 'unpublish' = 'publish';
-    try {
-      const body = (await request.json()) as { action?: string };
-      if (body?.action === 'unpublish') action = 'unpublish';
-    } catch {
-      action = 'publish';
-    }
-
     const origin = new URL(deps.siteOrigin).origin;
     const slugLower = site.slug;
 
-    if (action === 'unpublish' || !site.published || !site.presenceEnabled) {
-      await deps.removePublishedPrefix(`sites/${slugLower}`);
-      const slugs = await deps.listPublishedSlugs();
+    const slugs = await deps.listPublishedSlugs().catch(() => null);
+    if (!slugs && action !== 'unpublish') return unavailable();
+    const remove = action === 'unpublish' || !site.published || !site.presenceEnabled;
+    if (remove) {
+      try {
+        await deps.removePublishedPrefix(`sites/${slugLower}`, action === 'unpublish');
+      } catch {
+        return unavailable();
+      }
+    }
+    if (!slugs) return unavailable();
+    if (remove) {
       await deps.uploadPublishedFile('sitemap.xml', renderSitemap(slugs, origin), 'application/xml; charset=utf-8');
       return json({ ok: true, published: false });
     }
@@ -407,7 +418,6 @@ export function createPublishEstablishmentSiteHandler(deps: PublishSiteDeps) {
       );
     }
 
-    const slugs = await deps.listPublishedSlugs();
     await deps.uploadPublishedFile('sitemap.xml', renderSitemap(slugs, origin), 'application/xml; charset=utf-8');
 
     return json({ ok: true, published: true, slug: slugLower });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { defaultConfig, type SiteData } from './model';
 import {
   buildPresenceActivationUrl,
@@ -7,6 +7,9 @@ import {
   buildWhatsAppShareUrl,
   computeSiteCompleteness,
 } from './sharing';
+
+beforeEach(() => { vi.stubEnv('VITE_SUPABASE_URL', 'https://lcqwrngscsziysyfhpfj.supabase.co'); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 const baseData: SiteData = {
   id: 'comp-1',

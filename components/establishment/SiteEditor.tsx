@@ -1108,10 +1108,7 @@ export function SiteEditor({
   }, [shouldProtectLeave]);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.agendixstudio.com';
-  const shareOrigin =
-    demo || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
-      ? 'https://www.agendixstudio.com'
-      : origin;
+  const shareOrigin = demo ? 'https://www.agendixstudio.com' : origin;
   const shareLinks = useMemo(() => buildShareLinks(shareOrigin, data.slug || 'site'), [shareOrigin, data.slug]);
 
   useEffect(() => {

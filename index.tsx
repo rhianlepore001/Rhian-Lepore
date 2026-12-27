@@ -1,7 +1,13 @@
+import { acceptsBrowserHost } from './supabase/functions/_shared/presenceOrigins';
 import { isAuthCallbackLocation } from './utils/authBootGuard';
 import { isDemoMode } from './lib/demo/mode';
 import { captureRecoveryCallback } from './utils/authRecoveryLink';
 import { captureEmailConfirmationCallback } from './utils/authConfirmationLink';
+
+if (!acceptsBrowserHost(window.location.hostname, import.meta.env.VITE_SUPABASE_URL)) {
+  document.getElementById('root')?.replaceChildren('Ambiente indisponível.');
+  throw new Error('Ambiente incompatível.');
+}
 
 if (!isDemoMode()) {
   const recovery = captureRecoveryCallback();

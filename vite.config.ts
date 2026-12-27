@@ -122,7 +122,7 @@ export default defineConfig(({ command, mode }) => {
     ],
     define: {
       __APP_BUILD_ID__: JSON.stringify(buildId),
-      ...(runningTests ? {} : publicBrowserDefines(env))
+      ...(runningTests ? {} : publicBrowserDefines(env, mode))
     },
     build: {
       modulePreload: false,

@@ -1,3 +1,4 @@
+import { resolveSupabaseOrigin } from '../../supabase/functions/_shared/presenceOrigins.js';
 import { buildGoogleMapsDirectionsUrl, normalizeCoordinates, sanitizeGoogleMapsUrl } from './location.js';
 
 export type SiteKind = 'barber' | 'beauty' | 'studio';
@@ -543,7 +544,7 @@ export function safeImageUrl(value: unknown): string | undefined {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return undefined;
-    if (parsed.hostname.toLowerCase() !== 'lcqwrngscsziysyfhpfj.supabase.co') return undefined;
+    if (parsed.origin !== resolveSupabaseOrigin(import.meta.env.VITE_SUPABASE_URL)) return undefined;
     if (!/^\/storage\/v1\/object\/public\/(avatars|logos|covers|service_images|team_photos|galleries|membership_plan_photos)\/[^?#]+$/i.test(parsed.pathname)) {
       return undefined;
     }

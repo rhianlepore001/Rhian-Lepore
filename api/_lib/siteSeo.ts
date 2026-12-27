@@ -1,7 +1,5 @@
 import { isReservedSiteSlug } from '../../lib/establishment/model.js';
 
-export const PROJECT_SUPABASE_ORIGIN = 'https://lcqwrngscsziysyfhpfj.supabase.co';
-
 const BUCKET_PUBLIC_PREFIX = '/storage/v1/object/public/published-sites/';
 
 const EMPTY_SITEMAP_XML = [
@@ -13,25 +11,6 @@ const EMPTY_SITEMAP_XML = [
 export interface VercelSiteSeoDeps {
   isPublished?: (slug: string) => Promise<boolean>;
   readPublishedFile: (path: string) => Promise<string | null>;
-}
-
-export function resolveSupabaseOrigin(configuredUrl?: string): string {
-  const raw = (configuredUrl || '').trim();
-  if (!raw) return PROJECT_SUPABASE_ORIGIN;
-  try {
-    const parsed = new URL(raw);
-    if (
-      parsed.protocol === 'https:' &&
-      parsed.hostname.toLowerCase() === 'lcqwrngscsziysyfhpfj.supabase.co' &&
-      !parsed.username &&
-      !parsed.password
-    ) {
-      return parsed.origin;
-    }
-  } catch {
-    return PROJECT_SUPABASE_ORIGIN;
-  }
-  return PROJECT_SUPABASE_ORIGIN;
 }
 
 export function publishedStorageUrl(supabaseOrigin: string, storagePath: string): string {

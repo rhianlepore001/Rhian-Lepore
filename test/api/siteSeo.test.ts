@@ -2,8 +2,9 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveSupabaseOrigin } from '../../supabase/functions/_shared/presenceOrigins';
 import vercel from '../../vercel.json';
-import { createVercelSiteSeoHandler, publishedStorageUrl, resolveSupabaseOrigin } from '../../api/_lib/siteSeo';
+import { createVercelSiteSeoHandler, publishedStorageUrl } from '../../api/_lib/siteSeo';
 
 describe('Vercel SEO endpoint (/s/:slug & /sitemap.xml)', () => {
   it('routes /sitemap.xml, /s/:slug and /s/:slug/servico/:serviceId before SPA catch-all without breaking SPA exclusions', () => {
@@ -16,9 +17,9 @@ describe('Vercel SEO endpoint (/s/:slug & /sitemap.xml)', () => {
     ]);
   });
 
-  it('locks Supabase storage origin to the official AgendiX project', () => {
-    expect(resolveSupabaseOrigin()).toBe('https://lcqwrngscsziysyfhpfj.supabase.co');
-    expect(resolveSupabaseOrigin('https://outro.supabase.co')).toBe('https://lcqwrngscsziysyfhpfj.supabase.co');
+  it('rejects missing or foreign storage origins', () => {
+    expect(resolveSupabaseOrigin()).toBeNull();
+    expect(resolveSupabaseOrigin('https://outro.supabase.co')).toBeNull();
     expect(resolveSupabaseOrigin('https://lcqwrngscsziysyfhpfj.supabase.co/')).toBe('https://lcqwrngscsziysyfhpfj.supabase.co');
     expect(publishedStorageUrl('https://lcqwrngscsziysyfhpfj.supabase.co', 'sites/corte-fino.html')).toBe(
       'https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/published-sites/sites/corte-fino.html',

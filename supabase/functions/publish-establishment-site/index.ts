@@ -1,13 +1,14 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { publicationOrigin } from '../_shared/presenceOrigins.ts';
 import { createPublishEstablishmentSiteHandler } from './handler.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const siteOrigin = Deno.env.get('PUBLIC_SITE_ORIGIN') || 'https://www.agendixstudio.com';
+const siteOrigin = publicationOrigin(supabaseUrl, Deno.env.get('PUBLIC_SITE_ORIGIN'));
 
 const admin = createClient(supabaseUrl, serviceRoleKey);
 
-const handler = createPublishEstablishmentSiteHandler({
+const handler = siteOrigin ? createPublishEstablishmentSiteHandler({
   siteOrigin,
   async getUserFromToken(token) {
     const { data, error } = await admin.auth.getUser(token);
@@ -97,6 +98,6 @@ const handler = createPublishEstablishmentSiteHandler({
     const { error } = await bucket.remove(paths);
     if (error) throw error;
   },
-});
+}): () => new Response(null, { status: 503 });
 
 Deno.serve(handler);

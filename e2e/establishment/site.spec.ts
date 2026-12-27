@@ -462,8 +462,8 @@ test('sugestão do AgendiX por imagem vermelha, estilos de letras, cores finas e
   const redProfile = {
     ...beautyProfile,
     business_name: 'Atelier Rubi (fictício)',
-    logo_url: 'https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/logos/red-salon.svg',
-    cover_photo_url: 'https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/covers/red-cover.svg',
+    logo_url: '/presenca/red-salon.svg',
+    cover_photo_url: '/presenca/red-cover.svg',
   };
   let savedDraft: Record<string, unknown> = {
     style: 'light',
@@ -484,7 +484,7 @@ test('sugestão do AgendiX por imagem vermelha, estilos de letras, cores finas e
   };
 
   await mockPublic(page, true, true, redProfile);
-  await page.route('https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/**', route =>
+  await page.route('**/presenca/red-*.svg', route =>
     route.fulfill({
       status: 200,
       headers: {

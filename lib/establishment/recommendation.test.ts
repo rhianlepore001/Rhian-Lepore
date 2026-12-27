@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { contrastRatio, defaultConfig, type SiteData } from './model';
 import {
   analyzeBusinessPositioning,
@@ -10,6 +10,9 @@ import {
   type ImagePaletteSignal,
   type PixelSample,
 } from './recommendation';
+
+beforeEach(() => { vi.stubEnv('VITE_SUPABASE_URL', 'https://lcqwrngscsziysyfhpfj.supabase.co'); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 function solidSample(
   rgba: [number, number, number, number],

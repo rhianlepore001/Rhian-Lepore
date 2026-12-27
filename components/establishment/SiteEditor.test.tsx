@@ -5,6 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { SiteEditor } from './SiteEditor';
 import { defaultConfig, type SiteData } from '../../lib/establishment/model';
 
+beforeEach(() => { vi.stubEnv('VITE_SUPABASE_URL', 'https://lcqwrngscsziysyfhpfj.supabase.co'); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
 const { uploadSiteLogoMock, deleteSiteLogoMock, loadOwnerSiteMock, saveOwnerSiteDraftMock, publishOwnerSiteMock, unpublishOwnerSiteMock, toDataUrlMock } = vi.hoisted(() => ({
   uploadSiteLogoMock: vi.fn(),
   deleteSiteLogoMock: vi.fn(),

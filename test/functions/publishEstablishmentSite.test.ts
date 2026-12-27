@@ -9,14 +9,19 @@ const client = vi.hoisted(() => ({
 vi.mock('https://esm.sh/@supabase/supabase-js@2', () => ({ createClient: () => client }));
 
 let handler: (request: Request) => Promise<Response>;
-beforeAll(async () => {
+async function loadHandler(project: string, origin?: string) {
+  vi.resetModules();
+  const settings: Record<string, string | undefined> = {
+    SUPABASE_URL: project, PUBLIC_SITE_ORIGIN: origin, SUPABASE_SERVICE_ROLE_KEY: 'synthetic',
+  };
   vi.stubGlobal('Deno', {
-    env: { get: () => 'https://example.invalid' },
+    env: { get: (name: string) => settings[name] },
     serve: (callback: typeof handler) => { handler = callback; },
   });
   const entries = import.meta.glob('../../supabase/functions/publish-establishment-site/index.ts');
   await Object.values(entries)[0]();
-});
+}
+beforeAll(() => loadHandler('https://lcqwrngscsziysyfhpfj.supabase.co'));
 afterAll(() => vi.unstubAllGlobals());
 
 function setup(fault?: string) {
@@ -103,6 +108,27 @@ describe('publish-establishment-site with synthetic Supabase responses', () => {
     const { request, remove, upload } = setup('sitemap');
     expect((await request('unpublish')).status).toBe(503);
     expect(remove).toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+  });
+});
+
+describe('isolamento da publicação Edge', () => {
+  it.each([
+    ['https://uiprvnhhkpacqvtofstq.supabase.co', undefined],
+    ['https://uiprvnhhkpacqvtofstq.supabase.co', 'https://www.agendixstudio.com'],
+    ['https://lcqwrngscsziysyfhpfj.supabase.co', 'https://preview.vercel.app'],
+    ['https://example.invalid', undefined],
+  ])('recusa upload e remoção fora do par oficial %#', async (project, origin) => {
+    await loadHandler(project, origin);
+    vi.clearAllMocks();
+    const { request, remove, upload } = setup();
+    for (const action of ['publish', 'unpublish']) {
+      expect((await request(action)).status).toBe(503);
+    }
+    expect(client.from).not.toHaveBeenCalled();
+    expect(client.rpc).not.toHaveBeenCalled();
+    expect(client.storage.from).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
     expect(upload).not.toHaveBeenCalled();
   });
 });

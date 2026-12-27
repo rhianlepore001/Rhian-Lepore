@@ -1,7 +1,5 @@
 import { isReservedSiteSlug } from '../../lib/establishment/model.js';
 
-export const PROJECT_SUPABASE_ORIGIN = 'https://lcqwrngscsziysyfhpfj.supabase.co';
-
 const BUCKET_PUBLIC_PREFIX = '/storage/v1/object/public/published-sites/';
 
 const EMPTY_SITEMAP_XML = [
@@ -11,26 +9,8 @@ const EMPTY_SITEMAP_XML = [
 ].join('\n');
 
 export interface VercelSiteSeoDeps {
+  isPublished?: (slug: string) => Promise<boolean>;
   readPublishedFile: (path: string) => Promise<string | null>;
-}
-
-export function resolveSupabaseOrigin(configuredUrl?: string): string {
-  const raw = (configuredUrl || '').trim();
-  if (!raw) return PROJECT_SUPABASE_ORIGIN;
-  try {
-    const parsed = new URL(raw);
-    if (
-      parsed.protocol === 'https:' &&
-      parsed.hostname.toLowerCase() === 'lcqwrngscsziysyfhpfj.supabase.co' &&
-      !parsed.username &&
-      !parsed.password
-    ) {
-      return parsed.origin;
-    }
-  } catch {
-    return PROJECT_SUPABASE_ORIGIN;
-  }
-  return PROJECT_SUPABASE_ORIGIN;
 }
 
 export function publishedStorageUrl(supabaseOrigin: string, storagePath: string): string {
@@ -116,10 +96,17 @@ export function createVercelSiteSeoHandler(deps: VercelSiteSeoDeps) {
 
     const html = await deps.readPublishedFile(storagePath);
     if (!html) {
-      const origem = (url.searchParams.get('origem') || '').trim();
-      const location = /^[a-z0-9_-]{1,40}$/i.test(origem)
-        ? `/#/book/${encodeURIComponent(decodedSlug)}?origem=${encodeURIComponent(origem)}`
-        : `/#/book/${encodeURIComponent(decodedSlug)}`;
+      const markers = url.searchParams.getAll('origem');
+      const source = markers.length === 1 ? markers[0].trim().toLowerCase() : '';
+      const testing = url.searchParams.getAll('teste').includes('1');
+      const params = new URLSearchParams();
+      if (['google', 'instagram', 'qr', 'other'].includes(source)) params.set('origem', source);
+      if (testing) params.set('teste', '1');
+      const published = await deps.isPublished?.(decodedSlug);
+      const target = testing || published
+        ? `/#/site/${decodedSlug}${decodedServiceId ? '/servico/' + decodedServiceId : ''}`
+        : `/#/book/${decodedSlug}`;
+      const location = params.toString() ? `${target}?${params}` : target;
       return new Response(null, {
         status: 302,
         headers: {

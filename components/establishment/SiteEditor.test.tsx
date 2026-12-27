@@ -1,9 +1,12 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SiteEditor } from './SiteEditor';
 import { defaultConfig, type SiteData } from '../../lib/establishment/model';
+
+beforeEach(() => { vi.stubEnv('VITE_SUPABASE_URL', 'https://lcqwrngscsziysyfhpfj.supabase.co'); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 const { uploadSiteLogoMock, deleteSiteLogoMock, loadOwnerSiteMock, saveOwnerSiteDraftMock, publishOwnerSiteMock, unpublishOwnerSiteMock, toDataUrlMock } = vi.hoisted(() => ({
   uploadSiteLogoMock: vi.fn(),
@@ -505,17 +508,20 @@ describe('SiteEditor panel', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Publicar' })).toBeEnabled());
     await user.click(screen.getByRole('tab', { name: '2. Textos' }));
     const headlineInput = screen.getByLabelText(/^Frase principal/);
-    await user.type(headlineInput, '!');
-    expect(screen.getByText('Salvando rascunho…')).toBeInTheDocument();
-
-    // Reverte dentro do debounce: volta a ficar estável sem enviar ao servidor
-    await user.type(headlineInput, '{backspace}');
-    await waitFor(() => expect(screen.getByText('Rascunho salvo')).toBeInTheDocument());
-    await new Promise(resolve => setTimeout(resolve, 180));
-    expect(saveOwnerSiteDraftMock).not.toHaveBeenCalled();
-
-    // Edita e falha -> clica Sair sem salvar -> unmount não dispara flush
-    await user.type(headlineInput, ' Novo');
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(headlineInput, { target: { value: initial.headline + '!' } });
+      expect(screen.getByText('Salvando rascunho…')).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(149));
+      fireEvent.change(headlineInput, { target: { value: initial.headline } });
+      expect(screen.getByText('Rascunho salvo')).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(180));
+      expect(saveOwnerSiteDraftMock).not.toHaveBeenCalled();
+      fireEvent.change(headlineInput, { target: { value: initial.headline + ' Novo' } });
+      await act(() => vi.advanceTimersByTimeAsync(150));
+    } finally {
+      vi.useRealTimers();
+    }
     await waitFor(() => expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument());
     expect(saveOwnerSiteDraftMock).toHaveBeenCalledTimes(1);
 
@@ -822,3 +828,16 @@ describe('SiteEditor panel', () => {
   });
 });
 
+
+it('protege o rascunho e permite nova leitura antes de editar em qualquer aba', async () => {
+  loadOwnerSiteMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+    storage: 'remote', published: false, presenceEnabled: true, config: defaultConfig(data),
+  });
+  render(<SiteEditor data={data} initial={defaultConfig(data)} companyId="business" />);
+  expect(screen.queryByText('Liberar publicação')).toBeNull();
+  expect(await screen.findByText('Não foi possível confirmar a publicação.')).toBeVisible();
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(saveOwnerSiteDraftMock).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByRole('button', { name: 'Publicar' })).toBeVisible();
+});

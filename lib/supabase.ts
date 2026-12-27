@@ -1,3 +1,4 @@
+import { resolveSupabaseOrigin, stagingOrigin } from '../supabase/functions/_shared/presenceOrigins';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { captureRecoveryCallback } from '../utils/authRecoveryLink';
 import { captureEmailConfirmationCallback } from '../utils/authConfirmationLink';
@@ -21,10 +22,11 @@ function getClient(): SupabaseClient {
         const url = import.meta.env.VITE_SUPABASE_URL;
         const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
         if (!url || !key) throw new Error('Variáveis de ambiente VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY são obrigatórias. Configure-as no arquivo .env.local.');
+        const staging = resolveSupabaseOrigin(url) === stagingOrigin;
         realClient = createClient(url, key, {
             global: { fetch: (input, init) => {
                 if (isDemoMode()) return Promise.reject(new Error('Rede indisponível na simulação.'));
-                return globalThis.fetch(input, init);
+                return globalThis.fetch(input, staging ? { ...init, redirect: 'error' } : init);
             } },
         });
     }

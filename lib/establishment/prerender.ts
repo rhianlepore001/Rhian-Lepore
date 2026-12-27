@@ -2,6 +2,7 @@ import { buildGoogleMapsDirectionsUrl } from './location';
 import {
   applyNormalizedSiteConfig,
   buildSeo,
+  canBook,
   defaultConfig,
   formatPrice,
   normalizeSiteConfig,
@@ -39,11 +40,13 @@ export function renderPublicSiteHtml(params: {
   const root = new URL(params.origin).origin;
   const normalized = normalizeSiteConfig(params.config, defaultConfig(params.data));
   const data = applyNormalizedSiteConfig(params.data, normalized);
-  const seo = buildSeo(data, normalized, root);
+
   const selectedService = params.serviceId
     ? data.services.find(item => item.id === params.serviceId)
     : undefined;
 
+  const seoData = selectedService ? { ...data, services: [selectedService] } : data;
+  const seo = buildSeo(seoData, normalized, root);
   const title = selectedService ? `${selectedService.name} — ${data.name}` : seo.title;
   const description = selectedService?.description?.trim() || seo.description;
   const slugEncoded = encodeURIComponent(data.slug);
@@ -111,7 +114,7 @@ export function renderPublicSiteHtml(params: {
       ? `    <p>Instagram: <a href="https://www.instagram.com/${escapeHtml(cleanInstagram)}/" rel="noreferrer">@${escapeHtml(cleanInstagram)}</a></p>`
       : '',
     serviceSummary ? `    <ul>${serviceSummary}</ul>` : '',
-    `    <p><a href="${escapeHtml(`${root}${hashTarget}`)}">${escapeHtml(normalized.ctaLabel || 'Agendar agora')}</a></p>`,
+    `    <p><a href="${escapeHtml(`${root}${hashTarget}`)}">${escapeHtml(canBook(seoData, normalized) ? normalized.ctaLabel || 'Agendar agora' : 'Conhecer a casa')}</a></p>`,
     '  </main>',
     '</body>',
     '</html>',

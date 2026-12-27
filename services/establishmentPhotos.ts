@@ -1,3 +1,4 @@
+import { safeImageUrl } from '../lib/establishment/model';
 import { supabase } from '../lib/supabase';
 
 function validCompanyFolder(companyId: string): boolean {
@@ -80,7 +81,7 @@ export function extractSiteLogoPath(publicUrl: string, companyId: string): strin
   if (!validCompanyFolder(folder)) return null;
   try {
     const parsed = new URL(publicUrl);
-    if (parsed.protocol !== 'https:' || parsed.hostname.toLowerCase() !== 'lcqwrngscsziysyfhpfj.supabase.co') return null;
+    if (!safeImageUrl(publicUrl)) return null;
     const prefix = '/storage/v1/object/public/logos/';
     if (!parsed.pathname.startsWith(prefix)) return null;
     const path = decodeURIComponent(parsed.pathname.slice(prefix.length));

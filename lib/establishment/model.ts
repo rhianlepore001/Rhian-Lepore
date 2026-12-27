@@ -1,3 +1,4 @@
+import { resolveSupabaseOrigin } from '../../supabase/functions/_shared/presenceOrigins.js';
 import { buildGoogleMapsDirectionsUrl, normalizeCoordinates, sanitizeGoogleMapsUrl } from './location.js';
 
 export type SiteKind = 'barber' | 'beauty' | 'studio';
@@ -90,6 +91,7 @@ export interface SiteData {
   kind: SiteKind;
   region: 'BR' | 'PT';
   demo: boolean;
+  bookingEnabled?: boolean;
   logo?: string;
   cover?: string;
   address: string;
@@ -177,6 +179,8 @@ export interface SiteConfig {
   headline: string;
   about: string;
   ctaLabel?: string;
+  primaryAction?: 'booking' | 'visit' | 'whatsapp';
+  googleReviewUrl?: string;
   logo?: string;
   logoRemoved?: boolean;
   logoDisplay?: LogoDisplayMode;
@@ -225,6 +229,25 @@ function defaultAbout(data: SiteData): string {
   if (data.kind === 'barber') return place ? `Corte, barba e acabamento em ${place}.` : 'Corte, barba e acabamento.';
   if (data.kind === 'beauty') return place ? `Corte, cor e tratamento em ${place}.` : 'Corte, cor e tratamento.';
   return place ? `Cuidado de beleza em ${place}.` : 'Cuidado de beleza, no seu tempo.';
+}
+
+export function safeGoogleReviewUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const url = value.trim();
+  return /^https:\/\/(?:g\.page\/r\/[A-Za-z0-9_-]{1,200}\/review|search\.google\.com\/local\/writereview\?placeid=[A-Za-z0-9_-]{1,200})$/.test(url) ? url : undefined;
+}
+
+export function canBook(data: SiteData, config: SiteConfig) {
+  return (!config.primaryAction || config.primaryAction === 'booking') && data.bookingEnabled !== false &&
+    data.team.length > 0 && data.services.some(item => item.price > 0 && item.duration > 0);
+}
+
+export function validSitePhone(phone?: string, region: SiteData['region'] = 'BR') {
+  if (!phone || !/^\+?[\d ().-]+$/.test(phone)) return false;
+  const digits = phone.replace(/\D/g, '').replace(/^00/, '');
+  if (/^(\d)\1+$/.test(digits)) return false;
+  if (phone.startsWith('+') || phone.startsWith('00')) return /^[1-9]\d{9,14}$/.test(digits);
+  return region === 'PT' ? /^(351)?[29]\d{8}$/.test(digits) : /^(55)?[1-9]\d[2-9]\d{7,8}$/.test(digits);
 }
 
 export function defaultConfig(data: SiteData): SiteConfig {
@@ -472,7 +495,7 @@ export function buildSeo(sourceData: SiteData, config: SiteConfig, origin: strin
   const headlineSentence = headlineLead ? (/[.!?…]$/.test(headlineLead) ? headlineLead : `${headlineLead}.`) : '';
   const description =
     normalized.seoDescription.trim() ||
-    `${headlineSentence} ${data.services.length ? `Conheça os serviços, preços e profissionais de ${data.name}. Agende seu horário online.` : `Conheça ${data.name} e reserve seu horário.`}`.trim();
+    `${headlineSentence} ${canBook(data, normalized) ? `Conheça os serviços, preços e profissionais de ${data.name}. Agende seu horário online.` : `Conheça ${data.name}.`}`.trim();
   const geo = normalizeCoordinates(data.lat, data.lng);
   const mapLink = buildGoogleMapsDirectionsUrl({ name: data.name, address: data.address, mapsUrl: data.mapsUrl, lat: data.lat, lng: data.lng });
   const jsonLd: Record<string, unknown> = {
@@ -521,7 +544,7 @@ export function safeImageUrl(value: unknown): string | undefined {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return undefined;
-    if (parsed.hostname.toLowerCase() !== 'lcqwrngscsziysyfhpfj.supabase.co') return undefined;
+    if (parsed.origin !== resolveSupabaseOrigin(import.meta.env.VITE_SUPABASE_URL)) return undefined;
     if (!/^\/storage\/v1\/object\/public\/(avatars|logos|covers|service_images|team_photos|galleries|membership_plan_photos)\/[^?#]+$/i.test(parsed.pathname)) {
       return undefined;
     }
@@ -613,6 +636,8 @@ export function normalizeSiteConfig(input: unknown, fallback: SiteConfig): SiteC
     ...(buttonTextColor ? { buttonTextColor } : {}),
     headline: typeof source.headline === 'string' ? text(source.headline, 180) : fallback.headline,
     about: typeof source.about === 'string' ? text(source.about, 2000) : fallback.about,
+    ...(source.primaryAction === 'visit' || source.primaryAction === 'whatsapp' || source.primaryAction === 'booking' ? { primaryAction: source.primaryAction } : {}),
+    ...(safeGoogleReviewUrl(source.googleReviewUrl) ? { googleReviewUrl: safeGoogleReviewUrl(source.googleReviewUrl) } : {}),
     ...(typeof source.ctaLabel === 'string' && text(source.ctaLabel, 60) ? { ctaLabel: text(source.ctaLabel, 60) } : {}),
     ...(safeImageUrl(source.logo) ? { logo: safeImageUrl(source.logo) } : {}),
     ...(source.logoRemoved === true ? { logoRemoved: true } : {}),

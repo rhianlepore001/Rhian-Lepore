@@ -74,8 +74,8 @@ export function buildShareLinks(origin: string, slug: string): ShareLinks {
 export function buildWhatsAppShareUrl(siteName: string, link: string): string {
   const cleanName = siteName.trim();
   const message = cleanName
-    ? `Conheça o site de ${cleanName} e agende seu horário online: ${link}`
-    : `Conheça nosso site e agende seu horário online: ${link}`;
+    ? `Conheça o site de ${cleanName}: ${link}`
+    : `Conheça nosso site: ${link}`;
   return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
 
@@ -100,12 +100,14 @@ export function buildQrPrintHtml(params: {
   logo?: string;
   link: string;
   qrDataUrl: string;
+  booking?: boolean;
   region?: 'BR' | 'PT';
 }): string {
   const region = params.region === 'PT' ? 'PT' : 'BR';
   const lang = region === 'PT' ? 'pt-PT' : 'pt-BR';
-  const instruction =
-    region === 'PT'
+  const instruction = params.booking === false
+    ? 'Aponte a câmera para conhecer a casa'
+    : region === 'PT'
       ? 'Aponte a câmara do telemóvel para ver serviços e marcar'
       : 'Aponte a câmera do celular para ver serviços e agendar';
 

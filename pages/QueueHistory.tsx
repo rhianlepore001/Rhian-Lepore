@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Clock, History, User } from 'lucide-react';
 import { Badge, Button, Card, ErrorState, PageHeader, SkeletonCard } from '@/components/ui';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { AppointmentReviewInvite } from '@/components/reviews/AppointmentReviewInvite';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQueueHistory, useQueueTeamMembers } from '@/hooks/useQueue';
 import { useQueueRealtime } from '@/hooks/useQueueRealtime';
@@ -38,7 +39,8 @@ function shiftDay(day: Date, delta: number): Date {
 export const QueueHistory: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { companyId, region } = useAuth();
+  const { companyId, region, role, teamMemberId } = useAuth();
+  const [selectedVisit, setSelectedVisit] = useState<string | null>(null);
   const tenantId = companyId ?? '';
   const [day, setDay] = useState(() => {
     const today = new Date();
@@ -201,6 +203,27 @@ export const QueueHistory: React.FC = () => {
                         <div>Iniciou {formatQueueClock(entry.serving_at)}</div>
                         <div>Encerrou {formatQueueClock(entry.closed_at)}</div>
                       </dl>
+                      {entry.status === 'completed' && entry.ticket_status === 'settled' && entry.settled_appointment_id &&
+                        (role === 'owner' || (role === 'staff' && teamMemberId && teamMemberId === entry.professional_id)) && (
+                          <>
+                            <button
+                              type="button"
+                              className="min-h-11 text-sm font-semibold text-theme-accent"
+                              aria-expanded={selectedVisit === entry.id}
+                              onClick={() => setSelectedVisit(current => current === entry.id ? null : entry.id)}
+                            >
+                              Convite após o atendimento
+                            </button>
+                            {selectedVisit === entry.id && (
+                              <AppointmentReviewInvite
+                                key={entry.settled_appointment_id}
+                                appointmentId={entry.settled_appointment_id}
+                                clientPhone={entry.client_phone}
+                                region={localeRegion}
+                              />
+                            )}
+                          </>
+                        )}
                     </article>
                   );
                 })}

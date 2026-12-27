@@ -1,3 +1,4 @@
+import { safeGoogleReviewUrl } from '@/lib/establishment/model';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
 
@@ -14,6 +15,9 @@ const inviteSchema = z.object({
     timezone: z.string().nullish(),
     appointment_time: z.string().nullish(),
     rating: reviewRating.nullish(),
+    presence: z.boolean().optional(),
+    survey_pending: z.boolean().optional(),
+    google_review_url: z.unknown().transform(safeGoogleReviewUrl).optional(),
 });
 
 const pageSchema = z.object({
@@ -42,7 +46,10 @@ export async function fetchPublicCustomerReviews(businessId: string, offset: num
 }
 
 export async function fetchCustomerReviewInvite(token: string) {
-    const { data, error } = await supabase.rpc('get_customer_review_invite', { p_token: token });
+    const result = await supabase.rpc('get_presence_invite', { p_token: token });
+    const { data, error } = result.error?.code === 'PGRST202'
+        ? await supabase.rpc('get_customer_review_invite', { p_token: token })
+        : result;
     if (error) throw error;
     return inviteSchema.parse(data);
 }

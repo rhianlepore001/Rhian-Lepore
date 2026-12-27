@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { accessibleAccent, accessibleButton, applySiteConfig, buildSeo, contrastRatio, defaultBackground, defaultConfig, formatPrice, headerSurface, isDarkSurfaceColor, isRecommendedBackground, isReservedSiteSlug, neighborhoodFromAddress, normalizeSiteConfig, offerDisplay, photoObjectPosition, RECOMMENDED_BACKGROUNDS, resolvedBackground, resolvedFontPairing, sanitizePublicData, serializeJsonLd, SITE_FONT_PAIRINGS, siteSurface, visibleSections, type SiteData } from './model';
+
+beforeEach(() => { vi.stubEnv('VITE_SUPABASE_URL', 'https://lcqwrngscsziysyfhpfj.supabase.co'); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 const site: SiteData = { id: 'business', slug: 'navalha-fina', name: 'Navalha Fina', kind: 'barber', region: 'BR', demo: false, address: 'Rua dos Pinheiros, 100', hours: [], services: [{ id: 'cut', name: 'Corte', includes: [], duration: 30, price: 65 }], team: [], gallery: [], reviews: [], reviewCount: 0 };
 

@@ -1,3 +1,4 @@
+import { StaffVisitQuestion } from './VisitQuestion';
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Copy, MessageCircle, Star } from 'lucide-react';
@@ -36,6 +37,7 @@ export function AppointmentReviewInvite({ appointmentId, clientPhone, region }: 
 
     return (
         <div className="space-y-2">
+            <StaffVisitQuestion appointmentId={appointmentId} />
             {link ? (
                 <>
                     <label htmlFor="appointment-review-link" className="block text-sm font-semibold text-theme-text">Link para o cliente avaliar</label>

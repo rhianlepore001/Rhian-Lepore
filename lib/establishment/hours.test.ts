@@ -44,3 +44,9 @@ describe('opening hours', () => {
     expect(formatClock(9 * 60 + 30)).toBe('9h30');
   });
 });
+
+it('respeita o intervalo de almoço e não infere fechamento sem informação', () => {
+  const now = new Date('2026-11-24T13:00:00Z');
+  expect(openingStatus([{ day:'Terça', hours:'09:00–12:00 / 14:00–19:00' }], now)?.label).toBe('Aberto hoje até 12h');
+  expect(openingStatus([{ day:'Terça', hours:'Consulte a agenda' }], now)).toBeNull();
+});

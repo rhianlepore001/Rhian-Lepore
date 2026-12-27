@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteSiteLogo, extractSiteLogoPath, uploadSiteLogo } from './establishmentPhotos';
 
+beforeEach(() => { vi.stubEnv('VITE_SUPABASE_URL', 'https://lcqwrngscsziysyfhpfj.supabase.co'); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
 const { storageFrom, bucket } = vi.hoisted(() => {
   const bucket = {
     upload: vi.fn(),

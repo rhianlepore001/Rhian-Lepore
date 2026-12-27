@@ -1,8 +1,10 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveSupabaseOrigin } from '../../supabase/functions/_shared/presenceOrigins';
 import vercel from '../../vercel.json';
-import { createVercelSiteSeoHandler, publishedStorageUrl, resolveSupabaseOrigin } from '../../api/_lib/siteSeo';
+import { createVercelSiteSeoHandler, publishedStorageUrl } from '../../api/_lib/siteSeo';
 
 describe('Vercel SEO endpoint (/s/:slug & /sitemap.xml)', () => {
   it('routes /sitemap.xml, /s/:slug and /s/:slug/servico/:serviceId before SPA catch-all without breaking SPA exclusions', () => {
@@ -15,9 +17,9 @@ describe('Vercel SEO endpoint (/s/:slug & /sitemap.xml)', () => {
     ]);
   });
 
-  it('locks Supabase storage origin to the official AgendiX project', () => {
-    expect(resolveSupabaseOrigin()).toBe('https://lcqwrngscsziysyfhpfj.supabase.co');
-    expect(resolveSupabaseOrigin('https://outro.supabase.co')).toBe('https://lcqwrngscsziysyfhpfj.supabase.co');
+  it('rejects missing or foreign storage origins', () => {
+    expect(resolveSupabaseOrigin()).toBeNull();
+    expect(resolveSupabaseOrigin('https://outro.supabase.co')).toBeNull();
     expect(resolveSupabaseOrigin('https://lcqwrngscsziysyfhpfj.supabase.co/')).toBe('https://lcqwrngscsziysyfhpfj.supabase.co');
     expect(publishedStorageUrl('https://lcqwrngscsziysyfhpfj.supabase.co', 'sites/corte-fino.html')).toBe(
       'https://lcqwrngscsziysyfhpfj.supabase.co/storage/v1/object/public/published-sites/sites/corte-fino.html',
@@ -117,4 +119,47 @@ describe('Vercel SEO endpoint (/s/:slug & /sitemap.xml)', () => {
     expect(missingService.status).toBe(302);
     expect(missingService.headers.get('Location')).toBe('/#/book/salao-nao-publicado');
   });
+});
+
+it('mantém o site publicado e o serviço quando o HTML ainda não sincronizou', async () => {
+  const handler = createVercelSiteSeoHandler({ readPublishedFile: async () => null, isPublished: async () => true });
+  const result = await handler(new Request('https://example.test/s/casa/servico/corte?origem=google'));
+  expect(result.headers.get('Location')).toBe('/#/site/casa/servico/corte?origem=google');
+});
+
+it.each([
+  ['?origem=google&extra=valor.invalido+1', '?origem=google'],
+  ['?origem=google&origem=qr', ''],
+  ['?origem=desconhecida&extra=1234', ''],
+  ['?teste=1&origem=qr', '?origem=qr&teste=1'],
+])('filtra parâmetros no HTML e no redirecionamento de %s', async (search, expected) => {
+  const target = '/#/site/casa';
+  const origin = 'https://example.test';
+  const handler = createVercelSiteSeoHandler({readPublishedFile:async()=>null, isPublished:async()=>true});
+  expect((await handler(new Request(origin+'/s/casa'+search))).headers.get('Location')).toBe(target+expected);
+  let href = '';
+  runInNewContext(fs.readFileSync('public/presenca/site-boot.js','utf8'), {
+    URL, URLSearchParams, document: { currentScript: { getAttribute: () => target } },
+    window: { location: { search, origin, replace: (url: string) => { href = url; } } },
+  });
+  expect(href).toBe(origin+target+expected);
+});
+
+it('mantém o teste na página do site mesmo quando não existe HTML nem publicação', async () => {
+  const handler = createVercelSiteSeoHandler({readPublishedFile:async()=>null});
+  expect((await handler(new Request('https://example.test/s/casa?teste=1'))).headers.get('Location')).toBe('/#/site/casa?teste=1');
+});
+
+it('preserva a simulação em navegadores sem URLSearchParams.size', async () => {
+  class LegacyParams extends URLSearchParams {}
+  Object.defineProperty(LegacyParams.prototype, 'size', { value: undefined });
+  const origin = 'https://example.test';
+  const target = '/#/site/casa';
+  const search = '?teste=1';
+  let href = '';
+  runInNewContext(fs.readFileSync('public/presenca/site-boot.js','utf8'), {
+    URL, URLSearchParams: LegacyParams, document: { currentScript: { getAttribute: () => target } },
+    window: { location: { search, origin, replace: (url: string) => { href = url; } } },
+  });
+  expect(href).toBe(origin + target + search);
 });

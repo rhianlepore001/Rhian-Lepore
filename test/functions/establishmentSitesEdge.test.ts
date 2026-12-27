@@ -200,3 +200,16 @@ describe('establishment site edge handlers', () => {
     expect(edgeEntry).toContain('instagram_handle');
   });
 });
+
+it('impede publicação de HTML público fora do par de produção', async () => {
+  const { publicationOrigin } = await import('../../supabase/functions/_shared/presenceOrigins');
+  const prod = 'https://lcqwrngscsziysyfhpfj.supabase.co';
+  const stage = 'https://uiprvnhhkpacqvtofstq.supabase.co';
+  const official = 'https://www.agendixstudio.com';
+  expect(publicationOrigin(prod)).toBe(official);
+  expect(publicationOrigin(prod, 'https://agendixstudio.com/')).toBe('https://agendixstudio.com');
+  expect(publicationOrigin(stage, official)).toBeNull();
+  expect(publicationOrigin(stage)).toBeNull();
+  expect(publicationOrigin(prod, 'https://casa.vercel.app')).toBeNull();
+  expect(publicationOrigin('', official)).toBeNull();
+});
